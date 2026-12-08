@@ -80,6 +80,18 @@ describe('updateOrbitLine', () => {
     expect(geometry.boundingSphere!.radius).toBeCloseTo(5);
   });
 
+  it('Anker: line.position = Anker, Vertex = Punkt − Anker (neu und in-place)', () => {
+    const line = createOrbitLine(square(5), [1, 2, 3]);
+    expect(line.position.toArray()).toEqual([1, 2, 3]);
+    const position = line.geometry.getAttribute('position');
+    expect([position.getX(0), position.getY(0), position.getZ(0)]).toEqual([4, -2, -3]);
+    const geometry = line.geometry;
+    updateOrbitLine(line, square(5), [5, 0, 0]);
+    expect(line.geometry).toBe(geometry);
+    expect(line.position.toArray()).toEqual([5, 0, 0]);
+    expect(position.getX(0)).toBe(0);
+  });
+
   it('legt bei anderer Punktzahl eine neue Geometrie an', () => {
     const line = createOrbitLine(square(1));
     const geometry = line.geometry;

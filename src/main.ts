@@ -18,11 +18,12 @@ import { CameraController, type FocusTarget } from './scene/cameraController';
 import { fitDistance, minZoomDistance } from './scene/cameraMath';
 import { createBody, createOrbitLine, updateOrbitLine } from './scene/createBody';
 import { isOccluded, type Sphere } from './scene/occlusion';
+import { needsReanchor, ORBIT_SEGMENTS } from './scene/orbitAnchor';
 import { attachPicking, onPointerClick } from './scene/picking';
 import { createPostProcessing } from './scene/postprocessing';
 import { createTextureSource } from './scene/textures';
 import { createClock, tick } from './sim/clock';
-import { heliocentricPosition, orbitPoints } from './sim/kepler';
+import { heliocentricPosition, orbitPoints, type Vec3 } from './sim/kepler';
 import { displayedMeridianDeg, orientationAtMeridian } from './sim/rotation';
 import { dateToJd } from './sim/time';
 import { createBodyList } from './ui/bodyList';
@@ -32,6 +33,8 @@ import { createTimeControls } from './ui/timeControls';
 
 /** Bahnelemente driften langsam; Bahnlinien werden nach so vielen Tagen Abweichung neu berechnet */
 const ORBIT_REBUILD_DAYS = 50 * 365.25;
+/** Real: Elementedrift (Säkularraten) soll < ~0,15 R bleiben → jährlich neu */
+const ORBIT_REBUILD_DAYS_REAL = 365.25;
 /** Dauer des animierten Maßstabswechsels; bei „reduzierte Bewegung“ sofort */
 const SCALE_TRANSITION_SECONDS = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2;
 /** Größter Zoom-Abstand als Vielfaches des Übersichtsabstands */
@@ -88,6 +91,10 @@ interface OrbitingBody {
   orbit: OrbitalElements;
   root: THREE.Group;
   line: THREE.LineLoop;
+  /** Bahnpunkte in AU für die Epoche `orbitEpochJd` (Maßstab-unabhängig) */
+  au: Vec3[];
+  /** `au` im aktuellen Maßstab (Szenen-Einheiten, absolut) */
+  scenePts: Vec3[];
 }
 interface SpinningBody {
   body: BodyData;
@@ -103,9 +110,10 @@ const spinning: SpinningBody[] = [];
 const pickTargets: THREE.Mesh[] = [];
 const focusTargets = new Map<string, FocusTarget>();
 let orbitEpochJd = clock.jd;
+const orbitAnchor: Vec3 = [0, 0, 0];
+const targetTuple: Vec3 = [0, 0, 0];
 let overviewRadius = 0;
 
-const scenePoints = (orbit: OrbitalElements, jd: number) => orbitPoints(orbit, jd).map((p) => toScene(p, scaleCfg));
 
 for (const data of bodies) {
   const { root, sphere, pickables } = createBody(data, textures);
@@ -118,7 +126,7 @@ for (const data of bodies) {
   if (data.orbit) {
     const line = createOrbitLine([]);
     scene.add(line);
-    orbiting.push({ orbit: data.orbit, root, line });
+    orbiting.push({ orbit: data.orbit, root, line, au: [], scenePts: [] });
   }
 }
 
@@ -184,9 +192,23 @@ function updateOrientations(dtSeconds: number): void {
   }
 }
 
+/** Bahnpunkte neu berechnen (Epoche geändert) und Linien aufbauen */
 function rebuildOrbits(): void {
   orbitEpochJd = clock.jd;
-  for (const { orbit, line } of orbiting) updateOrbitLine(line, scenePoints(orbit, clock.jd));
+  for (const o of orbiting) o.au = orbitPoints(o.orbit, clock.jd, ORBIT_SEGMENTS);
+  rebuildOrbitLines();
+}
+
+/** Maßstab oder Epoche geändert: Szenen-Punkte neu berechnen, dann Linien neu verankern */
+function rebuildOrbitLines(): void {
+  for (const o of orbiting) o.scenePts = o.au.map((p) => toScene(p, scaleCfg));
+  reanchorOrbitLines();
+}
+
+/** Anker geändert: Vertices relativ zum Anker nahe der Kamera neu schreiben (M5.3) */
+function reanchorOrbitLines(): void {
+  controls.target.toArray(orbitAnchor);
+  for (const { scenePts, line } of orbiting) updateOrbitLine(line, scenePts, orbitAnchor);
 }
 
 applyRadii();
@@ -240,7 +262,7 @@ function applyScale(): void {
   const oldRadius = focused?.radius ?? 1;
   scaleCfg = blendScale(COMPRESSED, REAL, transitionValue(scaleTransition));
   applyRadii();
-  rebuildOrbits();
+  rebuildOrbitLines();
   cameraController.rescale(overviewRadius, focused ? focused.radius / oldRadius : 1);
 }
 
@@ -270,7 +292,8 @@ renderer.setAnimationLoop((timeMs: number) => {
 
   tick(clock, dt);
   if (stepTransition(scaleTransition, dt)) applyScale();
-  else if (Math.abs(clock.jd - orbitEpochJd) > ORBIT_REBUILD_DAYS) rebuildOrbits();
+  else if (Math.abs(clock.jd - orbitEpochJd) > (transitionValue(scaleTransition) > 0.5 ? ORBIT_REBUILD_DAYS_REAL : ORBIT_REBUILD_DAYS)) rebuildOrbits();
+  else if (needsReanchor(orbitAnchor, controls.target.toArray(targetTuple), (cameraController.focused ?? sunTarget).radius)) reanchorOrbitLines();
   updatePositions();
   updateOrientations(dt);
 

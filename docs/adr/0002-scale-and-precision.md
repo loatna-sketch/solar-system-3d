@@ -1,6 +1,6 @@
 # ADR 0002: Maßstab real ↔ komprimiert, Präzision (M5)
 
-**Status:** accepted (M5.1 und M5.2 umgesetzt; M5.3 ist bereit für einen automatischen Lauf)
+**Status:** accepted (M5.1–M5.3 umgesetzt)
 
 ## Kernbefund
 
@@ -25,8 +25,9 @@ wird erst nötig, wenn Shader `modelMatrix`/`viewMatrix`/`cameraPosition` nutzen
   (8 × N × `toScene`), `rescale` mit Radius-Verhältnis zum Vorframe. Tests: Abstand/Radius bleibt konstant.
   Umgesetzt: `scaleTransition.ts` (linearer Fortschritt, geglätteter Wert, Umkehr ohne Sprung, Dauer 0 bei
   `prefers-reduced-motion`); Bahnlinien-Puffer werden in-place aktualisiert.
-- **M5.3** Präzision: `anchorPoints(points64, anchor) → Float32Array`, Neubau bei Drift; 4096 Segmente;
-  `renderWithOrigin()`. Tests: float32-Fehler nahe Anker < 1e-3 R (Neptun), max. Sagitta < 0,1 R (REAL).
+- **M5.3 ✓** Präzision: `anchorPoints` (`scene/orbitAnchor.ts`), Anker = `controls.target`, Neubau bei Maßstabswechsel und wenn das Ziel > 1000 R
+  (Fokusradius) vom Anker abdriftet; 4096 Segmente (max. Sagitta 0,054 R Neptun, Uranus 0,033, Mars 0,020, übrige < 0,01).
+  `renderWithOrigin()` entfällt: kein Shader nutzt Weltkoordinaten (erst bei M4-Atmosphäre/Schatten nötig).
 
 ## Spike-Ergebnis (M5.1, Playwright/SwiftShader, 1000×650)
 
@@ -37,3 +38,10 @@ wird erst nötig, wenn Shader `modelMatrix`/`viewMatrix`/`cameraPosition` nutzen
 - Reale Übersicht: Labels der inneren Planeten überlappen (erwartet; ggf. M7).
 - Bekannte Einschränkung: Panning und sofort M → OrbitControls-Damping wendet den Rest-Pan noch einige Frames
   in alten Einheiten an (Target driftet kurz). Kamera/Target selbst werden beim Umschalten um den Fokus skaliert.
+
+## M5.3-Befund (Playwright/SwiftShader, Fokus Neptun, real)
+
+- Mit Anker ist die Bahnlinie sichtbar und läuft durch den Planeten (vorher gar nicht sichtbar).
+- Offen: Die Linie bricht teils an Vertices ab (Segmente ≈ 280 R lang, Kamera nur wenige 10 R entfernt; Abbruch hängt vom Zeitpunkt ab,
+  auch mit `depthTest: false`, also nicht der Tiefentest). Vermutung: Clipping sehr langer Segmente in SwiftShader – auf echter GPU prüfen
+  (Nutzerurteil). Falls real: Segmente nahe der Kamera unterteilen oder `Line2`/Mesh-Linien.

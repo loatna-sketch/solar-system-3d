@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { BodyData, RingData } from '../data/bodies';
 import type { Vec3 } from '../sim/kepler';
+import { anchorPoints } from './orbitAnchor';
 import type { TextureSource } from './textures';
 
 /** HDR-Faktor der Sonne: hebt sie über die Bloom-Schwelle (1,0), Planeten bleiben darunter */
@@ -96,25 +97,28 @@ export function createRings(rings: RingData, bodyRadiusKm: number, textures: Tex
   return new THREE.Mesh(geometry, material);
 }
 
-function orbitGeometry(points: Vec3[]): THREE.BufferGeometry {
-  return new THREE.BufferGeometry().setFromPoints(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+function orbitGeometry(points: Vec3[], anchor: Vec3): THREE.BufferGeometry {
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(anchorPoints(points, anchor), 3));
 }
 
-/** Geschlossene Bahnlinie aus Szenen-Punkten */
-export function createOrbitLine(points: Vec3[]): THREE.LineLoop {
+/** Geschlossene Bahnlinie aus Szenen-Punkten; Vertices relativ zum Anker, `line.position = anchor` (siehe orbitAnchor.ts) */
+export function createOrbitLine(points: Vec3[], anchor: Vec3 = [0, 0, 0]): THREE.LineLoop {
   const material = new THREE.LineBasicMaterial({ color: 0x5a6b8c, transparent: true, opacity: 0.45 });
-  return new THREE.LineLoop(orbitGeometry(points), material);
+  const line = new THREE.LineLoop(orbitGeometry(points, anchor), material);
+  line.position.set(...anchor);
+  return line;
 }
 
 /** Gleiche Punktzahl: Puffer in-place aktualisieren (läuft während des Maßstabswechsels jedes Frame) */
-export function updateOrbitLine(line: THREE.LineLoop, points: Vec3[]): void {
-  const position = line.geometry.getAttribute('position');
+export function updateOrbitLine(line: THREE.LineLoop, points: Vec3[], anchor: Vec3 = [0, 0, 0]): void {
+  line.position.set(...anchor);
+  const position = line.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
   if (position?.count === points.length) {
-    points.forEach(([x, y, z], i) => position.setXYZ(i, x, y, z));
+    anchorPoints(points, anchor, position.array as Float32Array);
     position.needsUpdate = true;
     line.geometry.computeBoundingSphere(); // für Frustum-Culling
     return;
   }
   line.geometry.dispose();
-  line.geometry = orbitGeometry(points);
+  line.geometry = orbitGeometry(points, anchor);
 }
