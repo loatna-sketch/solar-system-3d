@@ -26,7 +26,7 @@ describe('anchorPoints', () => {
     const pts = realPoints('neptune');
     const planetPos = toScene(heliocentricPosition(planet('neptune').orbit!, JD), REAL);
     const f32 = (v: number) => Math.fround(v);
-    // Vertex nahe Neptun (Anker = Neptun): 100 Segmente um den Planeten reichen für alle Punkte < 1000 R entfernt
+    // Vertices im Umkreis von 1000 R um Neptun (Anker = Neptun)
     const near = pts.filter((p) => Math.hypot(p[0] - planetPos[0], p[1] - planetPos[1], p[2] - planetPos[2]) < 1000 * R);
     expect(near.length).toBeGreaterThan(0);
     const out = anchorPoints(near, planetPos);
