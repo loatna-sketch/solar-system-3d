@@ -1,4 +1,6 @@
-# M5 – Maßstab real ↔ komprimiert, Floating Origin
+# ADR 0002: Maßstab real ↔ komprimiert, Präzision (M5)
+
+**Status:** accepted (M5.1 und M5.2 umgesetzt; M5.3 ist bereit für einen automatischen Lauf)
 
 ## Kernbefund
 
