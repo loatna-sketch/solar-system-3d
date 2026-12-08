@@ -18,11 +18,12 @@ import { CameraController, type FocusTarget } from './scene/cameraController';
 import { fitDistance, minZoomDistance } from './scene/cameraMath';
 import { createBody, createOrbitLine, updateOrbitLine } from './scene/createBody';
 import { isOccluded, type Sphere } from './scene/occlusion';
+import { needsReanchor, ORBIT_SEGMENTS } from './scene/orbitAnchor';
 import { attachPicking, onPointerClick } from './scene/picking';
 import { createPostProcessing } from './scene/postprocessing';
 import { createTextureSource } from './scene/textures';
 import { createClock, tick } from './sim/clock';
-import { heliocentricPosition, orbitPoints } from './sim/kepler';
+import { heliocentricPosition, orbitPoints, type Vec3 } from './sim/kepler';
 import { displayedMeridianDeg, orientationAtMeridian } from './sim/rotation';
 import { dateToJd } from './sim/time';
 import { createBodyList } from './ui/bodyList';
@@ -88,6 +89,8 @@ interface OrbitingBody {
   orbit: OrbitalElements;
   root: THREE.Group;
   line: THREE.LineLoop;
+  /** Bahnpunkte in AU für die Epoche `orbitEpochJd` (Maßstab-unabhängig) */
+  au: Vec3[];
 }
 interface SpinningBody {
   body: BodyData;
@@ -103,9 +106,9 @@ const spinning: SpinningBody[] = [];
 const pickTargets: THREE.Mesh[] = [];
 const focusTargets = new Map<string, FocusTarget>();
 let orbitEpochJd = clock.jd;
+let orbitAnchor: Vec3 = [0, 0, 0];
 let overviewRadius = 0;
 
-const scenePoints = (orbit: OrbitalElements, jd: number) => orbitPoints(orbit, jd).map((p) => toScene(p, scaleCfg));
 
 for (const data of bodies) {
   const { root, sphere, pickables } = createBody(data, textures);
@@ -118,7 +121,7 @@ for (const data of bodies) {
   if (data.orbit) {
     const line = createOrbitLine([]);
     scene.add(line);
-    orbiting.push({ orbit: data.orbit, root, line });
+    orbiting.push({ orbit: data.orbit, root, line, au: [] });
   }
 }
 
@@ -184,9 +187,19 @@ function updateOrientations(dtSeconds: number): void {
   }
 }
 
+/** Bahnpunkte neu berechnen (Epoche geändert) und Linien aufbauen */
 function rebuildOrbits(): void {
   orbitEpochJd = clock.jd;
-  for (const { orbit, line } of orbiting) updateOrbitLine(line, scenePoints(orbit, clock.jd));
+  for (const o of orbiting) o.au = orbitPoints(o.orbit, clock.jd, ORBIT_SEGMENTS);
+  rebuildOrbitLines();
+}
+
+/** Linien neu aufbauen (Maßstab oder Anker geändert): Vertices relativ zum Anker nahe der Kamera (M5.3) */
+function rebuildOrbitLines(): void {
+  orbitAnchor = controls.target.toArray() as Vec3;
+  for (const { au, line } of orbiting) {
+    updateOrbitLine(line, au.map((p) => toScene(p, scaleCfg)), orbitAnchor);
+  }
 }
 
 applyRadii();
@@ -240,7 +253,7 @@ function applyScale(): void {
   const oldRadius = focused?.radius ?? 1;
   scaleCfg = blendScale(COMPRESSED, REAL, transitionValue(scaleTransition));
   applyRadii();
-  rebuildOrbits();
+  rebuildOrbitLines();
   cameraController.rescale(overviewRadius, focused ? focused.radius / oldRadius : 1);
 }
 
@@ -271,6 +284,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   tick(clock, dt);
   if (stepTransition(scaleTransition, dt)) applyScale();
   else if (Math.abs(clock.jd - orbitEpochJd) > ORBIT_REBUILD_DAYS) rebuildOrbits();
+  else if (needsReanchor(orbitAnchor, controls.target.toArray() as Vec3, (cameraController.focused ?? sunTarget).radius)) rebuildOrbitLines();
   updatePositions();
   updateOrientations(dt);
 

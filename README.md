@@ -62,7 +62,7 @@ Details, Plan-Status und automatische Läufe: [docs/ROADMAP.md](docs/ROADMAP.md)
 - [x] M2 Bahnmechanik: Kepler-Elemente (JPL), Zeit-Engine, Bahnellipsen, Tests gegen Horizons
 - [x] M3 Navigation: Klick-Fokus, Fly-to, Follow (Floating Origin → M5, erst im realen Maßstab nötig)
 - [x] M4 Visuals: Texturen, Rotation/Achsneigung, Saturnringe, Bloom, Skybox
-- [ ] M5 Maßstab real ↔ komprimiert — M5.1 Umschalter ✓, M5.2 animierter Übergang ✓, M5.3 Präzision (Bahnlinien, kamerarelatives Rendern)
+- [x] M5 Maßstab real ↔ komprimiert (Umschalter, animierter Übergang, Bahnlinien-Präzision per Anker)
 - [ ] M6 Monde, Zwergplaneten, Asteroidengürtel
 - [ ] M7 Info-Panel, Touch, Performance; Label-Verdeckung durch Ringe, Ring-Picking nur bei geladener Textur
 - [ ] M8 Stretch: VSOP87, Raumsonden, WebXR, N-Body-Sandbox
