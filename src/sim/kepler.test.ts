@@ -78,3 +78,14 @@ describe('orbitPoints', () => {
     }
   });
 });
+
+describe('libration', () => {
+  it('verschiebt L um amp·sin(…) und wirkt nur mit dem Feld', () => {
+    const base = orbitOf('mars');
+    const jd = 2451545.0 + 36525 * 0.1; // T = 0,1 → 10 Jahre
+    const lib = { ...base, libration: { amp: 10, periodYears: 40, phase: 0 } };
+    const dM = (elementsAt(lib, jd).M - elementsAt(base, jd).M) * (180 / Math.PI);
+    expect(dM).toBeCloseTo(10, 6); // sin(2π·10/40) = 1
+    expect(elementsAt({ ...base, libration: { amp: 0, periodYears: 40, phase: 0 } }, jd).M).toBe(elementsAt(base, jd).M);
+  });
+});

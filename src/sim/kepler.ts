@@ -23,6 +23,12 @@ function normalizeAngle(rad: number): number {
   return rad - twoPi * Math.floor((rad + Math.PI) / twoPi);
 }
 
+/** Resonanz-Term in L (Radiant), 0 ohne `libration` */
+function libration(orbit: OrbitalElements, T: number): number {
+  const l = orbit.libration;
+  return l ? l.amp * DEG * Math.sin(((2 * Math.PI * T * 100) / l.periodYears) + l.phase * DEG) : 0;
+}
+
 export function elementsAt(orbit: OrbitalElements, jd: number): ElementsAtEpoch {
   const T = centuriesSinceJ2000(jd);
   const at = ([v, rate]: [number, number]) => v + rate * T;
@@ -34,7 +40,7 @@ export function elementsAt(orbit: OrbitalElements, jd: number): ElementsAtEpoch 
     I: at(orbit.I) * DEG,
     argPeri: longPeri - longNode,
     longNode,
-    M: normalizeAngle(at(orbit.L) * DEG - longPeri),
+    M: normalizeAngle(at(orbit.L) * DEG + libration(orbit, T) - longPeri),
   };
 }
 

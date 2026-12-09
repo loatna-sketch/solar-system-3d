@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error reines JS-Skript ohne Typen
-import { fitMeanElements, patchOrbit } from '../../scripts/fetch-elements.mjs';
+import { fitLibration, fitMeanElements, patchMoons, patchOrbit } from '../../scripts/fetch-elements.mjs';
 
 const JD_J2000 = 2451545.0;
 
@@ -64,5 +64,29 @@ describe('patchOrbit', () => {
 
   it('wirft bei unbekannter ID', () => {
     expect(() => patchOrbit(text, 'x', orbit)).toThrow();
+  });
+});
+
+describe('fitLibration', () => {
+  it('findet Amplitude, Periode und Phase einer Sinusschwingung', () => {
+    const T = Array.from({ length: 1500 }, (_, i) => -0.85 + (i * 1.5) / 1500);
+    const y = T.map((t) => 30 * Math.sin((2 * Math.PI * t * 100) / 70 + 1));
+    const { amp, periodYears, phase } = fitLibration(T, y);
+    expect(amp).toBeCloseTo(30, 0);
+    expect(periodYears).toBeGreaterThan(69.5);
+    expect(periodYears).toBeLessThan(70.5);
+    expect(phase).toBeCloseTo((1 * 180) / Math.PI, -1);
+  });
+});
+
+describe('patchMoons', () => {
+  const base = '[\n  {\n    "id": "sun", "type": "star"\n  }';
+  const moon = (id: string) => `  {\n    "id": "${id}", "type": "moon", "parent": "sun",\n    "orbit": {}\n  }`;
+  it('hängt Monde an und ersetzt sie beim zweiten Lauf (idempotent)', () => {
+    const once = patchMoons(base + '\n]\n', [moon('a'), moon('b')]);
+    expect(JSON.parse(once).map((b: { id: string }) => b.id)).toEqual(['sun', 'a', 'b']);
+    const twice = patchMoons(once, [moon('c')]);
+    expect(JSON.parse(twice).map((b: { id: string }) => b.id)).toEqual(['sun', 'c']);
+    expect(patchMoons(twice, [moon('c')])).toBe(twice);
   });
 });

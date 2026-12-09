@@ -1,6 +1,6 @@
 import raw from './bodies.json';
 
-export type BodyType = 'star' | 'planet' | 'dwarf';
+export type BodyType = 'star' | 'planet' | 'dwarf' | 'moon';
 
 /** [Wert zur Epoche J2000, Änderung pro julianischem Jahrhundert] */
 export type ElementWithRate = [number, number];
@@ -8,6 +8,7 @@ export type ElementWithRate = [number, number];
 /**
  * Kepler-Bahnelemente nach JPL "Approximate Positions of the Planets", Tabelle 1 (gültig 1800–2050).
  * Zwergplaneten: Mittelelemente aus Horizons-Fit (scripts/fetch-elements.mjs, gültig 1900–2050, ADR 0003).
+ * Monde (`parent` gesetzt): derselbe Fit, aber planetozentrisch (Zentrum = Elternkörper, AU); Dysnomia nur 2000–2030.
  * Bezugssystem: Ekliptik und Äquinoktium J2000. Winkel in Grad, a in AU.
  */
 export interface OrbitalElements {
@@ -23,6 +24,11 @@ export interface OrbitalElements {
   longPeri: ElementWithRate;
   /** Länge des aufsteigenden Knotens Ω */
   longNode: ElementWithRate;
+  /**
+   * Optionaler Resonanz-Term (Mimas–Tethys; bei Hyperion brachte er nichts: Amplitude 0,15°): L += amp · sin(2π · Jahre seit J2000 / periodYears + phase).
+   * Winkel in Grad.
+   */
+  libration?: { amp: number; periodYears: number; phase: number };
 }
 
 /** Nordpol-Richtung nach IAU (WGCCRE), ICRF/J2000, in Grad */
@@ -61,7 +67,14 @@ export interface BodyData {
   pole: PoleOrientation;
   rotation: RotationModel;
   rings?: RingData;
-  /** Heliozentrische Bahn; fehlt bei der Sonne */
+  /** Nur Monde: id des Elternkörpers (Planet oder Zwergplanet; der hat selbst keinen `parent`) */
+  parent?: string;
+  /**
+   * Nur Mond der Erde und Charon: Masse Mond / Elternkörper. Die Bahn des Elternkörpers ist das System-Baryzentrum;
+   * Elternkörper = Baryzentrum − μ/(1+μ)·r_Mond (sim/system.ts).
+   */
+  massRatio?: number;
+  /** Heliozentrische Bahn (Monde: relativ zum Elternkörper); fehlt bei der Sonne */
   orbit?: OrbitalElements;
 }
 

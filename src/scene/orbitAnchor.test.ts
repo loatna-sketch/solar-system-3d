@@ -74,7 +74,7 @@ describe('needsReanchor', () => {
 
 describe('orbitRebuildDays', () => {
   it('liegt in [1 Tag, 1 Jahr]; Zwergplaneten (kleiner Radius, große Raten) bauen öfter neu als Neptun', () => {
-    for (const b of bodies.filter((b) => b.orbit)) {
+    for (const b of bodies.filter((b) => b.orbit && !b.parent)) {
       const days = orbitRebuildDays(b.orbit!, b.radiusKm);
       expect(days, b.id).toBeGreaterThanOrEqual(1);
       expect(days, b.id).toBeLessThanOrEqual(365.25);
