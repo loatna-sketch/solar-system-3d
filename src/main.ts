@@ -235,6 +235,14 @@ function updateLabelVisibility(): void {
   }
 }
 
+/** Referenzradius für den Linien-Anker: bei Mond-Fokus der Elternkörper (sonst Neuverankerung jeden Frame, Mond ≪ Planetenbewegung) */
+function anchorReferenceRadius(): number {
+  const focused = cameraController.focused ?? sunTarget;
+  const moon = moonById.get(focused.id);
+  return (moon ? focusTargets.get(moon.parent.id)! : focused).radius;
+}
+
+const moonRel: Vec3 = [0, 0, 0];
 function updatePositions(): void {
   heliocentricPositions(allBodies, clock.jd, positions); // Map und Vektoren werden wiederverwendet
   for (const { id, root } of orbiting) root.position.set(...toScene(positions.get(id)!, scaleCfg));
@@ -242,7 +250,10 @@ function updatePositions(): void {
   for (const m of moons) {
     const p = positions.get(m.parent.id)!;
     const q = positions.get(m.data.id)!;
-    sceneMoonOffset([q[0] - p[0], q[1] - p[1], q[2] - p[2]], m.parent.radiusKm, scaleCfg, moonOffset);
+    moonRel[0] = q[0] - p[0];
+    moonRel[1] = q[1] - p[1];
+    moonRel[2] = q[2] - p[2];
+    sceneMoonOffset(moonRel, m.parent.radiusKm, scaleCfg, moonOffset);
     m.root.position.set(...moonOffset).add(m.parentRoot.position);
   }
 }
@@ -259,7 +270,8 @@ function updateMoons(): void {
       m.scaleStamp = -1;
     }
     if (m.scaleStamp !== scaleStamp) {
-      m.scenePts = m.au.map((p) => sceneMoonOffset(p, m.parent.radiusKm, scaleCfg));
+      if (m.scenePts.length !== m.au.length) m.scenePts = m.au.map(() => [0, 0, 0] as Vec3);
+      m.au.forEach((p, i) => sceneMoonOffset(p, m.parent.radiusKm, scaleCfg, m.scenePts[i])); // in-place: läuft pro Frame im Übergang
       m.scaleStamp = scaleStamp;
       updateOrbitLine(m.line, m.scenePts); // Vertices relativ zum Elternkörper (Anker = Elternkörper, siehe unten)
     }
@@ -404,7 +416,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   tick(clock, dt);
   if (stepTransition(scaleTransition, dt)) applyScale();
   else if (rebuildStaleOrbits()) { /* Linien wurden neu verankert */ }
-  else if (needsReanchor(orbitAnchor, controls.target.toArray(targetTuple), (cameraController.focused ?? sunTarget).radius)) reanchorOrbitLines();
+  else if (needsReanchor(orbitAnchor, controls.target.toArray(targetTuple), anchorReferenceRadius())) reanchorOrbitLines();
   updatePositions();
   updateOrientations(dt);
 

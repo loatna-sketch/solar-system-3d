@@ -28,7 +28,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 
 - **Bahnen:** Kepler-Elemente aus JPL [*Approximate Positions of the Planets*](https://ssd.jpl.nasa.gov/planets/approx_pos.html), Tabelle 1 –
   gültig 1800–2050, Fehler laut JPL von ~10″ (Erde) bis ~600″ (Saturn). Außerhalb des Zeitraums zeigt die UI einen Hinweis.
-  Erde = Erde-Mond-Baryzentrum.
+  Die Bahnlinien von Erde und Pluto zeigen das Systembaryzentrum; die Kugeln liegen real bis 0,7 R (Erde) bzw. 1,8 R (Pluto) daneben.
 - **Zwergplaneten:** Ceres, Pluto (Systembaryzentrum), Eris, Haumea, Makemake. Mittelelemente mit linearen Raten, gefittet aus oskulierenden
   [JPL-Horizons](https://ssd.jpl.nasa.gov/horizons/)-Elementen (`scripts/fetch-elements.mjs`, gültig 1900–2050; Fehler ≤ 0,6° / 0,13 %). Der Übersichts-Fit bleibt bei den Planeten; Auswahl über Label oder Klick.
 - **Monde:** 31 Monde (Erdmond bis Dysnomia), Bahnen planetozentrisch gefittet (ADR 0003). Eigenes Maßstabsgesetz relativ zum Elternradius:

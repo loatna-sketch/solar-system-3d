@@ -87,7 +87,7 @@ Akzeptiert: Irreguläre Monde (Himalia 11, Phoebe 12, Nereid im Apozentrum 11 Ei
 
 ### Orientierung, Farben, Texturen
 
-- Bis M6.6 sind Monde ohne Textur: Pol = Pol des Elternkörpers, Rotationsrate = mittlere Bewegung, w0 = 0 (unsichtbar ohne Textur).
+- Bis M6.6 sind Monde ohne Textur (Ausnahme M6.3: Erdmond mit `2k_moon.jpg`, w0 = 0, also noch ohne feste Erdseite): Pol = Pol des Elternkörpers, Rotationsrate = mittlere Bewegung, w0 = 0 (unsichtbar ohne Textur).
 - M6.6 (mit Texturen): synchrone Rotation, Nullmeridian zeigt entlang der mittleren Länge zum Elternkörper, Pol = Pol des Elternkörpers;
   Erdmond nach IAU (α 269,9949, δ 66,5392, W = 38,3213 + 13,17635815 d).
 - Zwergplaneten: Ceres IAU (291,418 / 66,764; W = 170,650 + 952,1532 d), Pluto (132,993 / −6,163; W = 302,695 + 56,3625225 d),
