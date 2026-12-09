@@ -15,13 +15,11 @@ const angleDeg = (a: Vec3, b: Vec3) => {
 const sample = ({ x, y, z }: { x: number; y: number; z: number }): Vec3 => [x, y, z];
 
 // Gefittete Mittelelemente (ADR 0003): Richtung < 5° (Erdmond < 3°), Abstand < 5 % gegen Horizons-Positionen relativ zum Elternkörper.
-// Ausnahmen laut Regel „bis 2× anheben“ bzw. User-Entscheidung (Messwerte: ADR 0003): Mimas (Resonanz-Term, Rest 11,9°), Hyperion (12,9°, 4,3 %),
-// Nix (Abstand 5,7 %: Elemente gegen das Pluto-Baryzentrum, Fixture gegen den Pluto-Körper).
+// Ausnahmen laut Regel „bis 2× anheben“ bzw. User-Entscheidung (ADR 0003): Mimas (Resonanz-Term, Rest 11,9°), Hyperion (12,9°, 4,3 %).
 const LIMITS: Record<string, { deg: number; rel: number }> = {
   moon: { deg: 3, rel: 0.05 },
   mimas: { deg: 15, rel: 0.05 },
   hyperion: { deg: 15, rel: 0.05 },
-  nix: { deg: 5, rel: 0.08 },
 };
 describe('Monde gegen Horizons (planetozentrisch)', () => {
   const samples = fixture.samples.filter((s) => byId.get(s.id)?.parent);

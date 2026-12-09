@@ -86,6 +86,6 @@ describe('libration', () => {
     const lib = { ...base, libration: { amp: 10, periodYears: 40, phase: 0 } };
     const dM = (elementsAt(lib, jd).M - elementsAt(base, jd).M) * (180 / Math.PI);
     expect(dM).toBeCloseTo(10, 6); // sin(2π·10/40) = 1
-    expect(elementsAt(base, jd).M).toBe(elementsAt({ ...base }, jd).M);
+    expect(elementsAt({ ...base, libration: { amp: 0, periodYears: 40, phase: 0 } }, jd).M).toBe(elementsAt(base, jd).M);
   });
 });

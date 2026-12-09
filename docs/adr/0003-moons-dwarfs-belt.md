@@ -21,7 +21,7 @@
 | Körper | 5 IAU-Zwergplaneten + 31 Monde (Auswahl „erweitert“, Tabelle unten). Nicht dabei: Janus/Epimetheus (koorbital am Ringrand), Monde von Haumea und Makemake (Bahnen unsicher). |
 | Datenquelle Bahnen | `scripts/fetch-elements.mjs`: oskulierende Horizons-Elemente (`EPHEM_TYPE=ELEMENTS`, `REF_PLANE=ECLIPTIC`, Zentrum `500@10` bzw. `500@<Elternkörper>`), 1900-01-01…2050-01-01, Schritt 10 d, Fit zu Mittelelementen mit linearen Raten (siehe unten). Ergebnis steht in `bodies.json`; die CI nutzt nur committete Daten und Fixtures. |
 | Bezugssystem Monde | Relativ zum Elternkörper, ekliptikal J2000. Grenze: Die Neigung zur Laplace-Ebene erscheint als Fehler (Miranda 4,3°, sonst < 1,6°). |
-| Baryzentren | `massRatio` am Mond (0,0123000371) und an Charon (0,1218): Elternkörper = Baryzentrum − Σ μ/(1+Σμ)·r_Mond, Mond = Elternkörper + r_Mond. Übrige Planeten: Systembaryzentrum ≈ Körper (Versatz < 1e-3 R), ignoriert. |
+| Baryzentren | `massRatio` am Mond (0,0123000371) und an Charon (0,1218): Elternkörper = Baryzentrum − Σ μ/(1+Σμ)·r_Mond, Mond = Elternkörper + r_Mond. Übrige Planeten: Systembaryzentrum ≈ Körper (Versatz < 1e-2 R), ignoriert. |
 | Mondmaßstab | In Elternradien x = d/R_p: `d_Szene = R_p,Szene · x^p`, `r_Mond,Szene = R_p,Szene · (r_Mond/R_p)^q`, Richtung exakt. Ringe nach demselben Gesetz: `R_p,Szene · (ringKm/R_p)^p`. |
 | Übersicht | Der Übersichts-Fit bleibt bei den 8 Planeten (mit Eris ginge der Radius von 44 auf 79 Einheiten). Der maximale Zoom (4 × Fit) reicht bis Eris. |
 | Detailstufe | Label und Bahnlinie eines Mondes sind sichtbar ⟺ Kameraabstand zum Elternkörper < max(3 · d_Mond,Szene, 10 · R_p,Szene). Mondkugeln werden immer gerendert, Zwergplaneten-Labels immer gezeigt. |
@@ -113,7 +113,7 @@ Reißt ein Körper eine Grenze: Messwert hier eintragen, Grenze für diesen Kör
 | Inkrement | Tests |
 |---|---|
 | M6.1 | Horizons-Fixture der Zwergplaneten (5 JDs): Richtung < 1°, Abstand < 1 % für 1950–2050; 1850 < 3°. Daten vollständig. Übersichtsradius unverändert (Neptun-Aphel). |
-| M6.2 | (Messwerte: Ausnahmen Mimas 15°, Hyperion 15°, Nix Abstand 8 %; sonst Grenzen eingehalten) Planetozentrische Fixture (`CENTER 500@<Eltern>`) 1950/2000/2025/2050: Richtung < 5°, Abstand < 5 % (Mond < 3°). Erde/Pluto-Körper gegen Horizons `399`/`999` nicht schlechter als die bisherige Erdgrenze. Jeder `parent` existiert und hat selbst keinen; `massRatio` nur bei Mond/Charon. |
+| M6.2 | (Grenzen: Ausnahmen Mimas 15°, Hyperion 15°; sonst Grenzen eingehalten) Planetozentrische Fixture (`CENTER 500@<Eltern>`) 1950/2000/2025/2050: Richtung < 5°, Abstand < 5 % (Mond < 3°). Erde/Pluto-Körper gegen Horizons `399`/`999` nicht schlechter als die bisherige Erdgrenze. Jeder `parent` existiert und hat selbst keinen; `massRatio` nur bei Mond/Charon. |
 | M6.3 | REAL: Mondabstand = radiusFactor·d und Mondradius = sceneRadius(r) exakt; Ringe REAL unverändert; blendScale-Endpunkte exakt inkl. neuer Felder. COMPRESSED: Periapsis − r_Mond ≥ 1,1 × max(R_p, äußerer Ring); 2000 Zeitpunkte über 20 Jahre ohne Überlappung innerhalb eines Systems. Detailstufe (Mars-Fokus zeigt Phobos, Übersicht verbirgt alle) in beiden Maßstäben; Segmentregel (Mond 256, Phoebe 4096); Neubauregel. |
 | M6.4 | Sichtbare Einträge für Übersicht / Planet / Mond / Zwergplanet aktiv; `,` `.` zyklisch; Tasten in Formularfeldern ignoriert. |
 | M6.5 | Propagation = `heliocentricPosition` für 10 Datensätze (< 1e-9 AU); N = 5000, a im Bereich, e < 1, ohne Ceres; Kirkwood-Lücke 3:1 (2,49–2,51 AU < 30 % der Nachbarintervalle 2,45–2,47 und 2,53–2,55). |

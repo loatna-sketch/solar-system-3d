@@ -17,7 +17,6 @@ const MU_MOON = 0.0123000371;
 const MU_CHARON = 0.1218;
 /**
  * Monde (ADR 0003): [id, Name, Horizons-ID, Eltern-id, mittlerer Radius km, Farbe, Optionen].
-
  * center = abweichendes Horizons-Zentrum: Nix/Hydra kreisen um das Pluto-Systembaryzentrum (9), relativ zu Pluto selbst wären e ≈ 0,3 Artefakt;
  * sie werden trotzdem um den Pluto-Körper gezeichnet (Versatz ≤ 2000 km bei 48 000 km Abstand, ≤ 2,4°, in Kauf genommen).
  * libration = Resonanz-Term in L zusätzlich fitten (fitLibration).

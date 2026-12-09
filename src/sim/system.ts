@@ -5,7 +5,7 @@ import { heliocentricPosition, type Vec3 } from './kepler';
  * Heliozentrische Positionen (ekliptikal J2000, AU) aller Körper (ADR 0003).
  * - Ohne `parent`: Kepler-Bahn um die Sonne (Sonne = Ursprung).
  * - Mit `massRatio` an einem Mond (Erdmond, Charon): Die Bahn des Elternkörpers ist das Systembaryzentrum,
- *   Elternkörper = Baryzentrum − μ/(1+μ)·r_Mond. Übrige Planeten: Baryzentrum ≈ Körper (Versatz < 1e-3 R).
+ *   Elternkörper = Baryzentrum − μ/(1+μ)·r_Mond. Übrige Planeten: Baryzentrum ≈ Körper (Versatz < 1e-2 R).
  * - Mond = Elternkörper + r_Mond (r_Mond = planetozentrische Kepler-Bahn).
  */
 export function heliocentricPositions(bodies: readonly BodyData[], jd: number): Map<string, Vec3> {

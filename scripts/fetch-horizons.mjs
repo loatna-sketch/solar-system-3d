@@ -62,8 +62,8 @@ if (mode === 'all' || mode === 'moons') {
     source: 'JPL Horizons, ecliptic J2000, AU, TDB; Monde relativ zum Elternkörper (500@<Eltern>), earth (399) und pluto (999) heliozentrisch',
     samples: [],
   };
-  for (const [id, , command, parent] of MOONS) {
-    out.samples.push(...(await fetchSamples(id, command, `500@${PARENT_CENTER[parent]}`, id === 'dysnomia' ? DYSNOMIA_JDS : MOON_JDS)));
+  for (const [id, , command, parent, , , opts = {}] of MOONS) {
+    out.samples.push(...(await fetchSamples(id, command, `500@${opts.center ?? PARENT_CENTER[parent]}`, id === 'dysnomia' ? DYSNOMIA_JDS : MOON_JDS)));
   }
   out.samples.push(...(await fetchSamples('earth', '399', '500@10', MOON_JDS)));
   out.samples.push(...(await fetchSamples('pluto', '999', '500@10', MOON_JDS)));
