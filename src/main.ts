@@ -7,7 +7,7 @@ import {
   blendScale,
   COMPRESSED,
   REAL,
-  sceneDistance,
+  overviewRadius as overviewRadiusOf,
   sceneRadius,
   sceneExtent,
   toScene,
@@ -132,15 +132,11 @@ for (const data of bodies) {
 
 /** Radien, Ausdehnung (Ringe) und Übersichtsradius für den aktuellen Maßstab */
 function applyRadii(): void {
-  overviewRadius = 0;
+  overviewRadius = overviewRadiusOf(bodies, scaleCfg);
   for (const { data, root, target } of sceneBodies) {
     target.radius = sceneRadius(data.radiusKm, scaleCfg);
     target.extent = sceneExtent(data, scaleCfg);
     root.scale.setScalar(target.radius);
-    if (data.orbit) {
-      const aphelion = data.orbit.a[0] * (1 + data.orbit.e[0]);
-      overviewRadius = Math.max(overviewRadius, sceneDistance(aphelion, scaleCfg) + target.radius);
-    }
   }
 }
 

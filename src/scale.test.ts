@@ -4,6 +4,7 @@ import {
   AU_KM,
   blendScale,
   COMPRESSED,
+  overviewRadius,
   REAL,
   sceneDistance,
   sceneExtent,
@@ -36,10 +37,10 @@ describe('Skalierung', () => {
   });
 
   it.each([0, 0.1, 0.25, 0.5, 0.75, 0.9, 1])(
-    'lässt bei Überblendung t = %s keine Körper überlappen (Aphel innen vs. Perihel außen, inkl. Sonne und Ringe)',
+    'lässt bei Überblendung t = %s keine Körper überlappen (Aphel innen vs. Perihel außen, inkl. Sonne und Ringe; ohne Zwergplaneten: Neptun–Pluto kreuzen sich)',
     (t) => {
       const cfg = blendScale(COMPRESSED, REAL, t);
-      const sorted = [...bodies].sort((a, b) => semiMajorAxis(a) - semiMajorAxis(b));
+      const sorted = bodies.filter((b) => b.type !== 'dwarf').sort((a, b) => semiMajorAxis(a) - semiMajorAxis(b));
       for (let i = 1; i < sorted.length; i++) {
         const inner = sorted[i - 1];
         const outer = sorted[i];
@@ -138,5 +139,15 @@ describe('toSceneDirection', () => {
 describe('sceneRingRadius', () => {
   it('skaliert im selben Verhältnis wie der Körperradius', () => {
     expect(sceneRingRadius(120_000, 60_000)).toBeCloseTo(2 * sceneRadius(60_000));
+  });
+});
+
+describe('overviewRadius', () => {
+  it.each([COMPRESSED, REAL])('wird vom äußersten Planeten (Neptun-Aphel) bestimmt, nicht von Zwergplaneten', (cfg) => {
+    const neptune = bodies.find((b) => b.id === 'neptune')!;
+    const aphelion = neptune.orbit!.a[0] * (1 + neptune.orbit!.e[0]);
+    const expected = sceneDistance(aphelion, cfg) + sceneRadius(neptune.radiusKm, cfg);
+    expect(overviewRadius(bodies, cfg)).toBeCloseTo(expected, 9);
+    expect(overviewRadius(bodies.filter((b) => b.type !== 'dwarf'), cfg)).toBe(overviewRadius(bodies, cfg));
   });
 });

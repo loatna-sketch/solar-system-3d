@@ -10,9 +10,10 @@ const textureExists = (file: string) => textureFiles.has(file);
 const ELEMENT_KEYS = ['a', 'e', 'I', 'L', 'longPeri', 'longNode'] as const;
 
 describe('bodies.json', () => {
-  it('hat genau einen Stern und acht Planeten', () => {
+  it('hat genau einen Stern, acht Planeten und fünf Zwergplaneten', () => {
     expect(bodies.filter((b) => b.type === 'star')).toHaveLength(1);
     expect(bodies.filter((b) => b.type === 'planet')).toHaveLength(8);
+    expect(bodies.filter((b) => b.type === 'dwarf').map((b) => b.id)).toEqual(['ceres', 'pluto', 'eris', 'haumea', 'makemake']);
   });
 
   it('hat eindeutige IDs', () => {
@@ -20,11 +21,12 @@ describe('bodies.json', () => {
   });
 
   it.each(bodies)('$id hat plausible Werte', (b) => {
-    expect(['star', 'planet']).toContain(b.type);
+    expect(['star', 'planet', 'dwarf']).toContain(b.type);
     expect(b.name.length).toBeGreaterThan(0);
     expect(b.radiusKm).toBeGreaterThan(0);
     expect(b.color).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(textureExists(b.texture), b.texture).toBe(true);
+    if (b.texture) expect(textureExists(b.texture), b.texture).toBe(true);
+    else expect(b.type, 'nur Zwergplaneten ohne Textur').toBe('dwarf');
     expect(b.pole.ra).toBeGreaterThanOrEqual(0);
     expect(b.pole.ra).toBeLessThan(360);
     expect(Math.abs(b.pole.dec)).toBeLessThanOrEqual(90);

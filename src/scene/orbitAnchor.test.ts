@@ -43,7 +43,7 @@ describe('anchorPoints', () => {
   });
 
   it('REAL: maximale Sagitta der 4096-Segmente-Polylinie < 0,1 R für alle Planeten', () => {
-    for (const body of bodies.filter((b) => b.orbit)) {
+    for (const body of bodies.filter((b) => b.type === 'planet')) {
       const R = sceneRadius(body.radiusKm, REAL);
       const pts = realPoints(body.id);
       const fine = realPoints(body.id, 2 * ORBIT_SEGMENTS); // Zwischenpunkte der Kurve

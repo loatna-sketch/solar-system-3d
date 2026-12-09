@@ -45,7 +45,7 @@ export function createBody(body: BodyData, textures: TextureSource): BodyObjects
   const material = isStar
     ? new THREE.MeshBasicMaterial({ color: new THREE.Color(body.color).multiplyScalar(SUN_HDR) })
     : new THREE.MeshStandardMaterial({ color: body.color, roughness: 0.95, metalness: 0 });
-  applyTexture(textures, body.texture, material, isStar ? SUN_HDR : 1);
+  if (body.texture) applyTexture(textures, body.texture, material, isStar ? SUN_HDR : 1);
 
   const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), material);
   sphere.name = body.id; // Picking liefert die ID

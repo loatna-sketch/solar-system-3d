@@ -1,12 +1,13 @@
 import raw from './bodies.json';
 
-export type BodyType = 'star' | 'planet';
+export type BodyType = 'star' | 'planet' | 'dwarf';
 
 /** [Wert zur Epoche J2000, Änderung pro julianischem Jahrhundert] */
 export type ElementWithRate = [number, number];
 
 /**
  * Kepler-Bahnelemente nach JPL "Approximate Positions of the Planets", Tabelle 1 (gültig 1800–2050).
+ * Zwergplaneten: Mittelelemente aus Horizons-Fit (scripts/fetch-elements.mjs, gültig 1900–2050, ADR 0003).
  * Bezugssystem: Ekliptik und Äquinoktium J2000. Winkel in Grad, a in AU.
  */
 export interface OrbitalElements {
@@ -55,8 +56,8 @@ export interface BodyData {
   radiusKm: number;
   /** Grundfarbe, solange die Textur lädt oder falls sie fehlt */
   color: string;
-  /** Dateiname in public/textures/ (equirektangular, Länge 0° in der Bildmitte) */
-  texture: string;
+  /** Dateiname in public/textures/ (equirektangular, Länge 0° in der Bildmitte); fehlt = nur Grundfarbe */
+  texture?: string;
   pole: PoleOrientation;
   rotation: RotationModel;
   rings?: RingData;
