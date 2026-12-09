@@ -1,6 +1,6 @@
 # ADR 0003: Monde, Zwergplaneten, Asteroidengürtel (M6)
 
-**Status:** accepted (Plan 2026-12-08; M6.1–M6.6 offen)
+**Status:** accepted (Plan 2026-12-08; M6.1, M6.2 erledigt, M6.3–M6.6 offen)
 
 ## Kernbefund
 
@@ -48,6 +48,10 @@
 - a, e: Mittelwert, Rate 0. I: lineare Regression.
 - Ω, ϖ = Ω + ω, L = Ω + ω + M: entrollt (unwrap), dann lineare Regression. Die L-Rate wird vorher mit dem mittleren oskulierenden N · 36525
   geschätzt, das Residuum entrollt (Schritt 10 d bleibt so auch bei Phobos weit unter 180°).
+- Monde: gleicher Fit, Zentrum `500@<Elternkörper>`. Abweichungen (M6.2): Puck ab 1900-01-02, Dysnomia nur 2000–2030 (Horizons-Satellitenlösung, Zentrum = Baryzentrum 20136199),
+  Nix/Hydra relativ zum Pluto-Baryzentrum (`500@9`; relativ zu Pluto wäre e ≈ 0,3 ein Artefakt), gezeichnet um den Pluto-Körper (≤ 2,4°).
+- Resonanz-Term (User-Entscheidung M6.2): `OrbitalElements.libration` = `{amp, periodYears, phase}`, L += amp·sin(2π·Jahre/P + phase). Gefittet per Perioden-Scan nur für Mimas
+  (Mimas–Tethys, 39,6°, 68,6 a; Restfehler 43,9° → 11,9°). Für Hyperion ohne Wirkung (0,15°), dort bleibt der Fehler (12,9°).
 - Gültigkeit: 1900–2050. Davor wird extrapoliert (die UI zeigt ab 1800/2050 schon einen Hinweis).
 
 ### Startwerte
@@ -109,7 +113,7 @@ Reißt ein Körper eine Grenze: Messwert hier eintragen, Grenze für diesen Kör
 | Inkrement | Tests |
 |---|---|
 | M6.1 | Horizons-Fixture der Zwergplaneten (5 JDs): Richtung < 1°, Abstand < 1 % für 1950–2050; 1850 < 3°. Daten vollständig. Übersichtsradius unverändert (Neptun-Aphel). |
-| M6.2 | Planetozentrische Fixture (`CENTER 500@<Eltern>`) 1950/2000/2025/2050: Richtung < 5°, Abstand < 5 % (Mond < 3°). Erde/Pluto-Körper gegen Horizons `399`/`999` nicht schlechter als die bisherige Erdgrenze. Jeder `parent` existiert und hat selbst keinen; `massRatio` nur bei Mond/Charon. |
+| M6.2 | (Messwerte: Ausnahmen Mimas 15°, Hyperion 15°, Nix Abstand 8 %; sonst Grenzen eingehalten) Planetozentrische Fixture (`CENTER 500@<Eltern>`) 1950/2000/2025/2050: Richtung < 5°, Abstand < 5 % (Mond < 3°). Erde/Pluto-Körper gegen Horizons `399`/`999` nicht schlechter als die bisherige Erdgrenze. Jeder `parent` existiert und hat selbst keinen; `massRatio` nur bei Mond/Charon. |
 | M6.3 | REAL: Mondabstand = radiusFactor·d und Mondradius = sceneRadius(r) exakt; Ringe REAL unverändert; blendScale-Endpunkte exakt inkl. neuer Felder. COMPRESSED: Periapsis − r_Mond ≥ 1,1 × max(R_p, äußerer Ring); 2000 Zeitpunkte über 20 Jahre ohne Überlappung innerhalb eines Systems. Detailstufe (Mars-Fokus zeigt Phobos, Übersicht verbirgt alle) in beiden Maßstäben; Segmentregel (Mond 256, Phoebe 4096); Neubauregel. |
 | M6.4 | Sichtbare Einträge für Übersicht / Planet / Mond / Zwergplanet aktiv; `,` `.` zyklisch; Tasten in Formularfeldern ignoriert. |
 | M6.5 | Propagation = `heliocentricPosition` für 10 Datensätze (< 1e-9 AU); N = 5000, a im Bereich, e < 1, ohne Ceres; Kirkwood-Lücke 3:1 (2,49–2,51 AU < 30 % der Nachbarintervalle 2,45–2,47 und 2,53–2,55). |

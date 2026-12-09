@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { bodies } from './data/bodies';
+import { bodies as allBodies } from './data/bodies';
+
+// Monde haben ein eigenes Gesetz (ADR 0003, M6.3); hier nur Körper um die Sonne
+const bodies = allBodies.filter((b) => !b.parent);
 import {
   AU_KM,
   blendScale,

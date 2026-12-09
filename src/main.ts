@@ -2,7 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { bodies, type BodyData, type OrbitalElements } from './data/bodies';
+import { bodies as allBodies, type BodyData, type OrbitalElements } from './data/bodies';
 import {
   blendScale,
   COMPRESSED,
@@ -115,6 +115,9 @@ const orbitAnchor: Vec3 = [0, 0, 0];
 const targetTuple: Vec3 = [0, 0, 0];
 let overviewRadius = 0;
 
+
+// Monde (`parent`) sind bis M6.3 nur Daten, noch nicht in der Szene
+const bodies = allBodies.filter((b) => !b.parent);
 
 for (const data of bodies) {
   const { root, sphere, pickables } = createBody(data, textures);
