@@ -18,7 +18,7 @@ import { CameraController, type FocusTarget } from './scene/cameraController';
 import { fitDistance, minZoomDistance } from './scene/cameraMath';
 import { createBody, createOrbitLine, updateOrbitLine } from './scene/createBody';
 import { isOccluded, type Sphere } from './scene/occlusion';
-import { needsReanchor, ORBIT_SEGMENTS } from './scene/orbitAnchor';
+import { needsReanchor, ORBIT_SEGMENTS, orbitRebuildDays } from './scene/orbitAnchor';
 import { attachPicking, onPointerClick } from './scene/picking';
 import { createPostProcessing } from './scene/postprocessing';
 import { createTextureSource } from './scene/textures';
@@ -33,8 +33,6 @@ import { createTimeControls } from './ui/timeControls';
 
 /** Bahnelemente driften langsam; Bahnlinien werden nach so vielen Tagen Abweichung neu berechnet */
 const ORBIT_REBUILD_DAYS = 50 * 365.25;
-/** Real: Elementedrift (Säkularraten) soll < ~0,15 R bleiben → jährlich neu */
-const ORBIT_REBUILD_DAYS_REAL = 365.25;
 /** Dauer des animierten Maßstabswechsels; bei „reduzierte Bewegung“ sofort */
 const SCALE_TRANSITION_SECONDS = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2;
 /** Größter Zoom-Abstand als Vielfaches des Übersichtsabstands */
@@ -89,9 +87,13 @@ interface SceneBody {
 }
 interface OrbitingBody {
   orbit: OrbitalElements;
+  /** Real: Neubau nach so vielen Tagen (Elementedrift < 0,1 R, siehe orbitRebuildDays) */
+  rebuildDaysReal: number;
+  /** Epoche von `au` */
+  epochJd: number;
   root: THREE.Group;
   line: THREE.LineLoop;
-  /** Bahnpunkte in AU für die Epoche `orbitEpochJd` (Maßstab-unabhängig) */
+  /** Bahnpunkte in AU für die Epoche `epochJd` (Maßstab-unabhängig) */
   au: Vec3[];
   /** `au` im aktuellen Maßstab (Szenen-Einheiten, absolut) */
   scenePts: Vec3[];
@@ -109,7 +111,6 @@ const orbiting: OrbitingBody[] = [];
 const spinning: SpinningBody[] = [];
 const pickTargets: THREE.Mesh[] = [];
 const focusTargets = new Map<string, FocusTarget>();
-let orbitEpochJd = clock.jd;
 const orbitAnchor: Vec3 = [0, 0, 0];
 const targetTuple: Vec3 = [0, 0, 0];
 let overviewRadius = 0;
@@ -126,7 +127,7 @@ for (const data of bodies) {
   if (data.orbit) {
     const line = createOrbitLine([]);
     scene.add(line);
-    orbiting.push({ orbit: data.orbit, root, line, au: [], scenePts: [] });
+    orbiting.push({ orbit: data.orbit, rebuildDaysReal: orbitRebuildDays(data.orbit, data.radiusKm), epochJd: 0, root, line, au: [], scenePts: [] });
   }
 }
 
@@ -190,9 +191,14 @@ function updateOrientations(dtSeconds: number): void {
 
 /** Bahnpunkte neu berechnen (Epoche geändert) und Linien aufbauen */
 function rebuildOrbits(): void {
-  orbitEpochJd = clock.jd;
-  for (const o of orbiting) o.au = orbitPoints(o.orbit, clock.jd, ORBIT_SEGMENTS);
+  for (const o of orbiting) rebuildOrbitPoints(o);
   rebuildOrbitLines();
+}
+
+function rebuildOrbitPoints(o: OrbitingBody): void {
+  o.epochJd = clock.jd;
+  o.au = orbitPoints(o.orbit, clock.jd, ORBIT_SEGMENTS);
+  o.scenePts = o.au.map((p) => toScene(p, scaleCfg));
 }
 
 /** Maßstab oder Epoche geändert: Szenen-Punkte neu berechnen, dann Linien neu verankern */
@@ -205,6 +211,19 @@ function rebuildOrbitLines(): void {
 function reanchorOrbitLines(): void {
   controls.target.toArray(orbitAnchor);
   for (const { scenePts, line } of orbiting) updateOrbitLine(line, scenePts, orbitAnchor);
+}
+
+/** Bahnlinien mit zu alter Epoche neu bauen (pro Körper: real nach orbitRebuildDays, komprimiert 50 Jahre) */
+function rebuildStaleOrbits(): boolean {
+  const real = transitionValue(scaleTransition) > 0.5;
+  let rebuilt = false;
+  for (const o of orbiting) {
+    if (Math.abs(clock.jd - o.epochJd) <= (real ? o.rebuildDaysReal : ORBIT_REBUILD_DAYS)) continue;
+    rebuildOrbitPoints(o);
+    updateOrbitLine(o.line, o.scenePts, orbitAnchor);
+    rebuilt = true;
+  }
+  return rebuilt;
 }
 
 applyRadii();
@@ -288,7 +307,7 @@ renderer.setAnimationLoop((timeMs: number) => {
 
   tick(clock, dt);
   if (stepTransition(scaleTransition, dt)) applyScale();
-  else if (Math.abs(clock.jd - orbitEpochJd) > (transitionValue(scaleTransition) > 0.5 ? ORBIT_REBUILD_DAYS_REAL : ORBIT_REBUILD_DAYS)) rebuildOrbits();
+  else if (rebuildStaleOrbits()) { /* Linien wurden neu verankert */ }
   else if (needsReanchor(orbitAnchor, controls.target.toArray(targetTuple), (cameraController.focused ?? sunTarget).radius)) reanchorOrbitLines();
   updatePositions();
   updateOrientations(dt);

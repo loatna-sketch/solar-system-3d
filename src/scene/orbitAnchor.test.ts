@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bodies } from '../data/bodies';
 import { REAL, sceneRadius, toScene } from '../scale';
 import { heliocentricPosition, orbitPoints, type Vec3 } from '../sim/kepler';
-import { anchorPoints, needsReanchor, ORBIT_SEGMENTS } from './orbitAnchor';
+import { anchorPoints, needsReanchor, ORBIT_SEGMENTS, orbitRebuildDays } from './orbitAnchor';
 
 const JD = 2451545.0;
 const planet = (id: string) => bodies.find((b) => b.id === id)!;
@@ -69,5 +69,17 @@ describe('needsReanchor', () => {
   it('nein innerhalb von 1000 R, ja darüber', () => {
     expect(needsReanchor(anchor, [1, 2, 3.0009], 1e-6)).toBe(false);
     expect(needsReanchor(anchor, [1, 2, 3.0011], 1e-6)).toBe(true);
+  });
+});
+
+describe('orbitRebuildDays', () => {
+  it('liegt in [1 Tag, 1 Jahr]; Zwergplaneten (kleiner Radius, große Raten) bauen öfter neu als Neptun', () => {
+    for (const b of bodies.filter((b) => b.orbit)) {
+      const days = orbitRebuildDays(b.orbit!, b.radiusKm);
+      expect(days, b.id).toBeGreaterThanOrEqual(1);
+      expect(days, b.id).toBeLessThanOrEqual(365.25);
+    }
+    expect(orbitRebuildDays(planet('neptune').orbit!, planet('neptune').radiusKm)).toBe(365.25);
+    expect(orbitRebuildDays(planet('ceres').orbit!, planet('ceres').radiusKm)).toBeLessThan(10);
   });
 });

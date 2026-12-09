@@ -8,7 +8,7 @@ const orbitOf = (id: string): OrbitalElements => {
   if (!orbit) throw new Error(`kein Orbit für ${id}`);
   return orbit;
 };
-const planets = bodies.filter((b) => b.orbit);
+const orbiting = bodies.filter((b) => b.orbit);
 const DWARF_IDS = new Set(bodies.filter((b) => b.type === 'dwarf').map((b) => b.id));
 const JD_1900 = 2415020.5;
 const norm = (v: Vec3) => Math.hypot(...v);
@@ -33,7 +33,7 @@ describe('solveKepler', () => {
 });
 
 describe('heliocentricPosition', () => {
-  it.each(planets)('$id bleibt zwischen Perihel und Aphel', ({ orbit }) => {
+  it.each(orbiting)('$id bleibt zwischen Perihel und Aphel', ({ orbit }) => {
     for (let jd = 2396758.5; jd < 2469807.5; jd += 997) {
       const { a, e } = elementsAt(orbit!, jd);
       const r = norm(heliocentricPosition(orbit!, jd));

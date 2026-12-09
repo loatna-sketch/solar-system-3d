@@ -37,10 +37,10 @@ describe('Skalierung', () => {
   });
 
   it.each([0, 0.1, 0.25, 0.5, 0.75, 0.9, 1])(
-    'lässt bei Überblendung t = %s keine Körper überlappen (Aphel innen vs. Perihel außen, inkl. Sonne und Ringe; ohne Zwergplaneten: Neptun–Pluto kreuzen sich)',
+    'lässt bei Überblendung t = %s keine Körper überlappen (Aphel innen vs. Perihel außen, inkl. Sonne und Ringe; Zwergplaneten außer Ceres kreuzen Nachbarbahnen)',
     (t) => {
       const cfg = blendScale(COMPRESSED, REAL, t);
-      const sorted = bodies.filter((b) => b.type !== 'dwarf').sort((a, b) => semiMajorAxis(a) - semiMajorAxis(b));
+      const sorted = bodies.filter((b) => b.type !== 'dwarf' || b.id === 'ceres').sort((a, b) => semiMajorAxis(a) - semiMajorAxis(b));
       for (let i = 1; i < sorted.length; i++) {
         const inner = sorted[i - 1];
         const outer = sorted[i];

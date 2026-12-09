@@ -4,6 +4,7 @@
 // und schreibt sie in src/data/bodies.json (nur die `orbit`-Blöcke der Körper in DWARFS; die Einträge selbst stehen schon dort).
 // Die CI nutzt nur die committeten Daten und Fixtures.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const BODIES_URL = new URL('../src/data/bodies.json', import.meta.url);
 /** bodies.json-ID → Horizons-Kommando (Pluto = Systembaryzentrum 9) */
@@ -92,7 +93,7 @@ export function patchOrbit(text, id, orbit) {
   return text.replace(re, (_, head) => head + fmtOrbit(orbit));
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let text = readFileSync(BODIES_URL, 'utf8');
   for (const [id, command] of Object.entries(DWARFS)) {
     const rows = await fetchRows(command);
