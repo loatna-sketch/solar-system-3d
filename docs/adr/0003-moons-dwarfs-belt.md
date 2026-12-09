@@ -1,0 +1,122 @@
+# ADR 0003: Monde, Zwergplaneten, Asteroidengürtel (M6)
+
+**Status:** accepted (Plan 2026-12-08; M6.1–M6.6 offen)
+
+## Kernbefund
+
+- **Netz (Cloud-Session):** Erreichbar sind die Horizons-API (`ssd.jpl.nasa.gov/api/horizons.api`), `ssd.jpl.nasa.gov/dat/ELEMENTS.NUMBR`
+  und Solar System Scope. Vom Proxy **gesperrt** sind `ssd-api.jpl.nasa.gov` (Mond-Mittelelemente, SBDB), MPC, Lowell, USGS, NASA und Wikimedia.
+  Deshalb kommen alle Bahnelemente aus Horizons (Fit, siehe unten). Nur für Texturen (M6.6) wird ein Host freigegeben.
+- **Komprimierter Maßstab:** `toScene` kann Monde nicht platzieren: Der Mond läge 0,41 Einheiten vom Erdmittelpunkt (Erdradius 0,33), Ganymed im Jupiter.
+  Monde brauchen ein eigenes Gesetz relativ zum Elternkörper. Mit Saturnringen bis 2,41 R und Mondradien r^0,4 gibt es kein Gesetz,
+  das zugleich die dichten inneren Saturnmonde trennt und den Erdmond (60 R) nahe bei der Erde hält (durchgerechnet): Entweder überlappen Monde
+  mit Ringen und Nachbarn, oder die Systeme werden mehrere Einheiten groß. → Ringe werden mitkomprimiert (Entscheidung des Users).
+- **Wiederverwendung:** `heliocentricPosition`/`orbitPoints` (`sim/kepler.ts`) rechnen für jedes Zentrum. Mondelemente nutzen deshalb denselben
+  Typ `OrbitalElements` (AU, ekliptikal J2000, Raten pro Jahrhundert), relativ zum Elternkörper. Neue Kepler-Mathematik ist nicht nötig.
+
+## Entscheidungen
+
+| Thema | Entscheidung |
+|---|---|
+| Körper | 5 IAU-Zwergplaneten + 31 Monde (Auswahl „erweitert“, Tabelle unten). Nicht dabei: Janus/Epimetheus (koorbital am Ringrand), Monde von Haumea und Makemake (Bahnen unsicher). |
+| Datenquelle Bahnen | `scripts/fetch-elements.mjs`: oskulierende Horizons-Elemente (`EPHEM_TYPE=ELEMENTS`, `REF_PLANE=ECLIPTIC`, Zentrum `500@10` bzw. `500@<Elternkörper>`), 1900-01-01…2050-01-01, Schritt 10 d, Fit zu Mittelelementen mit linearen Raten (siehe unten). Ergebnis steht in `bodies.json`; die CI nutzt nur committete Daten und Fixtures. |
+| Bezugssystem Monde | Relativ zum Elternkörper, ekliptikal J2000. Grenze: Die Neigung zur Laplace-Ebene erscheint als Fehler (Miranda 4,3°, sonst < 1,6°). |
+| Baryzentren | `massRatio` am Mond (0,0123000371) und an Charon (0,1218): Elternkörper = Baryzentrum − Σ μ/(1+Σμ)·r_Mond, Mond = Elternkörper + r_Mond. Übrige Planeten: Systembaryzentrum ≈ Körper (Versatz < 1e-3 R), ignoriert. |
+| Mondmaßstab | In Elternradien x = d/R_p: `d_Szene = R_p,Szene · x^p`, `r_Mond,Szene = R_p,Szene · (r_Mond/R_p)^q`, Richtung exakt. Ringe nach demselben Gesetz: `R_p,Szene · (ringKm/R_p)^p`. |
+| Übersicht | Der Übersichts-Fit bleibt bei den 8 Planeten (mit Eris ginge der Radius von 44 auf 79 Einheiten). Der maximale Zoom (4 × Fit) reicht bis Eris. |
+| Detailstufe | Label und Bahnlinie eines Mondes sind sichtbar ⟺ Kameraabstand zum Elternkörper < max(3 · d_Mond,Szene, 10 · R_p,Szene). Mondkugeln werden immer gerendert, Zwergplaneten-Labels immer gezeigt. |
+| Asteroidengürtel | 5000 echte Bahnen aus JPL `ELEMENTS.NUMBR`, `THREE.Points`, Zweikörper-Propagation auf der CPU. |
+| Liste | Hierarchisch: Monde des aktiven Systems eingerückt unter dem Planeten, Gruppe „Zwergplaneten“ standardmäßig eingeklappt; Tasten `,` / `.` |
+| Texturen | Erdmond: SSS `2k_moon.jpg`. Übrige: gemeinfreie USGS/NASA-Globalmosaike (Host `planetarymaps.usgs.gov`, Freigabe im M6.6-Lauf), sonst Grundfarbe. |
+
+### Körper (Horizons-ID, mittlerer Radius km)
+
+| Eltern | Körper |
+|---|---|
+| – (Zwergplaneten) | Ceres `1;` 469,7 · Pluto `9` (Systembaryzentrum; Körper 1188,3) · Eris `136199;` 1163 · Haumea `136108;` 780 (volumetrisch) · Makemake `136472;` 715 |
+| Erde | Mond 301 1737,4 |
+| Mars | Phobos 401 11,08 · Deimos 402 6,2 |
+| Jupiter | Amalthea 505 83,5 · Io 501 1821,6 · Europa 502 1560,8 · Ganymed 503 2631,2 · Kallisto 504 2410,3 · Himalia 506 85 |
+| Saturn | Mimas 601 198,2 · Enceladus 602 252,1 · Tethys 603 531,1 · Dione 604 561,4 · Rhea 605 763,8 · Titan 606 2574,7 · Hyperion 607 135 · Iapetus 608 734,5 · Phoebe 609 106,5 |
+| Uranus | Puck 715 81 · Miranda 705 235,8 · Ariel 701 578,9 · Umbriel 702 584,7 · Titania 703 788,9 · Oberon 704 761,4 |
+| Neptun | Proteus 808 210 · Triton 801 1353,4 · Nereid 802 170 |
+| Pluto | Charon 901 606 · Nix 902 19 · Hydra 903 19 |
+| Eris | Dysnomia 120136199 350 (Zentrum `500@20136199`; falls Horizons das nicht kann: Differenz der heliozentrischen Vektoren) |
+
+### Fit der Mittelelemente (`fetch-elements.mjs`)
+
+- a, e: Mittelwert, Rate 0. I: lineare Regression.
+- Ω, ϖ = Ω + ω, L = Ω + ω + M: entrollt (unwrap), dann lineare Regression. Die L-Rate wird vorher mit dem mittleren oskulierenden N · 36525
+  geschätzt, das Residuum entrollt (Schritt 10 d bleibt so auch bei Phobos weit unter 180°).
+- Gültigkeit: 1900–2050. Davor wird extrapoliert (die UI zeigt ab 1800/2050 schon einen Hinweis).
+
+### Startwerte
+
+| Größe | komprimiert | real |
+|---|---|---|
+| `moonDistanceExponent` p | 0,5 | 1 |
+| `moonRadiusExponent` q | 0,5 | 1 |
+
+Bei p = q = 1 gilt `d_Szene = radiusFactor · d` und `r_Szene = sceneRadius(r)`, also exakt der reale Maßstab. `blendScale` blendet beide linear.
+Folgen im komprimierten Maßstab: Saturnringe 1,13–1,55 R (bisher 1,28–2,41 R), Erdmond 2,58 Einheiten von der Erde, Kallisto 4,5 Einheiten vom Jupiter,
+alle Monde ≥ 10 % außerhalb von Elternkörper bzw. Ring, keine Überlappung benachbarter Monde (geprüft mit Startwerten, statische Bahnradien).
+Akzeptiert: Irreguläre Monde (Himalia 11, Phoebe 12, Nereid im Apozentrum 11 Einheiten) reichen bis in Nachbarbahnen. Ihre Labels und Bahnen sind in der Übersicht verborgen.
+
+### Mondbahnlinien
+
+- `line.position` = Position des Elternkörpers (jedes Frame), Vertices relativ dazu → float32 auch real unkritisch (Phoebe: Fehler ≈ 1 km).
+- Segmente: kleinste Zweierpotenz mit realer Sagitta a(1+e)(π/N)²/2 < 0,1 r_Mond, begrenzt auf 256…4096 (Mond 256, Phoebe/Himalia 4096).
+- Neubau einer sichtbaren Linie bei |jd − Linienepoche| > min(30 d, 1° / schnellste |Ω̇|, |ϖ̇|), bei Maßstabswechsel und Datumssprung.
+
+### Gürtel
+
+- `scripts/fetch-belt.mjs` liest `ELEMENTS.NUMBR` (bricht nach N Treffern ab), behält 2,06 < a < 3,28 AU, ohne (1) Ceres.
+- `public/data/belt.json`: flache Arrays (a, e, I, Ω, ϖ, L zur gemeinsamen Epoche, n), ≈ 200 KB, per `fetch` nachgeladen. Ohne Datei läuft die App normal weiter.
+- Propagation in ein wiederverwendetes Float32Array, nur wenn sich jd oder Maßstab ändern. `sizeAttenuation: false`, 1,5 px, `#8a8378`, Deckkraft 0,7, nicht pickbar.
+  Quellenangabe „JPL SSD“ in der README.
+
+### Liste & Tasten
+
+- Planeten wie bisher. Ist ein System aktiv (Planet oder einer seiner Monde fokussiert), stehen seine Monde eingerückt darunter.
+- Gruppe „Zwergplaneten“ ist eingeklappt und öffnet sich, wenn ein Zwergplanet oder sein Mond aktiv ist.
+- `,` / `.` = vorheriger/nächster Mond des aktiven Systems (zyklisch; vom Planeten aus der erste). 1–8, S, 0, Esc bleiben.
+
+### Orientierung, Farben, Texturen
+
+- Bis M6.6 sind Monde ohne Textur: Pol = Pol des Elternkörpers, Rotationsrate = mittlere Bewegung, w0 = 0 (unsichtbar ohne Textur).
+- M6.6 (mit Texturen): synchrone Rotation, Nullmeridian zeigt entlang der mittleren Länge zum Elternkörper, Pol = Pol des Elternkörpers;
+  Erdmond nach IAU (α 269,9949, δ 66,5392, W = 38,3213 + 13,17635815 d).
+- Zwergplaneten: Ceres IAU (291,418 / 66,764; W = 170,650 + 952,1532 d), Pluto (132,993 / −6,163; W = 302,695 + 56,3625225 d),
+  Eris/Haumea/Makemake mit Pol = ekliptischer Nordpol (270 / 66,5607), Raten 22,805 / 2206,7 / 378,4 °/d.
+- Grundfarben: Standard `#9a9a9a`; Io `#d9c26a`, Europa `#c9b9a0`, Titan `#d4a04c`, Enceladus `#f2f2f2`, Triton `#c8b8b0`,
+  Pluto `#c9a888`, Makemake `#c98b62`, Eris/Haumea `#e6e6e6`, Phobos/Deimos `#6b5f55`. `texture` wird optional.
+- USGS/NASA-Mosaike auf 2048×1024 JPG (q85) herunterskaliert, equirektangular, Länge 0° in der Bildmitte wie die übrigen Texturen,
+  für Galileische Monde, Saturns mittelgroße Monde, Titan, Phobos, Deimos, die 5 großen Uranusmonde, Triton, Ceres, Pluto, Charon. Fehlt eine globale Karte: Grundfarbe.
+
+## Inkremente
+
+- **M6.1** Zwergplaneten: Fit-Skript, `type: 'dwarf'`, Übersichts-Fit nur über Planeten, Auswahl über Label/Klick.
+- **M6.2** Mondbahnen (Sim + Daten): `parent`, `massRatio`, `sim/system.ts` `heliocentricPositions(bodies, jd)`. Noch nicht gerendert (main.ts filtert `parent`).
+- **M6.3** Monde in der Szene: Mondmaßstab p/q und Ringe, Mondbahnlinien, Detailstufe, Erdmond-Textur.
+- **M6.4** Liste mit Hierarchie und Tasten `,` `.`.
+- **M6.5** Asteroidengürtel.
+- **M6.6** Mond-Texturen (USGS/NASA) + synchrone Rotation; braucht Netzfreigabe für `planetarymaps.usgs.gov`.
+
+## Testgrenzen (Startwerte)
+
+Reißt ein Körper eine Grenze: Messwert hier eintragen, Grenze für diesen Körper bis 2× anheben; darüber hinaus Question-Card.
+
+| Inkrement | Tests |
+|---|---|
+| M6.1 | Horizons-Fixture der Zwergplaneten (5 JDs): Richtung < 1°, Abstand < 1 % für 1950–2050; 1850 < 3°. Daten vollständig. Übersichtsradius unverändert (Neptun-Aphel). |
+| M6.2 | Planetozentrische Fixture (`CENTER 500@<Eltern>`) 1950/2000/2025/2050: Richtung < 5°, Abstand < 5 % (Mond < 3°). Erde/Pluto-Körper gegen Horizons `399`/`999` nicht schlechter als die bisherige Erdgrenze. Jeder `parent` existiert und hat selbst keinen; `massRatio` nur bei Mond/Charon. |
+| M6.3 | REAL: Mondabstand = radiusFactor·d und Mondradius = sceneRadius(r) exakt; Ringe REAL unverändert; blendScale-Endpunkte exakt inkl. neuer Felder. COMPRESSED: Periapsis − r_Mond ≥ 1,1 × max(R_p, äußerer Ring); 2000 Zeitpunkte über 20 Jahre ohne Überlappung innerhalb eines Systems. Detailstufe (Mars-Fokus zeigt Phobos, Übersicht verbirgt alle) in beiden Maßstäben; Segmentregel (Mond 256, Phoebe 4096); Neubauregel. |
+| M6.4 | Sichtbare Einträge für Übersicht / Planet / Mond / Zwergplanet aktiv; `,` `.` zyklisch; Tasten in Formularfeldern ignoriert. |
+| M6.5 | Propagation = `heliocentricPosition` für 10 Datensätze (< 1e-9 AU); N = 5000, a im Bereich, e < 1, ohne Ceres; Kirkwood-Lücke 3:1 (2,49–2,51 AU < 30 % der Nachbarintervalle 2,45–2,47 und 2,53–2,55). |
+| M6.6 | Synchroner Nullmeridian zeigt über einen Umlauf auf ±(e·57° + 1°) zum Elternkörper; jede `texture` existiert, 2048×1024. |
+
+## Konsequenzen
+
+- Im komprimierten Maßstab sind Saturns Ringe schmaler als bisher; real bleibt alles exakt.
+- Fast alle neuen Körper sind klein und in der Übersicht nur Punkte; Lesbarkeit kommt über die Detailstufe und die hierarchische Liste.
+- Look (Mondsysteme, Gürtel) entscheidet der User beim Merge (`auto + card`); Texturen brauchen eine Netzfreigabe (`card`).
