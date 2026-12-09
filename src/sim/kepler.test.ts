@@ -8,7 +8,9 @@ const orbitOf = (id: string): OrbitalElements => {
   if (!orbit) throw new Error(`kein Orbit für ${id}`);
   return orbit;
 };
-const planets = bodies.filter((b) => b.orbit);
+const orbiting = bodies.filter((b) => b.orbit);
+const DWARF_IDS = new Set(bodies.filter((b) => b.type === 'dwarf').map((b) => b.id));
+const JD_1900 = 2415020.5;
 const norm = (v: Vec3) => Math.hypot(...v);
 const angleDeg = (a: Vec3, b: Vec3) => {
   const cos = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (norm(a) * norm(b));
@@ -31,7 +33,7 @@ describe('solveKepler', () => {
 });
 
 describe('heliocentricPosition', () => {
-  it.each(planets)('$id bleibt zwischen Perihel und Aphel', ({ orbit }) => {
+  it.each(orbiting)('$id bleibt zwischen Perihel und Aphel', ({ orbit }) => {
     for (let jd = 2396758.5; jd < 2469807.5; jd += 997) {
       const { a, e } = elementsAt(orbit!, jd);
       const r = norm(heliocentricPosition(orbit!, jd));
@@ -41,11 +43,24 @@ describe('heliocentricPosition', () => {
   });
 
   // JPL gibt für Tabelle 1 Fehler bis ~600″ (Saturn) an; ein Formelfehler läge um Größenordnungen darüber.
-  it.each(fixture.samples)('$id @ JD $jd stimmt mit JPL Horizons überein', ({ id, jd, x, y, z }) => {
+  it.each(fixture.samples.filter((s) => !DWARF_IDS.has(s.id)))('$id @ JD $jd stimmt mit JPL Horizons überein', ({ id, jd, x, y, z }) => {
     const ref: Vec3 = [x, y, z];
     const pos = heliocentricPosition(orbitOf(id), jd);
     expect(angleDeg(pos, ref)).toBeLessThan(0.25);
     expect(Math.abs(norm(pos) - norm(ref)) / norm(ref)).toBeLessThan(0.01);
+  });
+});
+
+// Gefittete Mittelelemente (ADR 0003, Gültigkeit 1900–2050): 1950–2050 Richtung < 1°, Abstand < 1 %; 1850 (extrapoliert) < 3°
+describe('Zwergplaneten gegen Horizons', () => {
+  const samples = fixture.samples.filter((s) => DWARF_IDS.has(s.id));
+  it('hat alle Samples (5 Körper × 5 Zeitpunkte)', () => expect(samples).toHaveLength(25));
+  it.each(samples)('$id @ JD $jd', ({ id, jd, x, y, z }) => {
+    const ref: Vec3 = [x, y, z];
+    const pos = heliocentricPosition(orbitOf(id), jd);
+    const extrapolated = jd < JD_1900;
+    expect(angleDeg(pos, ref)).toBeLessThan(extrapolated ? 3 : 1);
+    if (!extrapolated) expect(Math.abs(norm(pos) - norm(ref)) / norm(ref)).toBeLessThan(0.01);
   });
 });
 

@@ -29,6 +29,8 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 - **Bahnen:** Kepler-Elemente aus JPL [*Approximate Positions of the Planets*](https://ssd.jpl.nasa.gov/planets/approx_pos.html), Tabelle 1 –
   gültig 1800–2050, Fehler laut JPL von ~10″ (Erde) bis ~600″ (Saturn). Außerhalb des Zeitraums zeigt die UI einen Hinweis.
   Erde = Erde-Mond-Baryzentrum.
+- **Zwergplaneten:** Ceres, Pluto (Systembaryzentrum), Eris, Haumea, Makemake. Mittelelemente mit linearen Raten, gefittet aus oskulierenden
+  [JPL-Horizons](https://ssd.jpl.nasa.gov/horizons/)-Elementen (`scripts/fetch-elements.mjs`, gültig 1900–2050; Fehler ≤ 0,6° / 0,13 %). Der Übersichts-Fit bleibt bei den Planeten; Auswahl über Label oder Klick.
 - **Koordinaten:** heliozentrisch-ekliptikal J2000 in AU (z = Nord) → Three.js `(x, z, −y)`. Komprimiert wird nur der Sonnenabstand, die Richtung bleibt exakt.
 - **Maßstab:** komprimiert = Potenzgesetz (Radien r^0,4, Abstände r^0,5); real = linear, Radien und Abstände in derselben Einheit.
   In beiden gilt 1 AU = 8 Szenen-Einheiten. Details und Präzisionsüberlegungen: [`docs/plan-m5.md`](docs/plan-m5.md).

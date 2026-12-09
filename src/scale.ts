@@ -83,3 +83,20 @@ export function sceneRingRadius(ringKm: number, bodyRadiusKm: number, cfg: Scale
 export function sceneExtent(body: { radiusKm: number; rings?: { outerKm: number } }, cfg: ScaleConfig = COMPRESSED): number {
   return body.rings ? sceneRingRadius(body.rings.outerKm, body.radiusKm, cfg) : sceneRadius(body.radiusKm, cfg);
 }
+
+/**
+ * Übersichtsradius (Aphel + Körperradius des äußersten Körpers): nur Planeten.
+ * Zwergplaneten (Eris: Aphel ≈ 98 AU) würden den Übersichts-Fit sprengen; sie sind über den Zoom (4 × Fit) erreichbar.
+ */
+export function overviewRadius(
+  bodies: { type: string; radiusKm: number; orbit?: { a: [number, number]; e: [number, number] } }[],
+  cfg: ScaleConfig = COMPRESSED,
+): number {
+  let max = 0;
+  for (const b of bodies) {
+    if (b.type !== 'planet' || !b.orbit) continue;
+    const aphelion = b.orbit.a[0] * (1 + b.orbit.e[0]);
+    max = Math.max(max, sceneDistance(aphelion, cfg) + sceneRadius(b.radiusKm, cfg));
+  }
+  return max;
+}
