@@ -31,6 +31,9 @@ npm run build    # Typecheck + Produktions-Build nach dist/
   Erde = Erde-Mond-Baryzentrum.
 - **Zwergplaneten:** Ceres, Pluto (Systembaryzentrum), Eris, Haumea, Makemake. Mittelelemente mit linearen Raten, gefittet aus oskulierenden
   [JPL-Horizons](https://ssd.jpl.nasa.gov/horizons/)-Elementen (`scripts/fetch-elements.mjs`, gültig 1900–2050; Fehler ≤ 0,6° / 0,13 %). Der Übersichts-Fit bleibt bei den Planeten; Auswahl über Label oder Klick.
+- **Monde:** 31 Monde (Erdmond bis Dysnomia), Bahnen planetozentrisch gefittet (ADR 0003). Eigenes Maßstabsgesetz relativ zum Elternradius:
+  komprimiert Abstand und Radius ∝ (·/R_Eltern)^0,5, real linear. Bahnlinie und Label erscheinen erst nahe beim Elternkörper
+  (Detailstufe max(3·Mondabstand, 10·R_Eltern)); die Kugeln sind immer da. Auswahl per Klick auf Mond oder Label, Liste folgt mit M6.4.
 - **Koordinaten:** heliozentrisch-ekliptikal J2000 in AU (z = Nord) → Three.js `(x, z, −y)`. Komprimiert wird nur der Sonnenabstand, die Richtung bleibt exakt.
 - **Maßstab:** komprimiert = Potenzgesetz (Radien r^0,4, Abstände r^0,5); real = linear, Radien und Abstände in derselben Einheit.
   In beiden gilt 1 AU = 8 Szenen-Einheiten. Details und Präzisionsüberlegungen: [`docs/plan-m5.md`](docs/plan-m5.md).
@@ -38,8 +41,8 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 - **Orientierung & Eigenrotation:** Pol (α₀, δ₀) und Nullmeridian W = W₀ + Ẇ·d nach IAU WGCCRE – Achsneigung, Jahreszeiten
   und Tageszeit stimmen (Erde: Sonnenhöchststand-Länge getestet). Vereinfachung: Pole ohne Präzession/Nutation.
   Rückläufige Rotation (Venus, Uranus) über negatives Ẇ.
-- **Darstellung:** Bloom nur für die HDR-helle Sonne (Schwelle 1,0). Saturnringe in der Äquatorebene, Radien im selben
-  Verhältnis skaliert wie der Planet. Sternenhimmel nur kosmetisch ausgerichtet.
+- **Darstellung:** Bloom nur für die HDR-helle Sonne (Schwelle 1,0). Saturnringe in der Äquatorebene, Radien nach dem Mondgesetz
+  (komprimiert 1,13–1,55 R, real unverändert). Sternenhimmel nur kosmetisch ausgerichtet.
 - **Referenztest:** `src/sim/__fixtures__/horizons.json` enthält Positionen aus JPL Horizons
   (erzeugt mit `scripts/fetch-horizons.mjs`); `kepler.test.ts` prüft dagegen (< 0,25°, < 1 % Abstand).
 
@@ -47,7 +50,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 
 | Aktion | Eingabe |
 |---|---|
-| Körper fokussieren (Kamera fliegt hin und folgt) | Klick auf Planet oder Label · Liste oben links · Tasten `1`–`8`, `S` = Sonne |
+| Körper fokussieren (Kamera fliegt hin und folgt) | Klick auf Körper oder Label · Liste oben links · Tasten `1`–`8`, `S` = Sonne |
 | Zurück zur Übersicht | `Esc` oder `0` |
 | Drehen / Zoomen / Verschieben | Ziehen · Rad/Pinch · Rechtsklick |
 | Zeit Start/Pause | Leertaste |

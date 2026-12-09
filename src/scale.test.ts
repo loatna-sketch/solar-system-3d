@@ -11,6 +11,9 @@ import {
   REAL,
   sceneDistance,
   sceneExtent,
+  sceneMoonDistance,
+  sceneMoonOffset,
+  sceneMoonRadius,
   sceneRadius,
   sceneRingRadius,
   toScene,
@@ -140,8 +143,60 @@ describe('toSceneDirection', () => {
 });
 
 describe('sceneRingRadius', () => {
-  it('skaliert im selben Verhältnis wie der Körperradius', () => {
-    expect(sceneRingRadius(120_000, 60_000)).toBeCloseTo(2 * sceneRadius(60_000));
+  it('folgt dem Mondgesetz: R_p,Szene · (Ring/R_p)^p', () => {
+    expect(sceneRingRadius(120_000, 60_000)).toBeCloseTo(Math.SQRT2 * sceneRadius(60_000), 12);
+  });
+
+  it('real unverändert: im selben Verhältnis wie der Körperradius', () => {
+    expect(sceneRingRadius(120_000, 60_000, REAL)).toBeCloseTo(2 * sceneRadius(60_000, REAL), 15);
+  });
+
+  it('Saturnringe komprimiert 1,13–1,55 R (ADR 0003)', () => {
+    const saturn = bodies.find((b) => b.id === 'saturn')!;
+    const R = sceneRadius(saturn.radiusKm);
+    expect(sceneRingRadius(saturn.rings!.innerKm, saturn.radiusKm) / R).toBeCloseTo(1.13, 2);
+    expect(sceneRingRadius(saturn.rings!.outerKm, saturn.radiusKm) / R).toBeCloseTo(1.55, 2);
+  });
+});
+
+describe('Mondmaßstab', () => {
+  const moon = allBodies.find((b) => b.id === 'moon')!;
+  const earth = allBodies.find((b) => b.id === 'earth')!;
+  const moons = allBodies.filter((b) => b.parent);
+
+  it('REAL ist exakt linear: Abstand = radiusFactor·d (km), Radius = sceneRadius', () => {
+    for (const m of moons) {
+      const parent = allBodies.find((b) => b.id === m.parent)!;
+      const a = m.orbit!.a[0];
+      expect(sceneMoonDistance(a, parent.radiusKm, REAL) / (REAL.radiusFactor * a * AU_KM), m.id).toBeCloseTo(1, 12);
+      expect(sceneMoonRadius(m.radiusKm, parent.radiusKm, REAL) / sceneRadius(m.radiusKm, REAL), m.id).toBeCloseTo(1, 12);
+    }
+  });
+
+  it('REAL: Erdmond-Abstand entspricht dem Abstand in Szenen-Einheiten des Erdmaßstabs', () => {
+    // radiusFactor = distanceFactor/AU_KM → 1 AU real = distanceFactor Einheiten
+    expect(sceneMoonDistance(1, earth.radiusKm, REAL)).toBeCloseTo(sceneDistance(1, REAL), 10);
+  });
+
+  it('COMPRESSED: Erdmond ≈ 2,58 Einheiten von der Erde, Radius √-gestaucht', () => {
+    expect(sceneMoonDistance(moon.orbit!.a[0], earth.radiusKm)).toBeCloseTo(2.58, 1);
+    expect(sceneMoonRadius(moon.radiusKm, earth.radiusKm)).toBeCloseTo(sceneRadius(earth.radiusKm) * Math.sqrt(moon.radiusKm / earth.radiusKm), 12);
+  });
+
+  it('blendScale: Endpunkte exakt inkl. Mondexponenten, Mitte linear', () => {
+    expect(blendScale(COMPRESSED, REAL, 0)).toMatchObject({ moonDistanceExponent: 0.5, moonRadiusExponent: 0.5 });
+    expect(blendScale(COMPRESSED, REAL, 1)).toMatchObject({ moonDistanceExponent: 1, moonRadiusExponent: 1 });
+    expect(blendScale(COMPRESSED, REAL, 0.5)).toMatchObject({ moonDistanceExponent: 0.75, moonRadiusExponent: 0.75 });
+  });
+
+  it('sceneMoonOffset erhält die Richtung (Achsentausch wie toSceneDirection) und stellt den Abstand ein', () => {
+    const rel: [number, number, number] = [0.001, -0.002, 0.0005];
+    const off = sceneMoonOffset(rel, earth.radiusKm);
+    const dir = toSceneDirection(rel);
+    const k = Math.hypot(...off) / Math.hypot(...dir);
+    dir.forEach((v, i) => expect(v * k).toBeCloseTo(off[i], 12));
+    expect(Math.hypot(...off)).toBeCloseTo(sceneMoonDistance(Math.hypot(...rel), earth.radiusKm), 12);
+    expect(sceneMoonOffset([0, 0, 0], earth.radiusKm)).toEqual([0, 0, 0]);
   });
 });
 

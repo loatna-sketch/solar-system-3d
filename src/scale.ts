@@ -10,6 +10,10 @@ export interface ScaleConfig {
   radiusExponent: number;
   distanceFactor: number;
   distanceExponent: number;
+  /** Mondabstand in Elternradien: d_Szene = R_p,Szene · (d/R_p)^p (ADR 0003) */
+  moonDistanceExponent: number;
+  /** Mondradius relativ zum Elternradius: r_Szene = R_p,Szene · (r/R_p)^q */
+  moonRadiusExponent: number;
 }
 
 export const COMPRESSED: ScaleConfig = {
@@ -17,6 +21,8 @@ export const COMPRESSED: ScaleConfig = {
   radiusExponent: 0.4,
   distanceFactor: 8,
   distanceExponent: 0.5,
+  moonDistanceExponent: 0.5,
+  moonRadiusExponent: 0.5,
 };
 
 /** Astronomische Einheit in km (IAU 2012) */
@@ -31,6 +37,8 @@ export const REAL: ScaleConfig = {
   radiusExponent: 1,
   distanceFactor: COMPRESSED.distanceFactor,
   distanceExponent: 1,
+  moonDistanceExponent: 1,
+  moonRadiusExponent: 1,
 };
 
 /**
@@ -46,6 +54,8 @@ export function blendScale(a: ScaleConfig, b: ScaleConfig, t: number): ScaleConf
     radiusExponent: lin(a.radiusExponent, b.radiusExponent),
     distanceFactor: geo(a.distanceFactor, b.distanceFactor),
     distanceExponent: lin(a.distanceExponent, b.distanceExponent),
+    moonDistanceExponent: lin(a.moonDistanceExponent, b.moonDistanceExponent),
+    moonRadiusExponent: lin(a.moonRadiusExponent, b.moonRadiusExponent),
   };
 }
 
@@ -74,9 +84,37 @@ export function toSceneDirection([x, y, z]: Vec3): Vec3 {
   return [x, z, -y];
 }
 
-/** Ringradius in Szenen-Einheiten: skaliert im selben Verhältnis wie der Körperradius */
+/** Ringradius in Körperradien nach Mondgesetz: (ringKm/R)^p (real: ringKm/R) */
+export function ringRadiusInBodyRadii(ringKm: number, bodyRadiusKm: number, cfg: ScaleConfig = COMPRESSED): number {
+  return Math.pow(ringKm / bodyRadiusKm, cfg.moonDistanceExponent);
+}
+
+/** Ringradius in Szenen-Einheiten: Ringe folgen dem Mondgesetz, damit Monde nicht in sie hineinfallen (ADR 0003) */
 export function sceneRingRadius(ringKm: number, bodyRadiusKm: number, cfg: ScaleConfig = COMPRESSED): number {
-  return sceneRadius(bodyRadiusKm, cfg) * (ringKm / bodyRadiusKm);
+  return sceneRadius(bodyRadiusKm, cfg) * ringRadiusInBodyRadii(ringKm, bodyRadiusKm, cfg);
+}
+
+/** Abstand eines Mondes vom Elternkörper in Szenen-Einheiten (Abstand in AU, Elternradius in km) */
+export function sceneMoonDistance(distanceAu: number, parentRadiusKm: number, cfg: ScaleConfig = COMPRESSED): number {
+  return sceneRadius(parentRadiusKm, cfg) * Math.pow((distanceAu * AU_KM) / parentRadiusKm, cfg.moonDistanceExponent);
+}
+
+/** Mondradius in Szenen-Einheiten */
+export function sceneMoonRadius(moonRadiusKm: number, parentRadiusKm: number, cfg: ScaleConfig = COMPRESSED): number {
+  return sceneRadius(parentRadiusKm, cfg) * Math.pow(moonRadiusKm / parentRadiusKm, cfg.moonRadiusExponent);
+}
+
+/**
+ * Mond relativ zum Elternkörper (ekliptikal, AU) → Versatz in Szenen-Einheiten (Szenenachsen).
+ * Nur der Abstand wird komprimiert, die Richtung bleibt exakt.
+ */
+export function sceneMoonOffset([x, y, z]: Vec3, parentRadiusKm: number, cfg: ScaleConfig = COMPRESSED, out: Vec3 = [0, 0, 0]): Vec3 {
+  const r = Math.hypot(x, y, z);
+  const k = r === 0 ? 0 : sceneMoonDistance(r, parentRadiusKm, cfg) / r;
+  out[0] = x * k;
+  out[1] = z * k;
+  out[2] = 0 - y * k; // 0 − … statt −…: kein −0
+  return out;
 }
 
 /** Äußerster Radius eines Körpers in Szenen-Einheiten: Ringe, sonst Körperradius (für Zoomgrenze und Abstände) */

@@ -1,6 +1,6 @@
 # ADR 0003: Monde, Zwergplaneten, Asteroidengürtel (M6)
 
-**Status:** accepted (Plan 2026-12-08; M6.1, M6.2 erledigt, M6.3–M6.6 offen)
+**Status:** accepted (Plan 2026-12-08; M6.1–M6.3 erledigt, M6.4–M6.6 offen)
 
 ## Kernbefund
 

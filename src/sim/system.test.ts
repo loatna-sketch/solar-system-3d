@@ -84,3 +84,18 @@ describe('heliocentricPositions', () => {
     expect(pos.get('jupiter')).toEqual(heliocentricPosition(jupiter.orbit!, jd));
   });
 });
+
+describe('heliocentricPositions: Wiederverwendung (M6.2-Review)', () => {
+  it('schreibt in die übergebene Map und behält Map und Vektoren', () => {
+    const out = new Map<string, Vec3>();
+    const first = heliocentricPositions(bodies, 2460676.5, out);
+    const earth = first.get('earth')!;
+    const moonVec = first.get('moon')!;
+    expect(first).toBe(out);
+    const expected = heliocentricPositions(bodies, 2460700.5).get('earth')!;
+    heliocentricPositions(bodies, 2460700.5, out);
+    expect(out.get('earth')).toBe(earth);
+    expect(out.get('moon')).toBe(moonVec);
+    expect(earth).toEqual(expected);
+  });
+});
