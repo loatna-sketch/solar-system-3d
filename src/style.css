@@ -109,6 +109,15 @@ body {
   background: rgb(255 255 255 / 0.1);
 }
 
+#body-list button.child {
+  margin-left: 14px;
+  font-size: 12px;
+}
+
+#body-list button.group {
+  color: #9aa6bd;
+}
+
 #body-list button.active {
   background: rgb(60 90 150 / 0.75);
   border-color: rgb(140 170 230 / 0.6);
@@ -122,6 +131,9 @@ body {
     right: 8px;
     flex-direction: row;
     flex-wrap: wrap;
+  }
+  #body-list button.child {
+    margin-left: 0;
   }
   #hud {
     display: none;
