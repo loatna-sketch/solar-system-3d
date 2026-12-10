@@ -347,8 +347,7 @@ const sun = bodies.find((b) => b.type === 'star')!;
 const sunTarget = focusTargets.get(sun.id)!;
 const bodyList = createBodyList(
   document.getElementById('body-list')!,
-  sun,
-  bodies.filter((b) => b.type === 'planet'),
+  allBodies,
   select,
 );
 
@@ -357,7 +356,7 @@ function select(id: string | null): void {
   if (target) cameraController.focus(target);
   else cameraController.overview();
   bodyList.setActive(target ? target.id : null);
-  focusedSystem = focusedSystemId(target ? bodies.find((b) => b.id === target.id) : undefined);
+  focusedSystem = focusedSystemId(target ? allBodies.find((b) => b.id === target.id) : undefined);
 }
 
 attachPicking(renderer.domElement, camera, pickTargets, select);
