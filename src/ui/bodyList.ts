@@ -36,6 +36,7 @@ export function createBodyList(
       if (e.kind === 'group') {
         const g = el('button', { type: 'button', textContent: `${e.expanded ? '▾' : '▸'} ${e.name}` });
         g.classList.add('group');
+        g.title = 'Zwergplaneten ein-/ausklappen';
         g.setAttribute('aria-expanded', String(e.expanded));
         g.addEventListener('click', () => {
           dwarfsOpen = !e.expanded;
@@ -50,7 +51,9 @@ export function createBodyList(
         buttons.push(b);
       }
     }
+    const hadFocus = root.contains(document.activeElement) ? document.activeElement?.textContent : null;
     root.replaceChildren(...buttons);
+    if (hadFocus) buttons.find((b) => b.textContent === hadFocus)?.focus();
   };
 
   window.addEventListener('keydown', (e) => {

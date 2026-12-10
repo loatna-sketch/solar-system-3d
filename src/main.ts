@@ -1,15 +1,8 @@
-import "./style.css";
-import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import {
-  CSS2DObject,
-  CSS2DRenderer,
-} from "three/addons/renderers/CSS2DRenderer.js";
-import {
-  bodies as allBodies,
-  type BodyData,
-  type OrbitalElements,
-} from "./data/bodies";
+import './style.css';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import { bodies as allBodies, type BodyData, type OrbitalElements } from './data/bodies';
 import {
   blendScale,
   COMPRESSED,
@@ -23,55 +16,30 @@ import {
   toScene,
   toSceneDirection,
   type ScaleConfig,
-} from "./scale";
-import { CameraController, type FocusTarget } from "./scene/cameraController";
-import { fitDistance, minZoomDistance } from "./scene/cameraMath";
-import {
-  createBody,
-  createOrbitLine,
-  setRingRadii,
-  updateOrbitLine,
-} from "./scene/createBody";
-import {
-  focusedSystemId,
-  isMoonDetailVisible,
-  moonDetailRadius,
-  moonLineStale,
-  moonOrbitSegments,
-  moonRebuildDays,
-} from "./scene/moonSystem";
-import { isOccluded, type Sphere } from "./scene/occlusion";
-import {
-  needsReanchor,
-  ORBIT_SEGMENTS,
-  orbitRebuildDays,
-} from "./scene/orbitAnchor";
-import { attachPicking, onPointerClick } from "./scene/picking";
-import { createPostProcessing } from "./scene/postprocessing";
-import { createTextureSource } from "./scene/textures";
-import { createClock, tick } from "./sim/clock";
-import { orbitPoints, type Vec3 } from "./sim/kepler";
-import { displayedMeridianDeg, orientationAtMeridian } from "./sim/rotation";
-import { heliocentricPositions } from "./sim/system";
-import { dateToJd } from "./sim/time";
-import { createBodyList } from "./ui/bodyList";
-import {
-  createScaleTransition,
-  stepTransition,
-  toggleTarget,
-  transitionValue,
-} from "./scaleTransition";
-import { createScaleToggle } from "./ui/scaleToggle";
-import { createTimeControls } from "./ui/timeControls";
+} from './scale';
+import { CameraController, type FocusTarget } from './scene/cameraController';
+import { fitDistance, minZoomDistance } from './scene/cameraMath';
+import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
+import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
+import { isOccluded, type Sphere } from './scene/occlusion';
+import { needsReanchor, ORBIT_SEGMENTS, orbitRebuildDays } from './scene/orbitAnchor';
+import { attachPicking, onPointerClick } from './scene/picking';
+import { createPostProcessing } from './scene/postprocessing';
+import { createTextureSource } from './scene/textures';
+import { createClock, tick } from './sim/clock';
+import { orbitPoints, type Vec3 } from './sim/kepler';
+import { displayedMeridianDeg, orientationAtMeridian } from './sim/rotation';
+import { heliocentricPositions } from './sim/system';
+import { dateToJd } from './sim/time';
+import { createBodyList } from './ui/bodyList';
+import { createScaleTransition, stepTransition, toggleTarget, transitionValue } from './scaleTransition';
+import { createScaleToggle } from './ui/scaleToggle';
+import { createTimeControls } from './ui/timeControls';
 
 /** Bahnelemente driften langsam; Bahnlinien werden nach so vielen Tagen Abweichung neu berechnet */
 const ORBIT_REBUILD_DAYS = 50 * 365.25;
 /** Dauer des animierten Maßstabswechsels; bei „reduzierte Bewegung“ sofort */
-const SCALE_TRANSITION_SECONDS = window.matchMedia(
-  "(prefers-reduced-motion: reduce)",
-).matches
-  ? 0
-  : 2;
+const SCALE_TRANSITION_SECONDS = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2;
 /** Größter Zoom-Abstand als Vielfaches des Übersichtsabstands */
 const MAX_ZOOM_FACTOR = 4;
 /**
@@ -81,39 +49,31 @@ const MAX_ZOOM_FACTOR = 4;
 const CAMERA_NEAR = 1e-7;
 const CAMERA_FAR = 1e4;
 
-const container = document.getElementById("app")!;
+const container = document.getElementById('app')!;
 
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  logarithmicDepthBuffer: true,
-});
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 container.appendChild(renderer.domElement);
 
 const labelRenderer = new CSS2DRenderer();
-labelRenderer.domElement.style.position = "absolute";
-labelRenderer.domElement.style.inset = "0";
-labelRenderer.domElement.style.pointerEvents = "none"; // Labels selbst sind klickbar (CSS)
+labelRenderer.domElement.style.position = 'absolute';
+labelRenderer.domElement.style.inset = '0';
+labelRenderer.domElement.style.pointerEvents = 'none'; // Labels selbst sind klickbar (CSS)
 container.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(
-  50,
-  container.clientWidth / container.clientHeight,
-  CAMERA_NEAR,
-  CAMERA_FAR,
-);
+const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, CAMERA_NEAR, CAMERA_FAR);
 const postProcessing = createPostProcessing(renderer, scene, camera);
 const textures = createTextureSource(renderer);
 
 // Sternenhimmel: Ausrichtung kosmetisch (Koordinatensystem der Karte nicht dokumentiert)
-textures("2k_stars_milky_way.jpg")
+textures('2k_stars_milky_way.jpg')
   .then((texture) => {
     texture.mapping = THREE.EquirectangularReflectionMapping;
     scene.background = texture;
     scene.backgroundIntensity = 0.45;
   })
-  .catch((err) => console.warn("Sternenhimmel nicht geladen", err));
+  .catch((err) => console.warn('Sternenhimmel nicht geladen', err));
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -191,6 +151,7 @@ const orbitAnchor: Vec3 = [0, 0, 0];
 const targetTuple: Vec3 = [0, 0, 0];
 let overviewRadius = 0;
 
+
 // Planeten, Zwergplaneten, Sonne; Monde (`parent`) folgen dem Mondgesetz relativ zum Elternkörper (ADR 0003)
 const bodies = allBodies.filter((b) => !b.parent);
 
@@ -202,9 +163,7 @@ for (const data of allBodies) {
   sceneBodies.push({ data, root, rings, target });
   spinning.push({ body: data, sphere, meridianDeg: 0 });
   pickTargets.push(...pickables);
-  const parent = data.parent
-    ? allBodies.find((b) => b.id === data.parent)
-    : undefined;
+  const parent = data.parent ? allBodies.find((b) => b.id === data.parent) : undefined;
   if (parent) {
     const line = createOrbitLine([]);
     line.visible = false;
@@ -229,16 +188,7 @@ for (const data of allBodies) {
   } else if (data.orbit) {
     const line = createOrbitLine([]);
     scene.add(line);
-    orbiting.push({
-      id: data.id,
-      orbit: data.orbit,
-      rebuildDaysReal: orbitRebuildDays(data.orbit, data.radiusKm),
-      epochJd: 0,
-      root,
-      line,
-      au: [],
-      scenePts: [],
-    });
+    orbiting.push({ id: data.id, orbit: data.orbit, rebuildDaysReal: orbitRebuildDays(data.orbit, data.radiusKm), epochJd: 0, root, line, au: [], scenePts: [] });
   }
 }
 
@@ -248,9 +198,7 @@ function applyRadii(): void {
   overviewRadius = overviewRadiusOf(bodies, scaleCfg);
   for (const { data, root, rings, target } of sceneBodies) {
     const moon = moonById.get(data.id);
-    target.radius = moon
-      ? sceneMoonRadius(data.radiusKm, moon.parent.radiusKm, scaleCfg)
-      : sceneRadius(data.radiusKm, scaleCfg);
+    target.radius = moon ? sceneMoonRadius(data.radiusKm, moon.parent.radiusKm, scaleCfg) : sceneRadius(data.radiusKm, scaleCfg);
     target.extent = moon ? target.radius : sceneExtent(data, scaleCfg);
     root.scale.setScalar(target.radius);
     if (rings && data.rings) {
@@ -260,21 +208,14 @@ function applyRadii(): void {
         ringRadiusInBodyRadii(data.rings.outerKm, data.radiusKm, scaleCfg),
       );
     }
-    if (moon)
-      moon.detailRadius = moonDetailRadius(
-        data.orbit!,
-        moon.parent.radiusKm,
-        scaleCfg,
-      );
+    if (moon) moon.detailRadius = moonDetailRadius(data.orbit!, moon.parent.radiusKm, scaleCfg);
   }
 }
 
 /** Labels, deren Anker hinter einem anderen Körper liegt, ausblenden (CSS-Labels kennen keinen Tiefenpuffer) */
 const labelEntries = [...focusTargets.values()].flatMap((t) => {
   const moon = moonById.get(t.id);
-  const label = t.object.children.find(
-    (c): c is CSS2DObject => c instanceof CSS2DObject,
-  );
+  const label = t.object.children.find((c): c is CSS2DObject => c instanceof CSS2DObject);
   // center ist eine Referenz auf root.position → bleibt ohne Kopie aktuell
   // radius als Getter: ändert sich mit dem Maßstab
   const others: Sphere[] = [...focusTargets.values()]
@@ -292,9 +233,7 @@ function updateLabelVisibility(): void {
   for (const { root, label, others, moon } of labelEntries) {
     // Direkt aus Position und Skalierung (matrixWorld wird erst beim Rendern aktualisiert); root rotiert nicht
     labelAnchor.copy(label.position).multiply(root.scale).add(root.position);
-    label.visible =
-      (!moon || moon.visible) &&
-      !isOccluded(camera.position, labelAnchor, others);
+    label.visible = (!moon || moon.visible) && !isOccluded(camera.position, labelAnchor, others);
   }
 }
 
@@ -308,8 +247,7 @@ function anchorReferenceRadius(): number {
 const moonRel: Vec3 = [0, 0, 0];
 function updatePositions(): void {
   heliocentricPositions(allBodies, clock.jd, positions); // Map und Vektoren werden wiederverwendet
-  for (const { id, root } of orbiting)
-    root.position.set(...toScene(positions.get(id)!, scaleCfg));
+  for (const { id, root } of orbiting) root.position.set(...toScene(positions.get(id)!, scaleCfg));
   // Mond = Elternkörper + Versatz nach Mondgesetz (Richtung exakt, Abstand in Elternradien komprimiert)
   for (const m of moons) {
     const p = positions.get(m.parent.id)!;
@@ -325,11 +263,7 @@ function updatePositions(): void {
 /** Detailstufe (Label + Bahnlinie) und Linienaufbau der sichtbaren Mondbahnen; nach der Kamerabewegung aufrufen */
 function updateMoons(): void {
   for (const m of moons) {
-    m.visible = isMoonDetailVisible(
-      camera.position.distanceTo(m.parentRoot.position),
-      m.detailRadius,
-      m.parent.id === focusedSystem,
-    );
+    m.visible = isMoonDetailVisible(camera.position.distanceTo(m.parentRoot.position), m.detailRadius, m.parent.id === focusedSystem);
     m.line.visible = m.visible;
     if (!m.visible) continue;
     if (moonLineStale(clock.jd, m.epochJd, m.rebuildDays)) {
@@ -338,11 +272,8 @@ function updateMoons(): void {
       m.scaleStamp = -1;
     }
     if (m.scaleStamp !== scaleStamp) {
-      if (m.scenePts.length !== m.au.length)
-        m.scenePts = m.au.map(() => [0, 0, 0] as Vec3);
-      m.au.forEach((p, i) =>
-        sceneMoonOffset(p, m.parent.radiusKm, scaleCfg, m.scenePts[i]),
-      ); // in-place: läuft pro Frame im Übergang
+      if (m.scenePts.length !== m.au.length) m.scenePts = m.au.map(() => [0, 0, 0] as Vec3);
+      m.au.forEach((p, i) => sceneMoonOffset(p, m.parent.radiusKm, scaleCfg, m.scenePts[i])); // in-place: läuft pro Frame im Übergang
       m.scaleStamp = scaleStamp;
       updateOrbitLine(m.line, m.scenePts); // Vertices relativ zum Elternkörper (Anker = Elternkörper, siehe unten)
     }
@@ -359,20 +290,12 @@ function updateOrientations(dtSeconds: number): void {
   const simDaysPerSecond = clock.paused ? 0 : clock.direction * clock.rate;
   for (const s of spinning) {
     const { body, sphere } = s;
-    s.meridianDeg = displayedMeridianDeg(
-      body.rotation,
-      clock.jd,
-      simDaysPerSecond,
-      s.meridianDeg,
-      dtSeconds,
-    );
+    s.meridianDeg = displayedMeridianDeg(body.rotation, clock.jd, simDaysPerSecond, s.meridianDeg, dtSeconds);
     const { meridian, pole } = orientationAtMeridian(body.pole, s.meridianDeg);
     axisX.set(...toSceneDirection(meridian));
     axisY.set(...toSceneDirection(pole));
     axisZ.crossVectors(axisX, axisY);
-    sphere.quaternion.setFromRotationMatrix(
-      basis.makeBasis(axisX, axisY, axisZ),
-    );
+    sphere.quaternion.setFromRotationMatrix(basis.makeBasis(axisX, axisY, axisZ));
   }
 }
 
@@ -397,8 +320,7 @@ function rebuildOrbitLines(): void {
 /** Anker geändert: Vertices relativ zum Anker nahe der Kamera neu schreiben (M5.3) */
 function reanchorOrbitLines(): void {
   controls.target.toArray(orbitAnchor);
-  for (const { scenePts, line } of orbiting)
-    updateOrbitLine(line, scenePts, orbitAnchor);
+  for (const { scenePts, line } of orbiting) updateOrbitLine(line, scenePts, orbitAnchor);
 }
 
 /** Bahnlinien mit zu alter Epoche neu bauen (pro Körper: real nach orbitRebuildDays, komprimiert 50 Jahre) */
@@ -406,11 +328,7 @@ function rebuildStaleOrbits(): boolean {
   const real = transitionValue(scaleTransition) > 0.5;
   let rebuilt = false;
   for (const o of orbiting) {
-    if (
-      Math.abs(clock.jd - o.epochJd) <=
-      (real ? o.rebuildDaysReal : ORBIT_REBUILD_DAYS)
-    )
-      continue;
+    if (Math.abs(clock.jd - o.epochJd) <= (real ? o.rebuildDaysReal : ORBIT_REBUILD_DAYS)) continue;
     rebuildOrbitPoints(o);
     updateOrbitLine(o.line, o.scenePts, orbitAnchor);
     rebuilt = true;
@@ -423,16 +341,12 @@ rebuildOrbits();
 
 // --- Kamera & Auswahl -------------------------------------------------------------------------
 
-const cameraController = new CameraController(
-  camera,
-  controls.target,
-  overviewRadius,
-);
+const cameraController = new CameraController(camera, controls.target, overviewRadius);
 
-const sun = bodies.find((b) => b.type === "star")!;
+const sun = bodies.find((b) => b.type === 'star')!;
 const sunTarget = focusTargets.get(sun.id)!;
 const bodyList = createBodyList(
-  document.getElementById("body-list")!,
+  document.getElementById('body-list')!,
   allBodies,
   select,
 );
@@ -442,9 +356,7 @@ function select(id: string | null): void {
   if (target) cameraController.focus(target);
   else cameraController.overview();
   bodyList.setActive(target ? target.id : null);
-  focusedSystem = focusedSystemId(
-    target ? allBodies.find((b) => b.id === target.id) : undefined,
-  );
+  focusedSystem = focusedSystemId(target ? allBodies.find((b) => b.id === target.id) : undefined);
 }
 
 attachPicking(renderer.domElement, camera, pickTargets, select);
@@ -454,7 +366,7 @@ onPointerClick(labelRenderer.domElement, (e) => {
   if (id) select(id);
 });
 
-const timeControlsRoot = document.getElementById("time-controls")!;
+const timeControlsRoot = document.getElementById('time-controls')!;
 const timeControls = createTimeControls(timeControlsRoot, clock, () => {
   rebuildOrbits();
   updatePositions();
@@ -476,10 +388,7 @@ function applyScale(): void {
   scaleCfg = blendScale(COMPRESSED, REAL, transitionValue(scaleTransition));
   applyRadii();
   rebuildOrbitLines();
-  cameraController.rescale(
-    overviewRadius,
-    focused ? focused.radius / oldRadius : 1,
-  );
+  cameraController.rescale(overviewRadius, focused ? focused.radius / oldRadius : 1);
 }
 
 function resize(): void {
@@ -491,7 +400,7 @@ function resize(): void {
   camera.updateProjectionMatrix();
   cameraController.refitOverview();
 }
-window.addEventListener("resize", resize);
+window.addEventListener('resize', resize);
 resize();
 
 updatePositions();
@@ -508,16 +417,8 @@ renderer.setAnimationLoop((timeMs: number) => {
 
   tick(clock, dt);
   if (stepTransition(scaleTransition, dt)) applyScale();
-  else if (rebuildStaleOrbits()) {
-    /* Linien wurden neu verankert */
-  } else if (
-    needsReanchor(
-      orbitAnchor,
-      controls.target.toArray(targetTuple),
-      anchorReferenceRadius(),
-    )
-  )
-    reanchorOrbitLines();
+  else if (rebuildStaleOrbits()) { /* Linien wurden neu verankert */ }
+  else if (needsReanchor(orbitAnchor, controls.target.toArray(targetTuple), anchorReferenceRadius())) reanchorOrbitLines();
   updatePositions();
   updateOrientations(dt);
 
@@ -526,11 +427,8 @@ renderer.setAnimationLoop((timeMs: number) => {
   controls.enabled = !cameraController.isFlying;
   const focused = cameraController.focused;
   // Fokus: Ringe einbeziehen; Übersicht: knapp außerhalb der Sonne
-  controls.minDistance = minZoomDistance(
-    focused ? (focused.extent ?? focused.radius) : sunTarget.radius,
-  );
-  controls.maxDistance =
-    MAX_ZOOM_FACTOR * fitDistance(overviewRadius, camera.fov, camera.aspect);
+  controls.minDistance = minZoomDistance(focused ? (focused.extent ?? focused.radius) : sunTarget.radius);
+  controls.maxDistance = MAX_ZOOM_FACTOR * fitDistance(overviewRadius, camera.fov, camera.aspect);
   // Während des Flugs nicht: update() würde auf minDistance klemmen und Rest-Damping anwenden
   if (!cameraController.isFlying) controls.update();
   else camera.lookAt(controls.target);
