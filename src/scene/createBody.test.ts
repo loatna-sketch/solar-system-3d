@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { bodies } from '../data/bodies';
 import { COMPRESSED, REAL, sceneExtent, sceneRadius, sceneRingRadius } from '../scale';
 import { focusDistance, minZoomDistance } from './cameraMath';
-import { createOrbitLine, createRings, updateOrbitLine } from './createBody';
+import { createOrbitLine, createRings, setRingRadii, updateOrbitLine } from './createBody';
 import type { TextureSource } from './textures';
 
 /** Textur lädt nie – Geometrie ist unabhängig davon */
@@ -30,12 +30,25 @@ describe('createRings', () => {
   it.each(scales)('Geometrie × root.scale stimmt mit sceneRingRadius/sceneExtent überein (%s)', (_, cfg) => {
     for (const body of ringed) {
       const rings = body.rings!;
-      const [inner, outer] = ringRadii(createRings(rings, body.radiusKm, noTextures));
+      const [inner, outer] = ringRadii(createRings(rings, body.radiusKm, noTextures, cfg));
       const scale = sceneRadius(body.radiusKm, cfg); // root.scale in main.ts
       // Vertex-Attribute sind float32 → relative Toleranz
       expect(inner * scale / sceneRingRadius(rings.innerKm, body.radiusKm, cfg), body.id).toBeCloseTo(1, 6);
       expect(outer * scale / sceneExtent(body, cfg), body.id).toBeCloseTo(1, 6);
     }
+  });
+
+  it('setRingRadii setzt die Radien in-place (Maßstabswechsel) und erhält die Winkel', () => {
+    const saturn = ringed.find((b) => b.id === 'saturn')!;
+    const mesh = createRings(saturn.rings!, saturn.radiusKm, noTextures, COMPRESSED);
+    const pos = mesh.geometry.attributes.position;
+    const angle0 = Math.atan2(pos.getZ(5), pos.getX(5));
+    setRingRadii(mesh, 1.5, 3);
+    const [inner, outer] = ringRadii(mesh);
+    expect(inner).toBeCloseTo(1.5, 5);
+    expect(outer).toBeCloseTo(3, 5);
+    expect(Math.atan2(pos.getZ(5), pos.getX(5))).toBeCloseTo(angle0, 6);
+    expect(mesh.geometry.boundingSphere!.radius).toBeCloseTo(3, 5);
   });
 
   it('liegt in der Äquatorebene der Kugel (lokal y = 0)', () => {

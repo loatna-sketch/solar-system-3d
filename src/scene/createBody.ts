@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { BodyData, RingData } from '../data/bodies';
+import { COMPRESSED, ringRadiusInBodyRadii, type ScaleConfig } from '../scale';
 import type { Vec3 } from '../sim/kepler';
 import { anchorPoints } from './orbitAnchor';
 import type { TextureSource } from './textures';
@@ -16,6 +17,8 @@ export interface BodyObjects {
   root: THREE.Group;
   /** Kugel mit Orientierung/Eigenrotation; Ringe hängen daran */
   sphere: THREE.Mesh;
+  /** Ringe (Kind der Kugel), falls vorhanden; Radien folgen dem Maßstab (setRingRadii) */
+  rings?: THREE.Mesh;
   /** Für Picking: Kugel und ggf. Ringe, jeweils mit name = Körper-ID */
   pickables: THREE.Mesh[];
 }
@@ -52,8 +55,9 @@ export function createBody(body: BodyData, textures: TextureSource): BodyObjects
   root.add(sphere);
 
   const pickables: THREE.Mesh[] = [sphere];
+  let rings: THREE.Mesh | undefined;
   if (body.rings) {
-    const rings = createRings(body.rings, body.radiusKm, textures);
+    rings = createRings(body.rings, body.radiusKm, textures);
     rings.name = body.id; // Klick auf die Ringe wählt den Planeten
     sphere.add(rings);
     pickables.push(rings);
@@ -67,16 +71,16 @@ export function createBody(body: BodyData, textures: TextureSource): BodyObjects
   label.position.set(0, 1, 0); // über dem Körper; skaliert mit root
   root.add(label);
 
-  return { root, sphere, pickables };
+  return { root, sphere, rings, pickables };
 }
 
 /**
- * Ringe in der Äquatorebene (lokale XZ-Ebene der Kugel), in Körperradien.
+ * Ringe in der Äquatorebene (lokale XZ-Ebene der Kugel), in Körperradien nach Mondgesetz (scale.ts, ADR 0003).
  * Die Textur ist ein radialer Streifen → UV radial umrechnen: u = 0 innen, u = 1 außen.
  */
-export function createRings(rings: RingData, bodyRadiusKm: number, textures: TextureSource): THREE.Mesh {
-  const inner = rings.innerKm / bodyRadiusKm;
-  const outer = rings.outerKm / bodyRadiusKm;
+export function createRings(rings: RingData, bodyRadiusKm: number, textures: TextureSource, cfg: ScaleConfig = COMPRESSED): THREE.Mesh {
+  const inner = ringRadiusInBodyRadii(rings.innerKm, bodyRadiusKm, cfg);
+  const outer = ringRadiusInBodyRadii(rings.outerKm, bodyRadiusKm, cfg);
   const geometry = new THREE.RingGeometry(inner, outer, 128, 1);
   const pos = geometry.attributes.position;
   const uv = geometry.attributes.uv;
@@ -95,6 +99,26 @@ export function createRings(rings: RingData, bodyRadiusKm: number, textures: Tex
   });
   applyTexture(textures, rings.texture, material);
   return new THREE.Mesh(geometry, material);
+}
+
+/**
+ * Ringradien (in Körperradien) in-place ändern, z. B. beim Maßstabswechsel: die UVs bleiben gültig (radial, 0…1).
+ * RingGeometry mit einem Ring von Segmenten: erste Hälfte der Vertices innen, zweite außen.
+ */
+export function setRingRadii(mesh: THREE.Mesh, inner: number, outer: number): void {
+  const pos = mesh.geometry.attributes.position;
+  const half = pos.count / 2;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const r = Math.hypot(x, z);
+    if (r === 0) continue;
+    const k = (i < half ? inner : outer) / r;
+    pos.setX(i, x * k);
+    pos.setZ(i, z * k);
+  }
+  pos.needsUpdate = true;
+  mesh.geometry.computeBoundingSphere(); // Picking (Raycast) und Frustum-Culling
 }
 
 function orbitGeometry(points: Vec3[], anchor: Vec3): THREE.BufferGeometry {

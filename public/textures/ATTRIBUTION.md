@@ -6,3 +6,5 @@ https://creativecommons.org/licenses/by/4.0/
 
 Unverändert übernommen (2k-Auflösung), geladen mit `scripts/fetch-textures.mjs`.
 Die Namensnennung erscheint zusätzlich in der App (Zeitsteuerungs-Panel) und in der README.
+
+`2k_moon.jpg` (Erdmond, M6.3): gleiche Quelle und Lizenz.

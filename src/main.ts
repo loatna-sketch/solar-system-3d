@@ -8,6 +8,9 @@ import {
   COMPRESSED,
   REAL,
   overviewRadius as overviewRadiusOf,
+  ringRadiusInBodyRadii,
+  sceneMoonOffset,
+  sceneMoonRadius,
   sceneRadius,
   sceneExtent,
   toScene,
@@ -16,15 +19,17 @@ import {
 } from './scale';
 import { CameraController, type FocusTarget } from './scene/cameraController';
 import { fitDistance, minZoomDistance } from './scene/cameraMath';
-import { createBody, createOrbitLine, updateOrbitLine } from './scene/createBody';
+import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
+import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
 import { isOccluded, type Sphere } from './scene/occlusion';
 import { needsReanchor, ORBIT_SEGMENTS, orbitRebuildDays } from './scene/orbitAnchor';
 import { attachPicking, onPointerClick } from './scene/picking';
 import { createPostProcessing } from './scene/postprocessing';
 import { createTextureSource } from './scene/textures';
 import { createClock, tick } from './sim/clock';
-import { heliocentricPosition, orbitPoints, type Vec3 } from './sim/kepler';
+import { orbitPoints, type Vec3 } from './sim/kepler';
 import { displayedMeridianDeg, orientationAtMeridian } from './sim/rotation';
+import { heliocentricPositions } from './sim/system';
 import { dateToJd } from './sim/time';
 import { createBodyList } from './ui/bodyList';
 import { createScaleTransition, stepTransition, toggleTarget, transitionValue } from './scaleTransition';
@@ -82,10 +87,33 @@ const clock = createClock(dateToJd(new Date()), 7);
 interface SceneBody {
   data: BodyData;
   root: THREE.Group;
+  /** Ringe (Kind der Kugel): Radien folgen dem Maßstab */
+  rings?: THREE.Mesh;
   /** radius/extent werden bei jedem Maßstabswechsel aktualisiert */
   target: FocusTarget;
 }
+interface MoonBody {
+  data: BodyData;
+  parent: BodyData;
+  parentRoot: THREE.Group;
+  root: THREE.Group;
+  line: THREE.LineLoop;
+  /** Detailstufe: Label und Bahnlinie nur nahe beim Elternkörper (moonSystem.ts) */
+  detailRadius: number;
+  visible: boolean;
+  rebuildDays: number;
+  /** Epoche von `au`; -Infinity = noch nie gebaut */
+  epochJd: number;
+  /** `scaleStamp`, für den `scenePts` berechnet wurden */
+  scaleStamp: number;
+  segments: number;
+  /** Bahnpunkte relativ zum Elternkörper in AU (Maßstab-unabhängig) */
+  au: Vec3[];
+  /** `au` als Versatz in Szenen-Einheiten (Mondgesetz) */
+  scenePts: Vec3[];
+}
 interface OrbitingBody {
+  id: string;
   orbit: OrbitalElements;
   /** Real: Neubau nach so vielen Tagen (Elementedrift < 0,1 R, siehe orbitRebuildDays) */
   rebuildDaysReal: number;
@@ -107,6 +135,14 @@ interface SpinningBody {
 
 let scaleCfg: ScaleConfig = COMPRESSED;
 const sceneBodies: SceneBody[] = [];
+const moons: MoonBody[] = [];
+const moonById = new Map<string, MoonBody>();
+/** Zählt Maßstabsänderungen: Mondlinien rechnen ihre Szenen-Punkte nur bei Bedarf neu */
+let scaleStamp = 0;
+/** Elternsystem des Fokus (moonSystem.ts `focusedSystemId`); nur dessen Monde zeigen Label und Bahnlinie */
+let focusedSystem: string | null = null;
+const positions = new Map<string, Vec3>();
+const moonOffset: Vec3 = [0, 0, 0];
 const orbiting: OrbitingBody[] = [];
 const spinning: SpinningBody[] = [];
 const pickTargets: THREE.Mesh[] = [];
@@ -116,36 +152,69 @@ const targetTuple: Vec3 = [0, 0, 0];
 let overviewRadius = 0;
 
 
-// Monde (`parent`) sind bis M6.3 nur Daten, noch nicht in der Szene
+// Planeten, Zwergplaneten, Sonne; Monde (`parent`) folgen dem Mondgesetz relativ zum Elternkörper (ADR 0003)
 const bodies = allBodies.filter((b) => !b.parent);
 
-for (const data of bodies) {
-  const { root, sphere, pickables } = createBody(data, textures);
+for (const data of allBodies) {
+  const { root, sphere, rings, pickables } = createBody(data, textures);
   scene.add(root);
   const target: FocusTarget = { id: data.id, object: root, radius: 0 };
   focusTargets.set(data.id, target);
-  sceneBodies.push({ data, root, target });
+  sceneBodies.push({ data, root, rings, target });
   spinning.push({ body: data, sphere, meridianDeg: 0 });
   pickTargets.push(...pickables);
-  if (data.orbit) {
+  const parent = data.parent ? allBodies.find((b) => b.id === data.parent) : undefined;
+  if (parent) {
+    const line = createOrbitLine([]);
+    line.visible = false;
+    scene.add(line);
+    const moon: MoonBody = {
+      data,
+      parent,
+      parentRoot: focusTargets.get(parent.id)!.object as THREE.Group,
+      root,
+      line,
+      detailRadius: 0,
+      visible: false,
+      rebuildDays: moonRebuildDays(data.orbit!),
+      epochJd: -Infinity,
+      scaleStamp: -1,
+      segments: moonOrbitSegments(data.orbit!, data.radiusKm),
+      au: [],
+      scenePts: [],
+    };
+    moons.push(moon);
+    moonById.set(data.id, moon);
+  } else if (data.orbit) {
     const line = createOrbitLine([]);
     scene.add(line);
-    orbiting.push({ orbit: data.orbit, rebuildDaysReal: orbitRebuildDays(data.orbit, data.radiusKm), epochJd: 0, root, line, au: [], scenePts: [] });
+    orbiting.push({ id: data.id, orbit: data.orbit, rebuildDaysReal: orbitRebuildDays(data.orbit, data.radiusKm), epochJd: 0, root, line, au: [], scenePts: [] });
   }
 }
 
 /** Radien, Ausdehnung (Ringe) und Übersichtsradius für den aktuellen Maßstab */
 function applyRadii(): void {
+  scaleStamp++;
   overviewRadius = overviewRadiusOf(bodies, scaleCfg);
-  for (const { data, root, target } of sceneBodies) {
-    target.radius = sceneRadius(data.radiusKm, scaleCfg);
-    target.extent = sceneExtent(data, scaleCfg);
+  for (const { data, root, rings, target } of sceneBodies) {
+    const moon = moonById.get(data.id);
+    target.radius = moon ? sceneMoonRadius(data.radiusKm, moon.parent.radiusKm, scaleCfg) : sceneRadius(data.radiusKm, scaleCfg);
+    target.extent = moon ? target.radius : sceneExtent(data, scaleCfg);
     root.scale.setScalar(target.radius);
+    if (rings && data.rings) {
+      setRingRadii(
+        rings,
+        ringRadiusInBodyRadii(data.rings.innerKm, data.radiusKm, scaleCfg),
+        ringRadiusInBodyRadii(data.rings.outerKm, data.radiusKm, scaleCfg),
+      );
+    }
+    if (moon) moon.detailRadius = moonDetailRadius(data.orbit!, moon.parent.radiusKm, scaleCfg);
   }
 }
 
 /** Labels, deren Anker hinter einem anderen Körper liegt, ausblenden (CSS-Labels kennen keinen Tiefenpuffer) */
 const labelEntries = [...focusTargets.values()].flatMap((t) => {
+  const moon = moonById.get(t.id);
   const label = t.object.children.find((c): c is CSS2DObject => c instanceof CSS2DObject);
   // center ist eine Referenz auf root.position → bleibt ohne Kopie aktuell
   // radius als Getter: ändert sich mit dem Maßstab
@@ -157,20 +226,58 @@ const labelEntries = [...focusTargets.values()].flatMap((t) => {
         return o.radius;
       },
     }));
-  return label ? [{ root: t.object, label, others }] : [];
+  return label ? [{ root: t.object, label, others, moon }] : [];
 });
 const labelAnchor = new THREE.Vector3();
 function updateLabelVisibility(): void {
-  for (const { root, label, others } of labelEntries) {
+  for (const { root, label, others, moon } of labelEntries) {
     // Direkt aus Position und Skalierung (matrixWorld wird erst beim Rendern aktualisiert); root rotiert nicht
     labelAnchor.copy(label.position).multiply(root.scale).add(root.position);
-    label.visible = !isOccluded(camera.position, labelAnchor, others);
+    label.visible = (!moon || moon.visible) && !isOccluded(camera.position, labelAnchor, others);
   }
 }
 
+/** Referenzradius für den Linien-Anker: bei Mond-Fokus der Elternkörper (sonst Neuverankerung jeden Frame, Mond ≪ Planetenbewegung) */
+function anchorReferenceRadius(): number {
+  const focused = cameraController.focused ?? sunTarget;
+  const moon = moonById.get(focused.id);
+  return (moon ? focusTargets.get(moon.parent.id)! : focused).radius;
+}
+
+const moonRel: Vec3 = [0, 0, 0];
 function updatePositions(): void {
-  for (const { orbit, root } of orbiting) {
-    root.position.set(...toScene(heliocentricPosition(orbit, clock.jd), scaleCfg));
+  heliocentricPositions(allBodies, clock.jd, positions); // Map und Vektoren werden wiederverwendet
+  for (const { id, root } of orbiting) root.position.set(...toScene(positions.get(id)!, scaleCfg));
+  // Mond = Elternkörper + Versatz nach Mondgesetz (Richtung exakt, Abstand in Elternradien komprimiert)
+  for (const m of moons) {
+    const p = positions.get(m.parent.id)!;
+    const q = positions.get(m.data.id)!;
+    moonRel[0] = q[0] - p[0];
+    moonRel[1] = q[1] - p[1];
+    moonRel[2] = q[2] - p[2];
+    sceneMoonOffset(moonRel, m.parent.radiusKm, scaleCfg, moonOffset);
+    m.root.position.set(...moonOffset).add(m.parentRoot.position);
+  }
+}
+
+/** Detailstufe (Label + Bahnlinie) und Linienaufbau der sichtbaren Mondbahnen; nach der Kamerabewegung aufrufen */
+function updateMoons(): void {
+  for (const m of moons) {
+    m.visible = isMoonDetailVisible(camera.position.distanceTo(m.parentRoot.position), m.detailRadius, m.parent.id === focusedSystem);
+    m.line.visible = m.visible;
+    if (!m.visible) continue;
+    if (moonLineStale(clock.jd, m.epochJd, m.rebuildDays)) {
+      m.epochJd = clock.jd;
+      m.au = orbitPoints(m.data.orbit!, clock.jd, m.segments);
+      m.scaleStamp = -1;
+    }
+    if (m.scaleStamp !== scaleStamp) {
+      if (m.scenePts.length !== m.au.length) m.scenePts = m.au.map(() => [0, 0, 0] as Vec3);
+      m.au.forEach((p, i) => sceneMoonOffset(p, m.parent.radiusKm, scaleCfg, m.scenePts[i])); // in-place: läuft pro Frame im Übergang
+      m.scaleStamp = scaleStamp;
+      updateOrbitLine(m.line, m.scenePts); // Vertices relativ zum Elternkörper (Anker = Elternkörper, siehe unten)
+    }
+    m.line.position.copy(m.parentRoot.position);
   }
 }
 
@@ -250,6 +357,7 @@ function select(id: string | null): void {
   if (target) cameraController.focus(target);
   else cameraController.overview();
   bodyList.setActive(target ? target.id : null);
+  focusedSystem = focusedSystemId(target ? bodies.find((b) => b.id === target.id) : undefined);
 }
 
 attachPicking(renderer.domElement, camera, pickTargets, select);
@@ -311,7 +419,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   tick(clock, dt);
   if (stepTransition(scaleTransition, dt)) applyScale();
   else if (rebuildStaleOrbits()) { /* Linien wurden neu verankert */ }
-  else if (needsReanchor(orbitAnchor, controls.target.toArray(targetTuple), (cameraController.focused ?? sunTarget).radius)) reanchorOrbitLines();
+  else if (needsReanchor(orbitAnchor, controls.target.toArray(targetTuple), anchorReferenceRadius())) reanchorOrbitLines();
   updatePositions();
   updateOrientations(dt);
 
@@ -327,6 +435,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   else camera.lookAt(controls.target);
 
   timeControls.update();
+  updateMoons();
   updateLabelVisibility();
   postProcessing.render();
   labelRenderer.render(scene, camera);

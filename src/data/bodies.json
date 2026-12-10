@@ -94,7 +94,7 @@
     }
   },
   {
-    "id": "moon", "name": "Mond", "type": "moon", "parent": "earth", "massRatio": 0.0123000371, "radiusKm": 1737.4, "color": "#9a9a9a", "pole": {"ra": 0, "dec": 90}, "rotation": {"w0": 0, "rate": 13.17635829},
+    "id": "moon", "name": "Mond", "type": "moon", "parent": "earth", "massRatio": 0.0123000371, "radiusKm": 1737.4, "color": "#9a9a9a", "texture": "2k_moon.jpg", "pole": {"ra": 0, "dec": 90}, "rotation": {"w0": 0, "rate": 13.17635829},
     "orbit": {
       "a": [0.002562859602, 0], "e": [0.0555474223, 0], "I": [5.15654524, 0.0007425365271],
       "L": [218.3190931, 481266.4866], "longPeri": [83.34760002, 4067.630847], "longNode": [125.043193, -1935.539082]
