@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bodies } from '../data/bodies';
-import { MAX_HITS, moveHighlight, searchBodies } from './bodySearch';
+import { keyCommand } from './bodyTree';
+import { MAX_HITS, moveHighlight, searchBodies, searchKey } from './bodySearch';
 
 const ids = (q: string) => searchBodies(q, bodies).map((h) => h.id);
 
@@ -12,17 +13,11 @@ describe('searchBodies', () => {
   });
 
   it('Präfix-Treffer stehen vor Teilstring-Treffern', () => {
-    const r = ids('ti');
-    const firstPartial = r.findIndex((id) => {
-      const b = bodies.find((x) => x.id === id)!;
-      return !b.name.toLowerCase().startsWith('ti') && !b.id.startsWith('ti');
-    });
-    if (firstPartial >= 0) {
-      for (const id of r.slice(firstPartial)) {
-        const b = bodies.find((x) => x.id === id)!;
-        expect(b.name.toLowerCase().startsWith('ti') || b.id.startsWith('ti')).toBe(false);
-      }
-    }
+    const fx = [
+      { id: 'a', name: 'Xab', type: 'dwarf' as const },
+      { id: 'b', name: 'Abc', type: 'dwarf' as const },
+    ];
+    expect(searchBodies('ab', fx).map((h) => h.id)).toEqual(['b', 'a']);
   });
 
   it('englische id: „earth“ → Erde, „moon“ → Mond, „ganymede“ → Ganymed', () => {
@@ -67,5 +62,21 @@ describe('moveHighlight', () => {
     expect(moveHighlight(2, 1, 3)).toBe(0);
     expect(moveHighlight(0, -1, 3)).toBe(2);
     expect(moveHighlight(0, 1, 0)).toBe(0);
+  });
+});
+
+describe('searchKey', () => {
+  it('↑/↓ wechseln, Enter wählt nur mit Treffer, Esc leert', () => {
+    expect(searchKey('ArrowDown', 2)).toEqual({ type: 'move', dir: 1 });
+    expect(searchKey('ArrowUp', 2)).toEqual({ type: 'move', dir: -1 });
+    expect(searchKey('Enter', 2)).toEqual({ type: 'choose' });
+    expect(searchKey('Enter', 0)).toBeNull();
+    expect(searchKey('Escape', 0)).toEqual({ type: 'clear' });
+    expect(searchKey('a', 2)).toBeNull();
+  });
+
+  it('globale Tasten sind bei fokussiertem Feld aus', () => {
+    const k = { ctrlKey: false, metaKey: false, altKey: false };
+    for (const key of ['Escape', '1', 's', ',', '.', '0']) expect(keyCommand({ key, ...k }, true)).toBeNull();
   });
 });

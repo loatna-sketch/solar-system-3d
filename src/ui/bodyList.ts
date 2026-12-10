@@ -1,6 +1,6 @@
 import { focusedSystemId } from '../scene/moonSystem';
 import { el, isFormControl } from './dom';
-import { moveHighlight, searchBodies, type SearchHit } from './bodySearch';
+import { moveHighlight, searchBodies, searchKey, type SearchHit } from './bodySearch';
 import { keyCommand, stepMoon, visibleEntries, type TreeBody } from './bodyTree';
 
 /**
@@ -53,7 +53,8 @@ export function createBodyList(
     root.replaceChildren(
       ...hits.map((h, i) => {
         const b = el('button', { type: 'button', textContent: h.label, tabIndex: -1 });
-        b.classList.toggle('active', i === highlight);
+        b.classList.toggle('hit-highlight', i === highlight);
+        b.setAttribute('aria-selected', String(i === highlight));
         b.addEventListener('mousedown', (ev) => ev.preventDefault());
         b.addEventListener('click', () => choose(h.id));
         return b;
@@ -100,14 +101,15 @@ export function createBodyList(
     render();
   });
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      highlight = moveHighlight(highlight, e.key === 'ArrowDown' ? 1 : -1, hits.length);
+    const act = searchKey(e.key, hits.length);
+    if (!act) return;
+    e.preventDefault();
+    if (act.type === 'move') {
+      highlight = moveHighlight(highlight, act.dir, hits.length);
       render();
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      if (hits[highlight]) choose(hits[highlight].id);
-    } else if (e.key === 'Escape') {
+    } else if (act.type === 'choose') {
+      choose(hits[highlight].id);
+    } else {
       input.value = '';
       hits = [];
       input.blur();
@@ -116,7 +118,7 @@ export function createBodyList(
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isFormControl(e.target)) {
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) {
       e.preventDefault();
       input.focus();
       return;

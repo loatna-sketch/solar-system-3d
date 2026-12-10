@@ -43,3 +43,14 @@ function hitLabel(b: TreeBody, bodies: TreeBody[]): string {
 export function moveHighlight(index: number, dir: 1 | -1, count: number): number {
   return count === 0 ? 0 : (index + dir + count) % count;
 }
+
+export type SearchKeyAction = { type: 'move'; dir: 1 | -1 } | { type: 'choose' } | { type: 'clear' } | null;
+
+/** Tastenbelegung im Suchfeld: ↑/↓ wechseln, Enter wählt (nur mit Treffer), Esc leert und verlässt das Feld */
+export function searchKey(key: string, hitCount: number): SearchKeyAction {
+  if (key === 'ArrowDown') return { type: 'move', dir: 1 };
+  if (key === 'ArrowUp') return { type: 'move', dir: -1 };
+  if (key === 'Enter') return hitCount > 0 ? { type: 'choose' } : null;
+  if (key === 'Escape') return { type: 'clear' };
+  return null;
+}
