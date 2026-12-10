@@ -1,0 +1,77 @@
+/** Reine Logik der hierarchischen Körperliste (ADR 0003): sichtbare Einträge und Mond-Navigation. */
+
+export interface TreeBody {
+  id: string;
+  name: string;
+  type: 'star' | 'planet' | 'dwarf' | 'moon';
+  /** Nur Monde: id des Elternkörpers */
+  parent?: string;
+}
+
+export const DWARF_GROUP_ID = 'group:dwarfs';
+
+export type TreeEntry =
+  | { kind: 'body'; id: string; name: string; type: TreeBody['type']; depth: 0 | 1 }
+  | { kind: 'group'; id: string; name: string; expanded: boolean };
+
+/**
+ * Sichtbare Listeneinträge in Anzeigereihenfolge: Sonne, Planeten, Gruppe „Zwergplaneten“ (+ Zwergplaneten, wenn offen).
+ * Die Monde des fokussierten Systems (`focusedSystem`, siehe `focusedSystemId`) stehen eingerückt unter ihrem Elternkörper.
+ * Die Gruppe ist offen, wenn `dwarfsOpen` gesetzt ist oder das fokussierte System ein Zwergplanet ist (sonst wäre der Fokus unsichtbar).
+ */
+export function visibleEntries(bodies: TreeBody[], focusedSystem: string | null, dwarfsOpen: boolean): TreeEntry[] {
+  const entries: TreeEntry[] = [];
+  const pushBody = (b: TreeBody) => {
+    entries.push({ kind: 'body', id: b.id, name: b.name, type: b.type, depth: 0 });
+    if (b.id === focusedSystem) {
+      for (const m of bodies) {
+        if (m.parent === b.id) entries.push({ kind: 'body', id: m.id, name: m.name, type: m.type, depth: 1 });
+      }
+    }
+  };
+
+  bodies.filter((b) => b.type === 'star').forEach(pushBody);
+  bodies.filter((b) => b.type === 'planet').forEach(pushBody);
+
+  const dwarfs = bodies.filter((b) => b.type === 'dwarf');
+  if (dwarfs.length > 0) {
+    const expanded = dwarfsOpen || dwarfs.some((d) => d.id === focusedSystem);
+    entries.push({ kind: 'group', id: DWARF_GROUP_ID, name: 'Zwergplaneten', expanded });
+    if (expanded) dwarfs.forEach(pushBody);
+  }
+  return entries;
+}
+
+/**
+ * Nächster (dir = 1) bzw. vorheriger (dir = -1) Mond des fokussierten Systems, zyklisch.
+ * `currentId` = aktuell fokussierter Körper; ist es der Elternkörper selbst, beginnt die Folge beim ersten (bzw. letzten) Mond.
+ * Ohne fokussiertes System oder ohne Monde: null.
+ */
+export function stepMoon(bodies: TreeBody[], focusedSystem: string | null, currentId: string | null, dir: 1 | -1): string | null {
+  if (!focusedSystem) return null;
+  const moons = bodies.filter((b) => b.parent === focusedSystem);
+  if (moons.length === 0) return null;
+  const i = moons.findIndex((m) => m.id === currentId);
+  if (i < 0) return (dir === 1 ? moons[0] : moons[moons.length - 1]).id;
+  return moons[(i + dir + moons.length) % moons.length].id;
+}
+
+export type KeyCommand =
+  | { type: 'overview' }
+  | { type: 'sun' }
+  | { type: 'planet'; index: number }
+  | { type: 'moon'; dir: 1 | -1 };
+
+/** Tastenkürzel der Liste; null bei Modifikatoren oder wenn ein Bedienelement den Fokus hat (`inFormControl`). */
+export function keyCommand(
+  e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean },
+  inFormControl: boolean,
+): KeyCommand | null {
+  if (inFormControl || e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (e.key === 'Escape' || e.key === '0') return { type: 'overview' };
+  if (e.key === 's' || e.key === 'S') return { type: 'sun' };
+  if (/^[1-9]$/.test(e.key)) return { type: 'planet', index: Number(e.key) - 1 };
+  if (e.key === ',') return { type: 'moon', dir: -1 };
+  if (e.key === '.') return { type: 'moon', dir: 1 };
+  return null;
+}
