@@ -34,13 +34,23 @@ export function moonLineStale(jd: number, lineEpochJd: number, rebuildDays: numb
 }
 
 /**
- * Detailstufe: Label und Bahnlinie eines Mondes sind sichtbar, solange die Kamera näher als
- * max(3 · d_Mond,Szene, 10 · R_p,Szene) am Elternkörper ist (d_Mond = große Halbachse). Die Kugel wird immer gerendert.
+ * Detailstufe: Label und Bahnlinie eines Mondes sind sichtbar, solange sein System fokussiert ist und die Kamera
+ * näher als max(3 · d_Mond,Szene, 10 · R_p,Szene) am Elternkörper ist (d_Mond = große Halbachse).
+ * Die Kugel wird immer gerendert.
  */
 export function moonDetailRadius(orbit: OrbitalElements, parentRadiusKm: number, cfg: ScaleConfig): number {
   return Math.max(3 * sceneMoonDistance(orbit.a[0], parentRadiusKm, cfg), 10 * sceneRadius(parentRadiusKm, cfg));
 }
 
-export function isMoonDetailVisible(cameraToParent: number, detailRadius: number): boolean {
-  return cameraToParent < detailRadius;
+export function isMoonDetailVisible(cameraToParent: number, detailRadius: number, systemFocused: boolean): boolean {
+  return systemFocused && cameraToParent < detailRadius;
+}
+
+/**
+ * System des Fokus: der fokussierte Körper selbst, bei einem Mond sein Elternkörper; `null` in der Übersicht.
+ * Nur dessen Monde zeigen Label und Bahnlinie, sonst ragen große, exzentrische Systeme (Nereid, Uranus-Monde)
+ * im komprimierten Maßstab in die Nachbarsysteme.
+ */
+export function focusedSystemId(focus: { id: string; parent?: string } | undefined): string | null {
+  return focus ? (focus.parent ?? focus.id) : null;
 }

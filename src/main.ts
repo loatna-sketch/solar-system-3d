@@ -20,7 +20,7 @@ import {
 import { CameraController, type FocusTarget } from './scene/cameraController';
 import { fitDistance, minZoomDistance } from './scene/cameraMath';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
-import { isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
+import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
 import { isOccluded, type Sphere } from './scene/occlusion';
 import { needsReanchor, ORBIT_SEGMENTS, orbitRebuildDays } from './scene/orbitAnchor';
 import { attachPicking, onPointerClick } from './scene/picking';
@@ -139,6 +139,8 @@ const moons: MoonBody[] = [];
 const moonById = new Map<string, MoonBody>();
 /** Zählt Maßstabsänderungen: Mondlinien rechnen ihre Szenen-Punkte nur bei Bedarf neu */
 let scaleStamp = 0;
+/** Elternsystem des Fokus (moonSystem.ts `focusedSystemId`); nur dessen Monde zeigen Label und Bahnlinie */
+let focusedSystem: string | null = null;
 const positions = new Map<string, Vec3>();
 const moonOffset: Vec3 = [0, 0, 0];
 const orbiting: OrbitingBody[] = [];
@@ -261,7 +263,7 @@ function updatePositions(): void {
 /** Detailstufe (Label + Bahnlinie) und Linienaufbau der sichtbaren Mondbahnen; nach der Kamerabewegung aufrufen */
 function updateMoons(): void {
   for (const m of moons) {
-    m.visible = isMoonDetailVisible(camera.position.distanceTo(m.parentRoot.position), m.detailRadius);
+    m.visible = isMoonDetailVisible(camera.position.distanceTo(m.parentRoot.position), m.detailRadius, m.parent.id === focusedSystem);
     m.line.visible = m.visible;
     if (!m.visible) continue;
     if (moonLineStale(clock.jd, m.epochJd, m.rebuildDays)) {
@@ -355,6 +357,7 @@ function select(id: string | null): void {
   if (target) cameraController.focus(target);
   else cameraController.overview();
   bodyList.setActive(target ? target.id : null);
+  focusedSystem = focusedSystemId(target ? bodies.find((b) => b.id === target.id) : undefined);
 }
 
 attachPicking(renderer.domElement, camera, pickTargets, select);

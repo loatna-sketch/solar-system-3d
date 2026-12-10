@@ -4,7 +4,7 @@ import { AU_KM, COMPRESSED, overviewRadius, REAL, sceneDistance, sceneExtent, sc
 import { fitDistance } from './cameraMath';
 import { heliocentricPosition, type Vec3 } from '../sim/kepler';
 import { JD_J2000 } from '../sim/time';
-import { isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './moonSystem';
+import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './moonSystem';
 
 const byId = new Map(bodies.map((b) => [b.id, b]));
 const moons = bodies.filter((b) => b.parent);
@@ -51,7 +51,7 @@ describe('Detailstufe', () => {
 
   it.each(scales)('Mars-Fokus (Kamera 6 R) zeigt Phobos und Deimos (%s)', (_, cfg) => {
     const marsR = sceneMoonRadius(byId.get('mars')!.radiusKm, byId.get('mars')!.radiusKm, cfg); // = R_p,Szene
-    for (const id of ['phobos', 'deimos']) expect(isMoonDetailVisible(6 * marsR, detail(id, cfg)), id).toBe(true);
+    for (const id of ['phobos', 'deimos']) expect(isMoonDetailVisible(6 * marsR, detail(id, cfg), true), id).toBe(true);
   });
 
   it.each(scales)('Übersicht verbirgt alle Monde (%s)', (_, cfg) => {
@@ -62,7 +62,7 @@ describe('Detailstufe', () => {
       const parent = parentOf(m);
       const aphelion = parent.orbit!.a[0] * (1 + parent.orbit!.e[0]);
       const cameraToParent = fit - sceneDistance(aphelion, cfg);
-      expect(isMoonDetailVisible(cameraToParent, moonDetailRadius(m.orbit!, parent.radiusKm, cfg)), m.id).toBe(false);
+      expect(isMoonDetailVisible(cameraToParent, moonDetailRadius(m.orbit!, parent.radiusKm, cfg), true), m.id).toBe(false);
     }
   });
 
@@ -76,8 +76,9 @@ describe('Detailstufe', () => {
   });
 
   it('Grenze ist exklusiv', () => {
-    expect(isMoonDetailVisible(9.99, 10)).toBe(true);
-    expect(isMoonDetailVisible(10, 10)).toBe(false);
+    expect(isMoonDetailVisible(9.99, 10, true)).toBe(true);
+    expect(isMoonDetailVisible(10, 10, true)).toBe(false);
+    expect(isMoonDetailVisible(0, 10, false)).toBe(false);
   });
 });
 
@@ -136,5 +137,20 @@ describe('Mondlinie am Elternkörper verankert', () => {
     const pts: Vec3[] = [heliocentricPosition(phoebe.orbit!, JD_J2000)];
     const off = sceneMoonOffset(pts[0], parentOf(phoebe).radiusKm, REAL);
     expect(Math.hypot(...off)).toBeLessThan(1); // ≪ Saturn-Sonnenabstand ≈ 76 Einheiten
+  });
+});
+
+describe('focusedSystemId', () => {
+  it('Planet → eigenes System, Mond → Elternsystem, Übersicht → keins', () => {
+    expect(focusedSystemId(byId.get('saturn'))).toBe('saturn');
+    expect(focusedSystemId(byId.get('titan'))).toBe('saturn');
+    expect(focusedSystemId(undefined)).toBeNull();
+  });
+
+  it('Saturn-Fokus zeigt weder Nereid noch Uranus-Monde (komprimiert ragen deren Detailradien bis Saturn)', () => {
+    const system = focusedSystemId(byId.get('saturn'));
+    const foreign = moons.filter((m) => m.parent === 'neptune' || m.parent === 'uranus');
+    expect(foreign.length).toBeGreaterThan(0);
+    for (const m of foreign) expect(isMoonDetailVisible(0, Infinity, m.parent === system), m.id).toBe(false);
   });
 });
