@@ -85,6 +85,14 @@ Akzeptiert: Irreguläre Monde (Himalia 11, Phoebe 12, Nereid im Apozentrum 11 Ei
 - Gruppe „Zwergplaneten“ ist eingeklappt und öffnet sich, wenn ein Zwergplanet oder sein Mond aktiv ist.
 - `,` / `.` = vorheriger/nächster Mond des aktiven Systems (zyklisch; vom Planeten aus der erste). 1–8, S, 0, Esc bleiben.
 
+### Suche (Nachtrag 2026-12-10, Wunsch des Users)
+
+- Suchfeld über der Liste (Platzhalter „Suchen … /“). `/` fokussiert es, Esc leert es und verlässt es, Enter wählt den markierten Treffer, ↑/↓ wechseln den Treffer.
+- Gesucht wird in `name` (deutsch) und `id` (englisch, z. B. „earth“ → Erde, „ganymede“ → Ganymed). Vergleich ohne Groß-/Kleinschreibung und ohne Diakritika (NFD). Präfix-Treffer stehen vor Teilstring-Treffern, innerhalb davon gilt die Reihenfolge von `bodies.json`. Höchstens 8 Treffer.
+- Bei nicht leerer Eingabe ersetzt die Trefferliste den Baum. Monde erscheinen als „Name · Elternkörper“. Die Auswahl läuft über `select()`, ein Mond eines anderen Systems wechselt also das aktive System. Bei leerer Eingabe erscheint wieder der Baum.
+- Nicht durchsucht werden die Gürtel-Asteroiden (M6.5): Sie sind keine einzeln wählbaren Körper.
+- Solange das Feld den Fokus hat, sind die globalen Tasten (1–8, S, 0, `,` `.`, M) aus. Das nutzt das bestehende `isFormControl`.
+
 ### Orientierung, Farben, Texturen
 
 - Bis M6.6 sind Monde ohne Textur (Ausnahme M6.3: Erdmond mit `2k_moon.jpg`, w0 = 0, also noch ohne feste Erdseite): Pol = Pol des Elternkörpers, Rotationsrate = mittlere Bewegung, w0 = 0 (unsichtbar ohne Textur).
@@ -103,6 +111,7 @@ Akzeptiert: Irreguläre Monde (Himalia 11, Phoebe 12, Nereid im Apozentrum 11 Ei
 - **M6.2** Mondbahnen (Sim + Daten): `parent`, `massRatio`, `sim/system.ts` `heliocentricPositions(bodies, jd)`. Noch nicht gerendert (main.ts filtert `parent`).
 - **M6.3** Monde in der Szene: Mondmaßstab p/q und Ringe, Mondbahnlinien, Detailstufe, Erdmond-Textur.
 - **M6.4** Liste mit Hierarchie und Tasten `,` `.`.
+- **M6.4b** Suchfeld über der Liste (Nachtrag).
 - **M6.5** Asteroidengürtel.
 - **M6.6** Mond-Texturen (USGS/NASA) + synchrone Rotation; braucht Netzfreigabe für `planetarymaps.usgs.gov`.
 
@@ -116,6 +125,7 @@ Reißt ein Körper eine Grenze: Messwert hier eintragen, Grenze für diesen Kör
 | M6.2 | (Grenzen: Ausnahmen Mimas 15°, Hyperion 15°; sonst Grenzen eingehalten) Planetozentrische Fixture (`CENTER 500@<Eltern>`) 1950/2000/2025/2050: Richtung < 5°, Abstand < 5 % (Mond < 3°). Erde/Pluto-Körper gegen Horizons `399`/`999` nicht schlechter als die bisherige Erdgrenze. Jeder `parent` existiert und hat selbst keinen; `massRatio` nur bei Mond/Charon. |
 | M6.3 | REAL: Mondabstand = radiusFactor·d und Mondradius = sceneRadius(r) exakt; Ringe REAL unverändert; blendScale-Endpunkte exakt inkl. neuer Felder. COMPRESSED: Periapsis − r_Mond ≥ 1,1 × max(R_p, äußerer Ring); 2000 Zeitpunkte über 20 Jahre ohne Überlappung innerhalb eines Systems. Detailstufe (Mars-Fokus zeigt Phobos, Übersicht verbirgt alle) in beiden Maßstäben; Segmentregel (Mond 256, Phoebe 4096); Neubauregel. |
 | M6.4 | Sichtbare Einträge für Übersicht / Planet / Mond / Zwergplanet aktiv; `,` `.` zyklisch; Tasten in Formularfeldern ignoriert. |
+| M6.4b | `searchBodies(query, bodies)`: „ti“ → Titan vor Titania (Präfix, Datenreihenfolge); „earth“ → Erde, „moon“ → Mond (id); Groß-/Kleinschreibung und Diakritika egal; leer/Leerzeichen → keine Treffer; höchstens 8; keine Gürtel-Einträge. Tastatur: ↑/↓ zyklisch, Enter wählt, Esc leert; globale Tasten bei fokussiertem Feld ignoriert. |
 | M6.5 | Propagation = `heliocentricPosition` für 10 Datensätze (< 1e-9 AU); N = 5000, a im Bereich, e < 1, ohne Ceres; Kirkwood-Lücke 3:1 (2,49–2,51 AU < 30 % der Nachbarintervalle 2,45–2,47 und 2,53–2,55). |
 | M6.6 | Synchroner Nullmeridian zeigt über einen Umlauf auf ±(e·57° + 1°) zum Elternkörper; jede `texture` existiert, 2048×1024. |
 
