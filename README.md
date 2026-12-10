@@ -51,6 +51,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 | Aktion | Eingabe |
 |---|---|
 | Körper fokussieren (Kamera fliegt hin und folgt) | Klick auf Körper oder Label · Liste oben links (Monde des aktiven Systems eingerückt, „Zwergplaneten“ aufklappbar) · Tasten `1`–`8`, `S` = Sonne |
+| Körper suchen (Name oder englische id, max. 8 Treffer; Monde als „Name · Elternkörper“) | `/` fokussiert das Suchfeld über der Liste · `↑` `↓` Treffer · `Enter` wählt · `Esc` leert |
 | Nächster / vorheriger Mond des aktiven Systems (zyklisch) | `.` / `,` |
 | Zurück zur Übersicht | `Esc` oder `0` |
 | Drehen / Zoomen / Verschieben | Ziehen · Rad/Pinch · Rechtsklick |

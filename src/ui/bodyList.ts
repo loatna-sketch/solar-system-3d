@@ -1,5 +1,6 @@
 import { focusedSystemId } from '../scene/moonSystem';
 import { el, isFormControl } from './dom';
+import { moveHighlight, searchBodies, searchKey, type SearchHit } from './bodySearch';
 import { keyCommand, stepMoon, visibleEntries, type TreeBody } from './bodyTree';
 
 /**
@@ -15,6 +16,17 @@ export function createBodyList(
   const sun = bodies.find((b) => b.type === 'star')!;
   let activeId: string | null = null;
   let dwarfsOpen = false;
+  let hits: SearchHit[] = [];
+  let highlight = 0;
+  const input = el('input', {
+    type: 'search',
+    id: 'body-search',
+    placeholder: 'Suchen … /',
+    autocomplete: 'off',
+    spellcheck: false,
+  });
+  input.setAttribute('aria-label', 'Körper suchen');
+  root.before(input);
 
   const hintFor = (id: string, type: TreeBody['type']): string => {
     if (type === 'star') return ' (Taste S)';
@@ -24,7 +36,34 @@ export function createBodyList(
 
   const currentSystem = () => focusedSystemId(activeId ? bodies.find((b) => b.id === activeId) : undefined);
 
+  const choose = (id: string) => {
+    input.value = '';
+    input.blur();
+    hits = [];
+    onSelect(id);
+  };
+
+  const renderHits = () => {
+    if (hits.length === 0) {
+      const none = el('div', { textContent: 'Keine Treffer' });
+      none.classList.add('no-hits');
+      root.replaceChildren(none);
+      return;
+    }
+    root.replaceChildren(
+      ...hits.map((h, i) => {
+        const b = el('button', { type: 'button', textContent: h.label, tabIndex: -1 });
+        b.classList.toggle('hit-highlight', i === highlight);
+        b.setAttribute('aria-selected', String(i === highlight));
+        b.addEventListener('mousedown', (ev) => ev.preventDefault());
+        b.addEventListener('click', () => choose(h.id));
+        return b;
+      }),
+    );
+  };
+
   const render = () => {
+    if (input.value.trim()) return renderHits();
     const system = currentSystem();
     const buttons: HTMLButtonElement[] = [];
     const overview = el('button', { type: 'button', textContent: 'Übersicht', title: 'Übersicht (Taste 0)' });
@@ -56,7 +95,34 @@ export function createBodyList(
     if (hadFocus) buttons.find((b) => b.textContent === hadFocus)?.focus();
   };
 
+  input.addEventListener('input', () => {
+    hits = searchBodies(input.value, bodies);
+    highlight = 0;
+    render();
+  });
+  input.addEventListener('keydown', (e) => {
+    const act = searchKey(e.key, hits.length);
+    if (!act) return;
+    e.preventDefault();
+    if (act.type === 'move') {
+      highlight = moveHighlight(highlight, act.dir, hits.length);
+      render();
+    } else if (act.type === 'choose') {
+      choose(hits[highlight].id);
+    } else {
+      input.value = '';
+      hits = [];
+      input.blur();
+      render();
+    }
+  });
+
   window.addEventListener('keydown', (e) => {
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) {
+      e.preventDefault();
+      input.focus();
+      return;
+    }
     const cmd = keyCommand(e, isFormControl(e.target));
     if (!cmd) return;
     if (cmd.type === 'overview') onSelect(null);
