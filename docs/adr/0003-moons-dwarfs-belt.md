@@ -24,7 +24,7 @@
 | Baryzentren | `massRatio` am Mond (0,0123000371) und an Charon (0,1218): Elternkörper = Baryzentrum − Σ μ/(1+Σμ)·r_Mond, Mond = Elternkörper + r_Mond. Übrige Planeten: Systembaryzentrum ≈ Körper (Versatz < 1e-2 R), ignoriert. |
 | Mondmaßstab | In Elternradien x = d/R_p: `d_Szene = R_p,Szene · x^p`, `r_Mond,Szene = R_p,Szene · (r_Mond/R_p)^q`, Richtung exakt. Ringe nach demselben Gesetz: `R_p,Szene · (ringKm/R_p)^p`. |
 | Übersicht | Der Übersichts-Fit bleibt bei den 8 Planeten (mit Eris ginge der Radius von 44 auf 79 Einheiten). Der maximale Zoom (4 × Fit) reicht bis Eris. |
-| Detailstufe | Label und Bahnlinie eines Mondes sind sichtbar ⟺ Kameraabstand zum Elternkörper < max(3 · d_Mond,Szene, 10 · R_p,Szene). Mondkugeln werden immer gerendert, Zwergplaneten-Labels immer gezeigt. |
+| Detailstufe | Label und Bahnlinie eines Mondes sind sichtbar ⟺ sein System ist fokussiert (Elternkörper oder einer seiner Monde) und Kameraabstand zum Elternkörper < max(3 · d_Mond,Szene, 10 · R_p,Szene). Die Fokus-Bedingung kam beim M6.3-Review dazu: komprimiert ragten Nereid und die Uranus-Monde bis zum Saturn. Mondkugeln werden immer gerendert, Zwergplaneten-Labels immer gezeigt. |
 | Asteroidengürtel | 5000 echte Bahnen aus JPL `ELEMENTS.NUMBR`, `THREE.Points`, Zweikörper-Propagation auf der CPU. |
 | Liste | Hierarchisch: Monde des aktiven Systems eingerückt unter dem Planeten, Gruppe „Zwergplaneten“ standardmäßig eingeklappt; Tasten `,` / `.` |
 | Texturen | Erdmond: SSS `2k_moon.jpg`. Übrige: gemeinfreie USGS/NASA-Globalmosaike (Host `planetarymaps.usgs.gov`, Freigabe im M6.6-Lauf), sonst Grundfarbe. |

@@ -33,7 +33,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
   [JPL-Horizons](https://ssd.jpl.nasa.gov/horizons/)-Elementen (`scripts/fetch-elements.mjs`, gültig 1900–2050; Fehler ≤ 0,6° / 0,13 %). Der Übersichts-Fit bleibt bei den Planeten; Auswahl über Label oder Klick.
 - **Monde:** 31 Monde (Erdmond bis Dysnomia), Bahnen planetozentrisch gefittet (ADR 0003). Eigenes Maßstabsgesetz relativ zum Elternradius:
   komprimiert Abstand und Radius ∝ (·/R_Eltern)^0,5, real linear. Bahnlinie und Label erscheinen erst nahe beim Elternkörper
-  (Detailstufe max(3·Mondabstand, 10·R_Eltern)); die Kugeln sind immer da. Auswahl per Klick auf Mond oder Label, Liste folgt mit M6.4.
+  (nur im fokussierten System, Detailstufe max(3·Mondabstand, 10·R_Eltern)); die Kugeln sind immer da. Auswahl per Klick auf Mond oder Label, Liste folgt mit M6.4.
 - **Koordinaten:** heliozentrisch-ekliptikal J2000 in AU (z = Nord) → Three.js `(x, z, −y)`. Komprimiert wird nur der Sonnenabstand, die Richtung bleibt exakt.
 - **Maßstab:** komprimiert = Potenzgesetz (Radien r^0,4, Abstände r^0,5); real = linear, Radien und Abstände in derselben Einheit.
   In beiden gilt 1 AU = 8 Szenen-Einheiten. Details und Präzisionsüberlegungen: [`docs/plan-m5.md`](docs/plan-m5.md).
