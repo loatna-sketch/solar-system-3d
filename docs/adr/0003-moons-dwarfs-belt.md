@@ -1,6 +1,6 @@
 # ADR 0003: Monde, Zwergplaneten, Asteroidengürtel (M6)
 
-**Status:** accepted (Plan 2026-12-08; M6.1–M6.3 erledigt, M6.4–M6.6 offen)
+**Status:** accepted (Plan 2026-12-08; M6.1–M6.5 erledigt, M6.5b–M6.6 offen)
 
 ## Kernbefund
 
@@ -75,8 +75,8 @@ Akzeptiert: Irreguläre Monde (Himalia 11, Phoebe 12, Nereid im Apozentrum 11 Ei
 ### Gürtel
 
 - `scripts/fetch-belt.mjs` liest `ELEMENTS.NUMBR` (bricht nach N Treffern ab), behält 2,06 < a < 3,28 AU, ohne (1) Ceres.
-- `public/data/belt.json`: flache Arrays (a, e, I, Ω, ϖ, L zur gemeinsamen Epoche, n), dazu Nummer, Name und absolute Helligkeit H für M6.5b (Nachtrag 2026-12-10). Insgesamt ≈ 280 KB, per `fetch` nachgeladen. Ohne Datei läuft die App normal weiter.
-- Propagation in ein wiederverwendetes Float32Array, nur wenn sich jd oder Maßstab ändern. `sizeAttenuation: false`, 1,5 px, `#8a8378`, Deckkraft 0,7, nicht pickbar.
+- `public/data/belt.json`: flache Arrays (a, e, I, Ω, ϖ, L zur gemeinsamen Epoche, n), dazu Nummer, Name und absolute Helligkeit H für M6.5b (Nachtrag 2026-12-10). Insgesamt ≈ 440 KB, per `fetch` nachgeladen. Ohne Datei läuft die App normal weiter.
+- Propagation in ein wiederverwendetes Float32Array, nur wenn sich jd oder Maßstab ändern. Punktgröße (Nachtrag 2026-12-13, Wunsch des Users): Szenenradius des Asteroiden (Radius aus H wie in M6.5b, Radiusgesetz der Körper je Maßstab), perspektivisch, mindestens 1 px; `#8a8378`, Deckkraft 0,7, nicht pickbar.
   Quellenangabe „JPL SSD“ in der README.
 
 ### Liste & Tasten
