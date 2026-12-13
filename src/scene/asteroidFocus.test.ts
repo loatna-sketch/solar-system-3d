@@ -75,7 +75,7 @@ describe('Fokus-Asteroid', () => {
       for (let k = 0; k < 3; k++) expect(Math.abs(abs[k] - pts[v][k])).toBeLessThan(1e-6 * Math.max(1, Math.abs(pts[v][k] - pos[k])));
       nearest = Math.min(nearest, Math.hypot(abs[0] - pos[0], abs[1] - pos[1], abs[2] - pos[2]));
     }
-    // Abstand zum nächsten der 4096 Bahnpunkte ≤ halber Punktabstand (Bahnumfang ≈ 2π·2,4 AU·8 Einheiten / 4096)
+    // Abstand zum nächsten der 4096 Bahnpunkte ≤ halber Punktabstand (Bahnumfang ≈ 2π·2,7 AU·8 Einheiten / 4096)
     expect(nearest).toBeLessThan((2 * Math.PI * 2.7 * 8) / 4096);
     // Float32-Punkt des Gürtels: Fehler ≈ 6e-8 × |Position| ≫ Fehler des Fokus (double)
     const b = createBeltPoints(belt);

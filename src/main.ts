@@ -385,7 +385,7 @@ function showAsteroid(num: number): string | null {
   asteroidIndex = i;
   asteroid.show(belt.data, i);
   if (!asteroidOrbit) {
-    asteroidOrbit = { id: asteroid.data.id, orbit: asteroid.data.orbit!, rebuildDaysReal: 365.25, epochJd: 0, root: asteroid.root, line: asteroid.line, au: [], scenePts: [] };
+    asteroidOrbit = { id: asteroid.data.id, orbit: asteroid.data.orbit!, rebuildDaysReal: Infinity /* feste Ellipse: nie veraltet */, epochJd: 0, root: asteroid.root, line: asteroid.line, au: [], scenePts: [] };
     orbiting.push(asteroidOrbit);
   }
   asteroidOrbit.orbit = asteroid.data.orbit!;
@@ -401,7 +401,7 @@ function showAsteroid(num: number): string | null {
 function select(requested: string | null): void {
   const num = requested ? parseAsteroidId(requested) : null;
   const id = num !== null ? showAsteroid(num) : requested;
-  if (num === null && asteroid.num !== null) {
+  if ((num === null || id === null) && asteroid.num !== null) {
     asteroid.hide();
     applyRadii(); // Radius 0: das verborgene Fokusobjekt verdeckt keine Labels
   }
