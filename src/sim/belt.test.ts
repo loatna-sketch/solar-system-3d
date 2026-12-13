@@ -22,6 +22,9 @@ describe('Asteroidengürtel: Daten', () => {
     }
     expect(belt.num).not.toContain(1);
   });
+  it('n passt zu a (Kepler, rel. < 1e-6)', () => {
+    for (let i = 0; i < belt.count; i += 25) expect(Math.abs(belt.n[i] / (0.9856076686 / belt.a[i] ** 1.5) - 1)).toBeLessThan(1e-6);
+  });
   it('enthält Nummer, Name und H (4 Vesta)', () => {
     const i = belt.num.indexOf(4);
     expect(belt.name[i]).toBe('Vesta');

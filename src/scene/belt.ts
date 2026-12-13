@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { propagateBelt, type BeltData } from '../sim/belt';
-import { toScene, type ScaleConfig } from '../scale';
-import type { Vec3 } from '../sim/kepler';
+import { sceneDistance, type ScaleConfig } from '../scale';
 
 export const BELT_COLOR = '#8a8378';
 const POINT_SIZE_PX = 1.5;
@@ -46,7 +45,6 @@ export function createBeltPoints(data: BeltData): BeltPoints {
 
   let jd = NaN;
   let stamp = -1;
-  const p: Vec3 = [0, 0, 0];
   return {
     points,
     data,
@@ -56,13 +54,13 @@ export function createBeltPoints(data: BeltData): BeltPoints {
       if (propagate) propagateBelt(data, newJd, au);
       const out = attribute.array as Float32Array;
       for (let i = 0; i < data.count; i++) {
-        p[0] = au[3 * i];
-        p[1] = au[3 * i + 1];
-        p[2] = au[3 * i + 2];
-        const [x, y, z] = toScene(p, cfg);
-        out[3 * i] = x;
-        out[3 * i + 1] = y;
-        out[3 * i + 2] = z;
+        // wie toScene (ekliptikal → Szene, Abstand komprimiert), aber ohne Allokation pro Asteroid
+        const x = au[3 * i], y = au[3 * i + 1], z = au[3 * i + 2];
+        const r = Math.hypot(x, y, z);
+        const k = r === 0 ? 0 : sceneDistance(r, cfg) / r;
+        out[3 * i] = x * k;
+        out[3 * i + 1] = z * k;
+        out[3 * i + 2] = -y * k;
       }
       attribute.needsUpdate = true;
       jd = newJd;
