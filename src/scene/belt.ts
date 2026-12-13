@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { propagateBelt, type BeltData } from '../sim/belt';
-import { sceneDistance, type ScaleConfig } from '../scale';
+import { asteroidRadiusKm, propagateBelt, type BeltData } from '../sim/belt';
+import { sceneDistance, sceneRadius, type ScaleConfig } from '../scale';
 
 export const BELT_COLOR = '#8a8378';
-const POINT_SIZE_PX = 1.5;
+/** Untergrenze: kleiner als ein Pixel wären die Punkte unsichtbar bzw. flackern */
+const MIN_POINT_PX = 1;
 const OPACITY = 0.7;
 
 export interface BeltPoints {
@@ -31,18 +32,50 @@ export function createBeltPoints(data: BeltData): BeltPoints {
   attribute.setUsage(THREE.DynamicDrawUsage);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', attribute);
-  const material = new THREE.PointsMaterial({
-    color: BELT_COLOR,
-    size: POINT_SIZE_PX,
-    sizeAttenuation: false,
+  // Punktgröße = Szenenradius des Asteroiden (Radius aus H, gleiches Radiusgesetz wie die Körper), perspektivisch, mind. MIN_POINT_PX
+  const radiusAttr = new THREE.BufferAttribute(new Float32Array(data.count), 1);
+  radiusAttr.setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('radius', radiusAttr);
+  const radiiKm = data.H.map((h) => asteroidRadiusKm(h));
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      color: { value: new THREE.Color(BELT_COLOR) },
+      opacity: { value: OPACITY },
+      pxPerUnit: { value: 1 },
+      minPx: { value: MIN_POINT_PX },
+    },
+    vertexShader: `
+      attribute float radius;
+      uniform float pxPerUnit;
+      uniform float minPx;
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = max(minPx, 2.0 * radius * pxPerUnit / max(-mv.z, 1e-9));
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `
+      uniform vec3 color;
+      uniform float opacity;
+      #include <logdepthbuf_pars_fragment>
+      void main() {
+        #include <logdepthbuf_fragment>
+        gl_FragColor = vec4(color, opacity);
+      }`,
     transparent: true,
-    opacity: OPACITY,
     depthWrite: false,
   });
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false; // Bounding Sphere der Nullpuffer wäre falsch; nicht pickbar (kein Raycast-Ziel)
   points.raycast = () => {};
+  points.onBeforeRender = (renderer, _scene, camera) => {
+    const h = renderer.getDrawingBufferSize(size).y;
+    material.uniforms.pxPerUnit.value = h / (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360));
+  };
 
+  const size = new THREE.Vector2();
   let jd = NaN;
   let stamp = -1;
   return {
@@ -51,6 +84,11 @@ export function createBeltPoints(data: BeltData): BeltPoints {
     update(newJd, cfg, newStamp) {
       const propagate = newJd !== jd;
       if (!propagate && newStamp === stamp) return;
+      if (newStamp !== stamp) {
+        const r = radiusAttr.array as Float32Array;
+        for (let i = 0; i < data.count; i++) r[i] = sceneRadius(radiiKm[i], cfg);
+        radiusAttr.needsUpdate = true;
+      }
       if (propagate) propagateBelt(data, newJd, au);
       const out = attribute.array as Float32Array;
       for (let i = 0; i < data.count; i++) {

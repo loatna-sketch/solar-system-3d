@@ -61,3 +61,11 @@ export function beltOrbit(belt: BeltData, i: number) {
     L: [belt.L[i] + belt.n[i] * (JD_J2000 - belt.epochJd), belt.n[i] * 36525] as [number, number],
   };
 }
+
+/**
+ * Radius (km) aus der absoluten Helligkeit H bei angenommener Albedo p: D = 1329 km / √p · 10^(−H/5) (ADR 0003).
+ * Vesta (H 3,25) → ≈ 760 km statt real 525 km (Albedo 0,42 statt 0,15).
+ */
+export function asteroidRadiusKm(H: number, albedo = 0.15): number {
+  return (1329 / Math.sqrt(albedo)) * 10 ** (-H / 5) / 2;
+}

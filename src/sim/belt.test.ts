@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import beltJson from '../../public/data/belt.json';
-import { beltOrbit, propagateBelt, type BeltData } from './belt';
+import { asteroidRadiusKm, beltOrbit, propagateBelt, type BeltData } from './belt';
 import { heliocentricPosition } from './kepler';
 
 const belt = beltJson as BeltData;
@@ -58,4 +58,13 @@ describe('propagateBelt', () => {
     const neighbours = (count(2.45, 2.47) + count(2.53, 2.55)) / 2;
     expect(gap).toBeLessThan(0.3 * neighbours);
   });
+});
+
+describe('asteroidRadiusKm', () => {
+  it('H 3,3 → Durchmesser 700–800 km (ADR)', () => {
+    const d = 2 * asteroidRadiusKm(3.3);
+    expect(d).toBeGreaterThan(700);
+    expect(d).toBeLessThan(800);
+  });
+  it('H +5 → Radius ÷ 10', () => expect(asteroidRadiusKm(13) / asteroidRadiusKm(8)).toBeCloseTo(0.1, 12));
 });
