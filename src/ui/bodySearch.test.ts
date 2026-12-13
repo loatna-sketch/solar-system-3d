@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import beltJson from '../../public/data/belt.json';
 import { bodies } from '../data/bodies';
+import type { BeltData } from '../sim/belt';
 import { keyCommand } from './bodyTree';
 import { MAX_HITS, moveHighlight, searchBodies, searchKey } from './bodySearch';
 
@@ -41,7 +43,7 @@ describe('searchBodies', () => {
   it('höchstens 8 Treffer', () => {
     const r = ids('a');
     expect(r.length).toBeGreaterThan(0);
-    expect(r.length).toBeLessThanOrEqual(MAX_HITS);
+    expect(r).toHaveLength(MAX_HITS);
     expect(searchBodies('a', bodies, 3)).toHaveLength(3);
   });
 
@@ -78,5 +80,36 @@ describe('searchKey', () => {
   it('globale Tasten sind bei fokussiertem Feld aus', () => {
     const k = { ctrlKey: false, metaKey: false, altKey: false };
     for (const key of ['Escape', '1', 's', ',', '.', '0']) expect(keyCommand({ key, ...k }, true)).toBeNull();
+  });
+});
+
+describe('searchBodies mit Gürtel (M6.5b)', () => {
+  const belt = beltJson as BeltData;
+  const hit = (q: string, b: BeltData | null = belt) => searchBodies(q, bodies, MAX_HITS, b);
+
+  it('„vesta“, „4“ und „4 Vesta“ finden 4 Vesta', () => {
+    for (const q of ['vesta', '4', '4 Vesta', '4 ves']) expect(hit(q).map((h) => h.id)).toContain('asteroid:4');
+    expect(hit('vesta')[0]).toEqual({ id: 'asteroid:4', label: '4 Vesta · Asteroid' });
+  });
+  it('„4“: Nummer 4 vor 40, 41, … (Präfix, Nummernfolge)', () => {
+    expect(hit('4')[0].id).toBe('asteroid:4');
+  });
+  it('Körper stehen vor Asteroiden, höchstens 8 Treffer gesamt', () => {
+    const r = hit('ia');
+    expect(r).toHaveLength(MAX_HITS);
+    const firstAst = r.findIndex((h) => h.id.startsWith('asteroid:'));
+    expect(firstAst).toBeGreaterThan(0);
+    expect(r.slice(firstAst).every((h) => h.id.startsWith('asteroid:'))).toBe(true);
+    expect(hit('earth').map((h) => h.id)[0]).toBe('earth');
+  });
+  it('ohne Gürtel keine Asteroiden-Treffer', () => {
+    expect(hit('vesta', null)).toEqual([]);
+    expect(hit('4', null).filter((h) => h.id.startsWith('asteroid:'))).toEqual([]);
+    expect(hit('earth', null).map((h) => h.id)).toEqual(ids('earth'));
+  });
+  it('Asteroid ohne Namen nur über die Nummer, Label „Nummer · Asteroid“', () => {
+    const i = belt.name.findIndex((n) => n === '');
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(hit(String(belt.num[i])).find((h) => h.id === `asteroid:${belt.num[i]}`)?.label).toBe(`${belt.num[i]} · Asteroid`);
   });
 });

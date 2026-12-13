@@ -1,6 +1,10 @@
 /** Reine Logik der Körpersuche (ADR 0003, Nachtrag „Suche“). */
 
+import { asteroidId, type BeltData } from '../sim/belt';
 import type { TreeBody } from './bodyTree';
+
+/** Teil des Gürtels, den die Suche braucht */
+export type BeltIndex = Pick<BeltData, 'count' | 'num' | 'name'>;
 
 export const MAX_HITS = 8;
 
@@ -18,9 +22,9 @@ export function normalize(s: string): string {
 /**
  * Treffer über `name` und `id`: Präfix-Treffer vor Teilstring-Treffern, darin die Reihenfolge von `bodies`.
  * Leere Eingabe (auch nur Leerzeichen) ergibt keine Treffer. Höchstens `limit` (Standard 8).
- * Gibt `SearchHit[]` zurück, damit weitere Quellen (z. B. Asteroiden, M6.5b) dahinter angehängt werden können.
+ * Mit `belt` folgen nach allen Körpern die Asteroiden (Name, Nummer oder „Nummer Name“; Präfix vor Teilstring, Nummernfolge); die Obergrenze gilt gemeinsam.
  */
-export function searchBodies(query: string, bodies: TreeBody[], limit = MAX_HITS): SearchHit[] {
+export function searchBodies(query: string, bodies: TreeBody[], limit = MAX_HITS, belt?: BeltIndex | null): SearchHit[] {
   const q = normalize(query);
   if (!q) return [];
   const prefix: SearchHit[] = [];
@@ -30,6 +34,20 @@ export function searchBodies(query: string, bodies: TreeBody[], limit = MAX_HITS
     const hit: SearchHit = { id: b.id, label: hitLabel(b, bodies) };
     if (keys.some((k) => k.startsWith(q))) prefix.push(hit);
     else if (keys.some((k) => k.includes(q))) partial.push(hit);
+  }
+  const hits = [...prefix, ...partial].slice(0, limit);
+  return belt && hits.length < limit ? [...hits, ...searchBelt(q, belt, limit - hits.length)] : hits;
+}
+
+function searchBelt(q: string, belt: BeltIndex, limit: number): SearchHit[] {
+  const prefix: SearchHit[] = [];
+  const partial: SearchHit[] = [];
+  for (let i = 0; i < belt.count && prefix.length < limit; i++) {
+    const num = String(belt.num[i]);
+    const name = normalize(belt.name[i]);
+    const keys = name ? [name, num, `${num} ${name}`] : [num];
+    const target = keys.some((k) => k.startsWith(q)) ? prefix : partial.length < limit && keys.some((k) => k.includes(q)) ? partial : null;
+    target?.push({ id: asteroidId(belt.num[i]), label: `${belt.name[i] ? `${belt.num[i]} ${belt.name[i]}` : num} · Asteroid` });
   }
   return [...prefix, ...partial].slice(0, limit);
 }
