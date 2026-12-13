@@ -1,0 +1,63 @@
+import { solveKepler } from './kepler';
+import { JD_J2000 } from './time';
+
+/** Asteroidengürtel (ADR 0003): flache Arrays, Winkel in Grad, a in AU, Elemente zur gemeinsamen Epoche `epochJd` (ekliptikal J2000) */
+export interface BeltData {
+  epochJd: number;
+  count: number;
+  num: number[];
+  /** Leer, wenn der Asteroid keinen Namen trägt */
+  name: string[];
+  /** Absolute Helligkeit (für M6.5b) */
+  H: number[];
+  a: number[];
+  e: number[];
+  I: number[];
+  node: number[];
+  longPeri: number[];
+  L: number[];
+  /** Mittlere Bewegung in Grad/Tag */
+  n: number[];
+}
+
+const DEG = Math.PI / 180;
+const TWO_PI = 2 * Math.PI;
+
+/**
+ * Zweikörper-Propagation aller Asteroiden nach `jd`; schreibt heliozentrische Positionen (AU, ekliptikal, x y z je Asteroid) in `out` (Länge ≥ 3·count).
+ * Gleiche Mathematik wie `heliocentricPosition` (ohne Raten und Libration), aber ohne Allokation pro Asteroid.
+ */
+export function propagateBelt(belt: BeltData, jd: number, out: Float32Array | Float64Array): void {
+  const dt = jd - belt.epochJd;
+  for (let i = 0; i < belt.count; i++) {
+    const a = belt.a[i], e = belt.e[i];
+    const longPeri = belt.longPeri[i] * DEG;
+    const node = belt.node[i] * DEG;
+    const I = belt.I[i] * DEG;
+    const argPeri = longPeri - node;
+    let M = (belt.L[i] + belt.n[i] * dt) * DEG - longPeri;
+    M -= TWO_PI * Math.floor((M + Math.PI) / TWO_PI);
+    const E = solveKepler(M, e);
+    const xp = a * (Math.cos(E) - e);
+    const yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+    const cw = Math.cos(argPeri), sw = Math.sin(argPeri);
+    const cO = Math.cos(node), sO = Math.sin(node);
+    const cI = Math.cos(I), sI = Math.sin(I);
+    const k = 3 * i;
+    out[k] = (cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp;
+    out[k + 1] = (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp;
+    out[k + 2] = sw * sI * xp + cw * sI * yp;
+  }
+}
+
+/** Datensatz i als `OrbitalElements` (Raten: nur L mit n·36525 pro Jahrhundert), für Vergleich mit `heliocentricPosition` */
+export function beltOrbit(belt: BeltData, i: number) {
+  return {
+    a: [belt.a[i], 0] as [number, number],
+    e: [belt.e[i], 0] as [number, number],
+    I: [belt.I[i], 0] as [number, number],
+    longNode: [belt.node[i], 0] as [number, number],
+    longPeri: [belt.longPeri[i], 0] as [number, number],
+    L: [belt.L[i] + belt.n[i] * (JD_J2000 - belt.epochJd), belt.n[i] * 36525] as [number, number],
+  };
+}

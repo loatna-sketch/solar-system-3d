@@ -19,6 +19,7 @@ import {
 } from './scale';
 import { CameraController, type FocusTarget } from './scene/cameraController';
 import { fitDistance, minZoomDistance } from './scene/cameraMath';
+import { createBeltPoints, loadBelt, type BeltPoints } from './scene/belt';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
 import { isOccluded, type Sphere } from './scene/occlusion';
@@ -139,6 +140,8 @@ const moons: MoonBody[] = [];
 const moonById = new Map<string, MoonBody>();
 /** Zählt Maßstabsänderungen: Mondlinien rechnen ihre Szenen-Punkte nur bei Bedarf neu */
 let scaleStamp = 0;
+/** Asteroidengürtel, sobald `belt.json` geladen ist (lazy, ADR 0003) */
+let belt: BeltPoints | null = null;
 /** Elternsystem des Fokus (moonSystem.ts `focusedSystemId`); nur dessen Monde zeigen Label und Bahnlinie */
 let focusedSystem: string | null = null;
 const positions = new Map<string, Vec3>();
@@ -339,6 +342,12 @@ function rebuildStaleOrbits(): boolean {
 applyRadii();
 rebuildOrbits();
 
+void loadBelt().then((data) => {
+  if (!data) return;
+  belt = createBeltPoints(data);
+  scene.add(belt.points);
+});
+
 // --- Kamera & Auswahl -------------------------------------------------------------------------
 
 const cameraController = new CameraController(camera, controls.target, overviewRadius);
@@ -420,6 +429,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   else if (rebuildStaleOrbits()) { /* Linien wurden neu verankert */ }
   else if (needsReanchor(orbitAnchor, controls.target.toArray(targetTuple), anchorReferenceRadius())) reanchorOrbitLines();
   updatePositions();
+  belt?.update(clock.jd, scaleCfg, scaleStamp);
   updateOrientations(dt);
 
   // Reihenfolge: erst Positionen, dann Kamera mitführen, dann Nutzereingaben (OrbitControls)

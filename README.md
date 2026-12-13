@@ -43,6 +43,8 @@ npm run build    # Typecheck + Produktions-Build nach dist/
   Rückläufige Rotation (Venus, Uranus) über negatives Ẇ.
 - **Darstellung:** Bloom nur für die HDR-helle Sonne (Schwelle 1,0). Saturnringe in der Äquatorebene, Radien nach dem Mondgesetz
   (komprimiert 1,13–1,55 R, real unverändert). Sternenhimmel nur kosmetisch ausgerichtet.
+- **Asteroidengürtel:** 5000 numerierte Asteroiden (2,06 < a < 3,28 AU, ohne Ceres) aus oskulierenden Elementen von JPL SSD
+  ([`ELEMENTS.NUMBR`](https://ssd.jpl.nasa.gov/dat/ELEMENTS.NUMBR), `scripts/fetch-belt.mjs` → `public/data/belt.json`), Zweikörper-Propagation auf der CPU, nicht wählbar.
 - **Referenztest:** `src/sim/__fixtures__/horizons.json` enthält Positionen aus JPL Horizons
   (erzeugt mit `scripts/fetch-horizons.mjs`); `kepler.test.ts` prüft dagegen (< 0,25°, < 1 % Abstand).
 
