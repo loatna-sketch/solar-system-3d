@@ -17,7 +17,9 @@ export interface QualityState {
   pauseMs: number;
   /** Summe der gültigen Intervalle im aktuellen Fenster, ms */
   windowMs: number;
-  samples: number[];
+  /** Gültige Intervalle im Fenster und davon langsame (> 22 ms): Median > 22 ⇔ mehr als die Hälfte langsam */
+  count: number;
+  slow: number;
 }
 
 export interface QualitySettings {
@@ -27,7 +29,7 @@ export interface QualitySettings {
 }
 
 export function initialQuality(level = 0): QualityState {
-  return { level: Math.min(Math.max(level, 0), MAX_LEVEL), warmupMs: WARMUP_MS, pauseMs: 0, windowMs: 0, samples: [] };
+  return { level: Math.min(Math.max(level, 0), MAX_LEVEL), warmupMs: WARMUP_MS, pauseMs: 0, windowMs: 0, count: 0, slow: 0 };
 }
 
 export function median(values: number[]): number {
@@ -43,11 +45,12 @@ export function adaptQuality(state: QualityState, dtMs: number): QualityState {
   if (state.warmupMs > 0) return { ...state, warmupMs: Math.max(0, state.warmupMs - dtMs) };
   if (state.pauseMs > 0) return { ...state, pauseMs: Math.max(0, state.pauseMs - dtMs) };
   if (!(dtMs > 0) || dtMs > MAX_INTERVAL_MS) return state;
-  const samples = [...state.samples, dtMs];
+  const count = state.count + 1;
+  const slow = state.slow + (dtMs > SLOW_MEDIAN_MS ? 1 : 0);
   const windowMs = state.windowMs + dtMs;
-  if (windowMs < WINDOW_MS) return { ...state, samples, windowMs };
-  if (median(samples) > SLOW_MEDIAN_MS) return { ...state, level: state.level + 1, pauseMs: PAUSE_MS, windowMs: 0, samples: [] };
-  return { ...state, windowMs: 0, samples: [] };
+  if (windowMs < WINDOW_MS) return { ...state, count, slow, windowMs };
+  if (slow * 2 > count) return { ...state, level: state.level + 1, pauseMs: PAUSE_MS, windowMs: 0, count: 0, slow: 0 };
+  return { ...state, windowMs: 0, count: 0, slow: 0 };
 }
 
 export function qualitySettings(level: number, dpr: number): QualitySettings {

@@ -60,7 +60,6 @@ const CAMERA_FAR = 1e4;
 const container = document.getElementById('app')!;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 container.appendChild(renderer.domElement);
 
 const labelRenderer = new CSS2DRenderer();
@@ -551,21 +550,28 @@ function applyQuality(): void {
   renderer.setPixelRatio(q.pixelRatio);
   postProcessing.setSamples(q.samples);
   postProcessing.setBloom(q.bloom);
-  resize();
+  resizeBuffers();
   console.info(`Qualitätsstufe ${quality.level}`, q);
 }
 
-function resize(): void {
+/** Puffergrößen (ohne Kamera-Refit: ein Qualitätswechsel darf den Zoom nicht zurücksetzen) */
+function resizeBuffers(): void {
   const { clientWidth: w, clientHeight: h } = container;
   renderer.setSize(w, h);
   postProcessing.setSize(w, h);
   labelRenderer.setSize(w, h);
+}
+
+function resize(): void {
+  const { clientWidth: w, clientHeight: h } = container;
+  resizeBuffers();
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   cameraController.refitOverview();
 }
 window.addEventListener('resize', resize);
 applyQuality();
+resize();
 
 updatePositions();
 updateOrientations(0);

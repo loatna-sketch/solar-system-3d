@@ -4,7 +4,7 @@ import { MAX_LEVEL, adaptQuality, forcedLevel, initialQuality, median, qualitySe
 /** Speist `ms` Millisekunden in Intervallen von `dt` ein */
 function feed(state: QualityState, ms: number, dt: number): QualityState {
   let s = state;
-  for (let t = 0; t < ms; t += dt) s = adaptQuality(s, dt);
+  for (let t = 0; t + dt <= ms; t += dt) s = adaptQuality(s, dt);
   return s;
 }
 
@@ -14,7 +14,7 @@ describe('adaptQuality', () => {
   });
 
   it('steigt bei 30 ms nach Einlauf und einem 2-s-Fenster', () => {
-    let s = feed(initialQuality(), 3000, 30); // Einlauf
+    let s = feed(initialQuality(), 3000, 30); // Einlauf (100 Frames)
     expect(s.level).toBe(0);
     s = feed(s, 1900, 30);
     expect(s.level).toBe(0); // Fenster noch nicht voll
@@ -31,25 +31,25 @@ describe('adaptQuality', () => {
     let s = feed(initialQuality(), 3000, 16);
     for (let i = 0; i < 20; i++) s = adaptQuality(s, 400);
     expect(s.level).toBe(0);
-    expect(s.samples).toHaveLength(0);
+    expect(s.count).toBe(0);
     // 251 verworfen, 250 zählt
-    expect(adaptQuality(s, 251).samples).toHaveLength(0);
-    expect(adaptQuality(s, 250).samples).toHaveLength(1);
+    expect(adaptQuality(s, 251).count).toBe(0);
+    expect(adaptQuality(s, 250).count).toBe(1);
   });
 
   it('wartet 3 s nach einem Wechsel, dann neues Fenster', () => {
-    let s = feed(initialQuality(), 3000 + 2000, 30);
+    let s = feed(initialQuality(), 3000 + 2100, 30);
     expect(s.level).toBe(1);
     s = feed(s, 2990, 30);
     expect(s.level).toBe(1);
     s = feed(s, 100, 30); // Pause vorbei, Fenster beginnt
-    s = feed(s, 2000, 30);
+    s = feed(s, 2100, 30);
     expect(s.level).toBe(2);
   });
 
   it('entscheidet über den Median, nicht den Mittelwert', () => {
     let s = feed(initialQuality(), 3000, 16);
-    // 60 % langsame Ausreißer wären Mittelwert > 22, Median bleibt 16
+    // 30 % Ausreißer (100 ms): Mittelwert ≈ 41 ms, Median bleibt 16
     for (let i = 0; i < 100; i++) s = adaptQuality(s, i % 10 < 3 ? 100 : 16);
     expect(s.level).toBe(0);
   });
