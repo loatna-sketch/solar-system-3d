@@ -283,7 +283,7 @@ function labelSize(el: HTMLElement): { w: number; h: number } {
   const text = el.textContent ?? '';
   let size = labelSizes.get(text);
   if (!size) {
-    if (el.offsetWidth > 0) {
+    if (el.style.display !== 'none' && el.offsetWidth > 0) { // display:none → 0 und jeder Zugriff erzwänge ein Layout
       size = { w: el.offsetWidth, h: el.offsetHeight };
       labelSizes.set(text, size);
     } else size = { w: text.length * 7 + 12, h: 20 };

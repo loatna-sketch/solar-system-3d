@@ -18,7 +18,7 @@ export interface LabelRect {
 }
 
 function overlaps(a: LabelRect, b: LabelRect): boolean {
-  const m = 4 * LABEL_MARGIN; // jedes Rechteck +4 px je Seite → Breite/Höhe je +8
+  const m = 4 * LABEL_MARGIN; // verdoppelter Vergleich: 2 · (4 + 4) px, jedes Rechteck +4 px je Seite
   return Math.abs(a.x - b.x) * 2 < a.w + b.w + m && Math.abs(a.y - b.y) * 2 < a.h + b.h + m;
 }
 
@@ -35,9 +35,10 @@ export function declutter(items: readonly LabelRect[]): boolean[] {
   return show;
 }
 
+const RANK = { planet: 1, star: 2, dwarf: 3, moon: 4, asteroid: 5 } as const;
+
 /** Priorität: Fokus > Planeten (Radius absteigend) > Sonne > Zwergplaneten > Monde > Fokus-Asteroid; kleiner = wichtiger */
 export function labelPriority(type: BodyType | 'asteroid', radiusKm: number, focused: boolean): number {
   if (focused) return 0;
-  const rank = { planet: 1, star: 2, dwarf: 3, moon: 4, asteroid: 5 }[type];
-  return rank * 1e7 - radiusKm; // Radien < 1e7 km
+  return RANK[type] * 1e7 - radiusKm; // Radien < 1e7 km
 }
