@@ -39,6 +39,7 @@ import { dateToJd } from './sim/time';
 import { createBodyList } from './ui/bodyList';
 import { createScaleTransition, stepTransition, toggleTarget, transitionValue } from './scaleTransition';
 import { createScaleToggle } from './ui/scaleToggle';
+import { createInfoPanel } from './ui/infoPanel';
 import { createPanels } from './ui/panels';
 import { createTimeControls } from './ui/timeControls';
 
@@ -445,6 +446,7 @@ const bodyList = createBodyList(
   select,
   () => panels.openList(),
 );
+const infoPanel = createInfoPanel(document.getElementById('info-panel')!);
 const panels = createPanels(document.getElementById('body-panel')!, document.getElementById('time-controls')!);
 
 /** Asteroid aus der Suche: Fokusobjekt umstellen (Kugel, Label, Bahnlinie wiederverwendet), Bahn in double neu bauen */
@@ -558,6 +560,16 @@ updateOrientations(0);
 cameraController.snapToOverview();
 bodyList.setActive(null);
 
+/** Info-Panel (ADR 0004, M7.7): nur bei Fokus; Fokus-Asteroid mit Nummer, Name und H */
+function updateInfoPanel(): void {
+  const id = cameraController.focused?.id;
+  if (id && id === asteroid.data.id && belt && asteroid.num !== null) {
+    infoPanel.update(asteroid.data, positions, allBodies, { num: asteroid.num, name: asteroid.data.name, H: belt.data.H[asteroidIndex] });
+  } else {
+    infoPanel.update(id ? (allBodies.find((b) => b.id === id) ?? null) : null, positions, allBodies);
+  }
+}
+
 // --- Hauptschleife ---------------------------------------------------------------------------
 
 let lastFrameMs: number | undefined;
@@ -585,6 +597,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   else camera.lookAt(controls.target);
 
   timeControls.update();
+  updateInfoPanel();
   updateMoons();
   updateLabelVisibility();
   postProcessing.render();
