@@ -23,6 +23,7 @@ import { createAsteroidFocus } from './scene/asteroidFocus';
 import { createBeltPoints, loadBelt, type BeltPoints } from './scene/belt';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
+import { declutter, labelPriority, type LabelRect } from './scene/labelLayout';
 import { isOccluded, isOccludedByRing, type RingDisc, type Sphere } from './scene/occlusion';
 import { needsReanchor, ORBIT_SEGMENTS, orbitRebuildDays } from './scene/orbitAnchor';
 import { attachPicking, onPointerClick } from './scene/picking';
@@ -272,15 +273,49 @@ const labelEntries = [...focusTargets.values()].flatMap((t) => {
     }));
   // Ringe aller anderen Körper (der eigene Ring verdeckt das eigene Label nicht)
   const ringsOthers = [...ringDiscs.entries()].filter(([id]) => id !== t.id).map(([, d]) => d);
-  return label ? [{ root: t.object, label, others, ringsOthers, moon }] : [];
+  const data = t.id === asteroid.data.id ? asteroid.data : allBodies.find((b) => b.id === t.id)!;
+  return label ? [{ root: t.object, label, others, ringsOthers, moon, data }] : [];
 });
 const labelAnchor = new THREE.Vector3();
+/** Labelgröße je Text (einmal per offsetWidth/offsetHeight gemessen; verborgene Labels haben 0 → Schätzung, nicht gecacht) */
+const labelSizes = new Map<string, { w: number; h: number }>();
+function labelSize(el: HTMLElement): { w: number; h: number } {
+  const text = el.textContent ?? '';
+  let size = labelSizes.get(text);
+  if (!size) {
+    if (el.offsetWidth > 0) {
+      size = { w: el.offsetWidth, h: el.offsetHeight };
+      labelSizes.set(text, size);
+    } else size = { w: text.length * 7 + 12, h: 20 };
+  }
+  return size;
+}
+const labelRects: LabelRect[] = labelEntries.map(() => ({ x: 0, y: 0, w: 0, h: 0, priority: 0, visible: false }));
 function updateLabelVisibility(): void {
-  for (const { root, label, others, ringsOthers, moon } of labelEntries) {
+  const width = renderer.domElement.clientWidth;
+  const height = renderer.domElement.clientHeight;
+  const focusedId = cameraController.focused?.id;
+  labelEntries.forEach(({ root, label, others, ringsOthers, moon, data }, i) => {
     // Direkt aus Position und Skalierung (matrixWorld wird erst beim Rendern aktualisiert); root rotiert nicht
     labelAnchor.copy(label.position).multiply(root.scale).add(root.position);
-    label.visible = (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && !isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers);
-  }
+    const visible = (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && !isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers);
+    const rect = labelRects[i];
+    rect.visible = visible;
+    label.visible = visible;
+    if (!visible) return;
+    labelAnchor.project(camera); // NDC; hinter der Kamera blendet CSS2DRenderer das Label ohnehin aus
+    rect.visible = labelAnchor.z >= -1 && labelAnchor.z <= 1;
+    rect.x = (labelAnchor.x * 0.5 + 0.5) * width;
+    rect.y = (-labelAnchor.y * 0.5 + 0.5) * height;
+    const size = labelSize(label.element);
+    rect.w = size.w;
+    rect.h = size.h;
+    rect.priority = labelPriority(root === asteroid.root ? 'asteroid' : data.type, data.radiusKm, data.id === focusedId);
+  });
+  const show = declutter(labelRects);
+  labelEntries.forEach(({ label }, i) => {
+    if (label.visible && !show[i]) label.visible = false;
+  });
 }
 
 /** Referenzradius für den Linien-Anker: bei Mond-Fokus der Elternkörper (sonst Neuverankerung jeden Frame, Mond ≪ Planetenbewegung) */
