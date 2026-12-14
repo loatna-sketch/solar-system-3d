@@ -59,14 +59,14 @@
     }
   },
   {
-    "id": "ceres", "name": "Ceres", "type": "dwarf", "radiusKm": 469.7, "color": "#9a9a9a", "texture": "usgs_ceres.jpg", "pole": {"ra": 291.418, "dec": 66.764}, "rotation": {"w0": 170.65, "rate": 952.1532},
+    "id": "ceres", "name": "Ceres", "type": "dwarf", "radiusKm": 469.7, "color": "#9a9a9a", "texture": "usgs_ceres.jpg", "tintTexture": true, "pole": {"ra": 291.418, "dec": 66.764}, "rotation": {"w0": 170.65, "rate": 952.1532},
     "orbit": {
       "a": [2.76705758, 0], "e": [0.07793489892, 0], "I": [10.59554253, -0.01558394091],
       "L": [160.7921675, 7819.513832], "longPeri": [153.1273172, 1.686777642], "longNode": [80.56104777, -1.474034909]
     }
   },
   {
-    "id": "pluto", "name": "Pluto", "type": "dwarf", "radiusKm": 1188.3, "color": "#c9a888", "texture": "usgs_pluto.jpg", "pole": {"ra": 132.993, "dec": -6.163}, "rotation": {"w0": 302.695, "rate": 56.3625225},
+    "id": "pluto", "name": "Pluto", "type": "dwarf", "radiusKm": 1188.3, "color": "#c9a888", "texture": "usgs_pluto.jpg", "tintTexture": true, "pole": {"ra": 132.993, "dec": -6.163}, "rotation": {"w0": 302.695, "rate": 56.3625225},
     "orbit": {
       "a": [39.55651835, 0], "e": [0.2495289796, 0], "I": [17.14034147, -0.002524883407],
       "L": [238.9289539, 145.2031489], "longPeri": [224.1625054, 0.470227925], "longNode": [110.3064995, -0.003391269138]
@@ -101,7 +101,7 @@
     }
   },
   {
-    "id": "phobos", "name": "Phobos", "type": "moon", "parent": "mars", "radiusKm": 11.08, "color": "#6b5f55", "texture": "usgs_phobos.jpg", "synchronous": true, "pole": {"ra": 317.68143, "dec": 52.8865}, "rotation": {"w0": 36.7554, "rate": 1128.8445838},
+    "id": "phobos", "name": "Phobos", "type": "moon", "parent": "mars", "radiusKm": 11.08, "color": "#6b5f55", "texture": "usgs_phobos.jpg", "tintTexture": true, "synchronous": true, "pole": {"ra": 317.68143, "dec": 52.8865}, "rotation": {"w0": 36.7554, "rate": 1128.8445838},
     "orbit": {
       "a": [0.00006269169717, 0], "e": [0.01511885528, 0], "I": [26.71369512, -0.001895140275],
       "L": [258.8048653, 41231048.4], "longPeri": [67.6683434, 15895.04856], "longNode": [82.90616307, -0.2200986155]
@@ -122,28 +122,28 @@
     }
   },
   {
-    "id": "io", "name": "Io", "type": "moon", "parent": "jupiter", "radiusKm": 1821.6, "color": "#d9c26a", "texture": "usgs_io.jpg", "synchronous": true, "pole": {"ra": 268.057, "dec": 64.495}, "rotation": {"w0": 199.947, "rate": 203.4889583},
+    "id": "io", "name": "Io", "type": "moon", "parent": "jupiter", "radiusKm": 1821.6, "color": "#d9c26a", "texture": "usgs_io.jpg", "tintTexture": true, "synchronous": true, "pole": {"ra": 268.057, "dec": 64.495}, "rotation": {"w0": 199.947, "rate": 203.4889583},
     "orbit": {
       "a": [0.002821095769, 0], "e": [0.004176527734, 0], "I": [2.214983904, -0.0003778220227],
       "L": [18.1782406, 7432434.203], "longPeri": [47.29862395, -27010.59025], "longNode": [337.8732451, 0.0260097419]
     }
   },
   {
-    "id": "europa", "name": "Europa", "type": "moon", "parent": "jupiter", "radiusKm": 1560.8, "color": "#c9b9a0", "texture": "usgs_europa.jpg", "synchronous": true, "pole": {"ra": 268.057, "dec": 64.495}, "rotation": {"w0": 34.5057, "rate": 101.3747243},
+    "id": "europa", "name": "Europa", "type": "moon", "parent": "jupiter", "radiusKm": 1560.8, "color": "#c9b9a0", "texture": "usgs_europa.jpg", "tintTexture": true, "synchronous": true, "pole": {"ra": 268.057, "dec": 64.495}, "rotation": {"w0": 34.5057, "rate": 101.3747243},
     "orbit": {
       "a": [0.004487103534, 0], "e": [0.009364026886, 0], "I": [2.248089122, 0.08076963962],
       "L": [212.7375565, 3702711.806], "longPeri": [227.2917531, -27010.60552], "longNode": [338.6761987, 2.716548479]
     }
   },
   {
-    "id": "ganymede", "name": "Ganymed", "type": "moon", "parent": "jupiter", "radiusKm": 2631.2, "color": "#9a9a9a", "texture": "usgs_ganymede.jpg", "synchronous": true, "pole": {"ra": 268.057, "dec": 64.495}, "rotation": {"w0": 41.7849, "rate": 50.3176072},
+    "id": "ganymede", "name": "Ganymed", "type": "moon", "parent": "jupiter", "radiusKm": 2631.2, "color": "#9a9a9a", "texture": "usgs_ganymede.jpg", "tintTexture": true, "synchronous": true, "pole": {"ra": 268.057, "dec": 64.495}, "rotation": {"w0": 41.7849, "rate": 50.3176072},
     "orbit": {
       "a": [0.007156659191, 0], "e": [0.001502514882, 0], "I": [2.199196396, 0.09472590525],
       "L": [220.0170294, 1837850.606], "longPeri": [352.3372813, -6537.212583], "longNode": [339.0570482, 2.927624433]
     }
   },
   {
-    "id": "callisto", "name": "Kallisto", "type": "moon", "parent": "jupiter", "radiusKm": 2410.3, "color": "#9a9a9a", "texture": "usgs_callisto.jpg", "synchronous": true, "pole": {"ra": 268.057, "dec": 64.495}, "rotation": {"w0": 260.9691, "rate": 21.5710727},
+    "id": "callisto", "name": "Kallisto", "type": "moon", "parent": "jupiter", "radiusKm": 2410.3, "color": "#9a9a9a", "texture": "usgs_callisto.jpg", "tintTexture": true, "synchronous": true, "pole": {"ra": 268.057, "dec": 64.495}, "rotation": {"w0": 260.9691, "rate": 21.5710727},
     "orbit": {
       "a": [0.01258796936, 0], "e": [0.007388363329, 0], "I": [2.003657922, -0.09565713763],
       "L": [79.20100314, 787883.4266], "longPeri": [352.2663535, 68.96595275], "longNode": [338.73928, -8.005093406]
@@ -165,35 +165,35 @@
     }
   },
   {
-    "id": "enceladus", "name": "Enceladus", "type": "moon", "parent": "saturn", "radiusKm": 252.1, "color": "#f2f2f2", "texture": "usgs_enceladus.jpg", "synchronous": true, "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 2.2653, "rate": 262.7318975},
+    "id": "enceladus", "name": "Enceladus", "type": "moon", "parent": "saturn", "radiusKm": 252.1, "color": "#f2f2f2", "texture": "usgs_enceladus.jpg", "tintTexture": true, "synchronous": true, "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 2.2653, "rate": 262.7318975},
     "orbit": {
       "a": [0.001593681069, 0], "e": [0.004860700525, 0], "I": [28.05092487, 0.001151856116],
       "L": [311.8271943, 9596282.554], "longPeri": [301.1247429, 12344.08875], "longNode": [169.5265916, -0.01279277101]
     }
   },
   {
-    "id": "tethys", "name": "Tethys", "type": "moon", "parent": "saturn", "radiusKm": 531.1, "color": "#9a9a9a", "texture": "usgs_tethys.jpg", "synchronous": true, "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 8.6334, "rate": 190.6979407},
+    "id": "tethys", "name": "Tethys", "type": "moon", "parent": "saturn", "radiusKm": 531.1, "color": "#9a9a9a", "texture": "usgs_tethys.jpg", "tintTexture": true, "synchronous": true, "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 8.6334, "rate": 190.6979407},
     "orbit": {
       "a": [0.001971788302, 0], "e": [0.001029427233, 0], "I": [28.06491167, 0.03282096378],
       "L": [318.1926438, 6965242.276], "longPeri": [228.1932696, 390742.2675], "longNode": [169.5040673, -0.07626899547]
     }
   },
   {
-    "id": "dione", "name": "Dione", "type": "moon", "parent": "saturn", "radiusKm": 561.4, "color": "#9a9a9a", "texture": "usgs_dione.jpg", "synchronous": true, "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 356.9139, "rate": 131.5349307},
+    "id": "dione", "name": "Dione", "type": "moon", "parent": "saturn", "radiusKm": 561.4, "color": "#9a9a9a", "texture": "usgs_dione.jpg", "tintTexture": true, "synchronous": true, "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 356.9139, "rate": 131.5349307},
     "orbit": {
       "a": [0.002524437015, 0], "e": [0.002242349265, 0], "I": [28.0457133, -0.0009875016426],
       "L": [306.475162, 4804313.343], "longPeri": [344.2796638, 3077.121185], "longNode": [169.5217395, -0.0215184755]
     }
   },
   {
-    "id": "rhea", "name": "Rhea", "type": "moon", "parent": "saturn", "radiusKm": 763.8, "color": "#9a9a9a", "texture": "usgs_rhea.jpg", "synchronous": true, "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 232.1747, "rate": 79.6900463},
+    "id": "rhea", "name": "Rhea", "type": "moon", "parent": "saturn", "radiusKm": 763.8, "color": "#9a9a9a", "texture": "usgs_rhea.jpg", "tintTexture": true, "synchronous": true, "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 232.1747, "rate": 79.6900463},
     "orbit": {
       "a": [0.003524334863, 0], "e": [0.001004013276, 0], "I": [28.01776381, 0.02973323496],
       "L": [181.7281742, 2910678.916], "longPeri": [334.2455347, 53.84410415], "longNode": [169.4548134, -0.2072124772]
     }
   },
   {
-    "id": "titan", "name": "Titan", "type": "moon", "parent": "saturn", "radiusKm": 2574.7, "color": "#d4a04c", "texture": "usgs_titan.jpg", "synchronous": true, "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 187.5603, "rate": 22.5769762},
+    "id": "titan", "name": "Titan", "type": "moon", "parent": "saturn", "radiusKm": 2574.7, "color": "#d4a04c", "texture": "usgs_titan.jpg", "tintTexture": true, "synchronous": true, "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 187.5603, "rate": 22.5769762},
     "orbit": {
       "a": [0.008168211329, 0], "e": [0.02880946106, 0], "I": [27.70824602, -0.01284187006],
       "L": [137.0857471, 824623.9889], "longPeri": [333.5945023, 51.26784258], "longNode": [169.2128537, -0.5886552011]
@@ -207,7 +207,7 @@
     }
   },
   {
-    "id": "iapetus", "name": "Iapetus", "type": "moon", "parent": "saturn", "radiusKm": 734.5, "color": "#9a9a9a", "texture": "usgs_iapetus.jpg", "synchronous": true, "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 269.8856, "rate": 4.5379516},
+    "id": "iapetus", "name": "Iapetus", "type": "moon", "parent": "saturn", "radiusKm": 734.5, "color": "#9a9a9a", "texture": "usgs_iapetus.jpg", "tintTexture": true, "synchronous": true, "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 269.8856, "rate": 4.5379516},
     "orbit": {
       "a": [0.02380863434, 0], "e": [0.02835404885, 0], "I": [17.27447509, -1.064170919],
       "L": [217.3513833, 165748.5797], "longPeri": [8.497600945, 10.49266195], "longNode": [139.6360276, -3.613253646]
@@ -284,7 +284,7 @@
     }
   },
   {
-    "id": "charon", "name": "Charon", "type": "moon", "parent": "pluto", "massRatio": 0.1218, "radiusKm": 606, "color": "#9a9a9a", "texture": "usgs_charon.jpg", "synchronous": true, "pole": {"ra": 132.993, "dec": -6.163}, "rotation": {"w0": 124.1234, "rate": 56.3625304},
+    "id": "charon", "name": "Charon", "type": "moon", "parent": "pluto", "massRatio": 0.1218, "radiusKm": 606, "color": "#9a9a9a", "texture": "usgs_charon.jpg", "tintTexture": true, "synchronous": true, "pole": {"ra": 132.993, "dec": -6.163}, "rotation": {"w0": 124.1234, "rate": 56.3625304},
     "orbit": {
       "a": [0.0001309895832, 0], "e": [0.0001608856716, 0], "I": [112.8892756, -0.001701668839],
       "L": [188.6450531, 2058641.43], "longPeri": [39.86813131, 0.1054557459], "longNode": [227.3918424, 0.005674232311]

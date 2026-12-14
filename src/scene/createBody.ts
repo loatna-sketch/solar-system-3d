@@ -25,16 +25,25 @@ export interface BodyObjects {
   loadTexture?: () => void;
 }
 
+/** Grundfarbe geteilt durch ihre Rec.-709-Luma (linear): gleiche Helligkeit, Farbton der Grundfarbe; Grau → (1, 1, 1). Kanäle > 1 sind zulässig. */
+export function tintColor(hex: string): THREE.Color {
+  const c = new THREE.Color(hex);
+  const luma = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  return luma > 0 ? c.multiplyScalar(1 / luma) : c.setScalar(1);
+}
+
 function applyTexture(
   textures: TextureSource,
   file: string,
   material: THREE.MeshBasicMaterial | THREE.MeshStandardMaterial,
   intensity = 1,
+  tint?: THREE.Color,
 ): void {
   textures(file)
     .then((texture) => {
       material.map = texture;
-      material.color.setScalar(intensity);
+      if (tint) material.color.copy(tint);
+      else material.color.setScalar(intensity);
       material.visible = true;
       material.needsUpdate = true;
     })
@@ -50,7 +59,7 @@ export function createBody(body: BodyData, textures: TextureSource, opts: { defe
   const material = isStar
     ? new THREE.MeshBasicMaterial({ color: new THREE.Color(body.color).multiplyScalar(SUN_HDR) })
     : new THREE.MeshStandardMaterial({ color: body.color, roughness: 0.95, metalness: 0 });
-  const load = body.texture ? () => applyTexture(textures, body.texture!, material, isStar ? SUN_HDR : 1) : undefined;
+  const load = body.texture ? () => applyTexture(textures, body.texture!, material, isStar ? SUN_HDR : 1, body.tintTexture ? tintColor(body.color) : undefined) : undefined;
   let loadTexture: (() => void) | undefined;
   if (load) {
     if (opts.deferTexture) {

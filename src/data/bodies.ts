@@ -64,6 +64,8 @@ export interface BodyData {
   color: string;
   /** Dateiname in public/textures/ (equirektangular, Länge 0° in der Bildmitte); fehlt = nur Grundfarbe */
   texture?: string;
+  /** Graustufen-Mosaik: Material wird mit der auf Luma 1 normierten Grundfarbe getönt (ADR 0004, M7.2) */
+  tintTexture?: boolean;
   pole: PoleOrientation;
   rotation: RotationModel;
   rings?: RingData;

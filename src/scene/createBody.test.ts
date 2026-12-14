@@ -1,9 +1,10 @@
+import { Color } from 'three';
 import type * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bodies } from '../data/bodies';
 import { COMPRESSED, REAL, sceneExtent, sceneRadius, sceneRingRadius } from '../scale';
 import { focusDistance, minZoomDistance } from './cameraMath';
-import { createBody, createOrbitLine, createRings, setRingRadii, updateOrbitLine } from './createBody';
+import { createBody, createOrbitLine, createRings, setRingRadii, tintColor, updateOrbitLine } from './createBody';
 import type { TextureSource } from './textures';
 
 /** Textur lädt nie – Geometrie ist unabhängig davon */
@@ -137,5 +138,47 @@ describe('createBody deferTexture (ADR 0004)', () => {
     loadTexture!();
     expect(load).toHaveBeenCalledTimes(1);
     expect(load).toHaveBeenCalledWith(io.texture);
+  });
+});
+
+describe('tintColor / tintTexture (ADR 0004, M7.2)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const luma = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  const hex = (id: string) => bodies.find((b) => b.id === id)!.color;
+
+  it.each(['io', 'titan', 'europa', 'pluto'])('%s: Luma = 1', (id) => {
+    expect(luma(tintColor(hex(id)))).toBeCloseTo(1, 6);
+  });
+
+  it('erhält den Farbton: Kanalverhältnisse wie die Grundfarbe', () => {
+    const base = new Color(hex('io'));
+    const t = tintColor(hex('io'));
+    expect(t.r / t.g).toBeCloseTo(base.r / base.g, 6);
+    expect(t.b / t.g).toBeCloseTo(base.b / base.g, 6);
+  });
+
+  it('#9a9a9a → (1, 1, 1)', () => {
+    const t = tintColor('#9a9a9a');
+    expect([t.r, t.g, t.b].map((v) => +v.toFixed(6))).toEqual([1, 1, 1]);
+  });
+
+  it('Schwarz bleibt weiß (kein Division durch 0)', () => {
+    const t = tintColor('#000000');
+    expect([t.r, t.g, t.b]).toEqual([1, 1, 1]);
+  });
+
+  it('Material bekommt nach dem Laden die Tönung, ohne tintTexture Weiß', async () => {
+    vi.stubGlobal('document', { createElement: () => ({ style: {}, dataset: {}, addEventListener() {}, removeEventListener() {}, setAttribute() {} }) });
+    const tex = {} as THREE.Texture;
+    const loaded: TextureSource = () => Promise.resolve(tex);
+    const colorOf = async (id: string) => {
+      const o = createBody(bodies.find((b) => b.id === id)!, loaded);
+      await new Promise((r) => setTimeout(r, 0));
+      return (o.sphere.material as THREE.MeshStandardMaterial).color;
+    };
+    const io = await colorOf('io');
+    expect(io.b).toBeLessThan(io.r);
+    const triton = await colorOf('triton');
+    expect([triton.r, triton.g, triton.b]).toEqual([1, 1, 1]);
   });
 });
