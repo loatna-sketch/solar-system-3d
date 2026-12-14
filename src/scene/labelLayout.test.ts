@@ -19,11 +19,12 @@ describe('declutter', () => {
     const io = r(100, 100, labelPriority('moon', 1821, true));
     expect(declutter([jupiter, io])).toEqual([false, true]);
   });
-  it('Reihenfolge Planet > Sonne > Zwerg > Mond > Asteroid', () => {
+  it('Reihenfolge Planet > Sonne > Zwerg > Raumsonde > Mond > Asteroid', () => {
     const p = (t: Parameters<typeof labelPriority>[0]) => labelPriority(t, 1000, false);
     expect(p('planet')).toBeLessThan(p('star'));
     expect(p('star')).toBeLessThan(p('dwarf'));
-    expect(p('dwarf')).toBeLessThan(p('moon'));
+    expect(p('dwarf')).toBeLessThan(p('spacecraft'));
+    expect(p('spacecraft')).toBeLessThan(p('moon'));
     expect(p('moon')).toBeLessThan(p('asteroid'));
   });
   it('Ergebnis ohne Überlappung inkl. 4 px Rand', () => {

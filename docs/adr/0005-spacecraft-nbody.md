@@ -73,6 +73,7 @@
   verschwindet über die bestehende Verdeckung. Ohne Abdeckung sind Marker, Label und Spuren aus.
 - Label-Priorität: Fokus > Planeten > Sonne > Zwergplaneten > **Raumsonden** > Monde > Asteroid (`RANK` in `labelLayout.ts`).
 - Realer Maßstab: Beide Darstellungen sind exakt (das Mondgesetz ist dort linear).
+- **Start bei der Erde ist keine Begegnung (M8.2):** Der erste Abschnitt jeder Datei (`frame` ≠ `sun`, Start < Z_Erde) wird nicht als Begegnung dargestellt: keine planetenlokale Spur, kein lokaler Marker; die heliozentrische Spur beginnt wie üblich am Datenbeginn.
 
 ### Auswahl & Info (M8.3)
 - Liste: Gruppe „Raumsonden“, eingeklappt wie „Zwergplaneten“. Suche: Treffer `kind: 'spacecraft'` nach den Körpern und vor den Asteroiden,

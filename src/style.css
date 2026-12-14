@@ -24,6 +24,12 @@ body {
   user-select: none;
 }
 
+/* Raumsonden-Label über dem 6-px-Marker */
+.label-craft {
+  margin-top: -18px;
+  color: #bff0ff;
+}
+
 #hud {
   position: fixed;
   left: 12px;
