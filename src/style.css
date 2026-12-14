@@ -19,14 +19,9 @@ body {
   color: #eee;
   background: rgb(0 0 0 / 0.45);
   border-radius: 4px;
-  pointer-events: auto;
-  cursor: pointer;
+  pointer-events: none; /* Klicks und Drags laufen über den Canvas (ADR 0004, Hit-Test pickScreen) */
   white-space: nowrap;
   user-select: none;
-}
-
-.label:hover {
-  background: rgb(60 90 150 / 0.75);
 }
 
 #hud {

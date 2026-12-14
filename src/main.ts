@@ -26,7 +26,7 @@ import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, 
 import { declutter, labelPriority, type LabelRect } from './scene/labelLayout';
 import { isOccluded, isOccludedByRing, type RingDisc, type Sphere } from './scene/occlusion';
 import { needsReanchor, ORBIT_SEGMENTS, orbitRebuildDays } from './scene/orbitAnchor';
-import { attachPicking, onPointerClick } from './scene/picking';
+import { PICK_RADIUS_COARSE_PX, PICK_RADIUS_PX, createRaycastPick, onPointerClick, pickScreen, type ScreenBody, type ScreenLabel } from './scene/picking';
 import { createPostProcessing } from './scene/postprocessing';
 import { isLazyTexture, lazyTextureIds } from './scene/lazyTextures';
 import { createTextureSource } from './scene/textures';
@@ -63,7 +63,7 @@ container.appendChild(renderer.domElement);
 const labelRenderer = new CSS2DRenderer();
 labelRenderer.domElement.style.position = 'absolute';
 labelRenderer.domElement.style.inset = '0';
-labelRenderer.domElement.style.pointerEvents = 'none'; // Labels selbst sind klickbar (CSS)
+labelRenderer.domElement.style.pointerEvents = 'none'; // Labels fangen keine Zeigerereignisse (ADR 0004)
 container.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
@@ -479,11 +479,36 @@ function select(requested: string | null): void {
   for (const lazyId of lazyTextureIds(focusedSystem, allBodies, lazyLoaded)) lazyLoaders.get(lazyId)?.();
 }
 
-attachPicking(renderer.domElement, camera, pickTargets, select);
-// Labels: gleiche Klick-Erkennung wie auf dem Canvas, damit ein Drag, der auf einem Label beginnt, nichts auswählt
-onPointerClick(labelRenderer.domElement, (e) => {
-  const id = (e.target as HTMLElement).dataset?.id;
+// Hit-Test (ADR 0004): Labelrechteck → Raycast → nächster projizierter Körper; Labels selbst sind durchlässig
+const raycastPick = createRaycastPick(renderer.domElement, camera, pickTargets);
+const coarsePointer = window.matchMedia('(pointer: coarse)');
+const bodyPoint = new THREE.Vector3();
+function pickAt(clientX: number, clientY: number, pointerType: string): string | null {
+  const canvasRect = renderer.domElement.getBoundingClientRect();
+  const point = { x: clientX - canvasRect.left, y: clientY - canvasRect.top };
+  const width = renderer.domElement.clientWidth;
+  const height = renderer.domElement.clientHeight;
+  const labels: ScreenLabel[] = [];
+  const bodies: ScreenBody[] = [];
+  labelEntries.forEach(({ root, label, data }, i) => {
+    const rect = labelRects[i];
+    if (label.visible) labels.push({ id: data.id, x: rect.x, y: rect.y, w: rect.w, h: rect.h, priority: rect.priority }); // vom Declutter ausgeblendete Labels sind nicht trefferbar
+    if (!rect.visible) return; // Verdeckung/Detailstufe (vor Declutter): der Körper selbst bleibt trefferbar
+    bodyPoint.copy(root.position).project(camera);
+    if (bodyPoint.z < -1 || bodyPoint.z > 1) return;
+    bodies.push({ id: data.id, x: (bodyPoint.x * 0.5 + 0.5) * width, y: (-bodyPoint.y * 0.5 + 0.5) * height });
+  });
+  const radius = coarsePointer.matches || pointerType === 'touch' ? PICK_RADIUS_COARSE_PX : PICK_RADIUS_PX;
+  return pickScreen(point, labels, () => raycastPick(clientX, clientY), bodies, radius);
+}
+onPointerClick(renderer.domElement, (e) => {
+  const id = pickAt(e.clientX, e.clientY, e.pointerType);
   if (id) select(id);
+});
+// Hover: Cursor zeigt Klickbarkeit (nur Maus)
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || e.buttons !== 0) return;
+  renderer.domElement.style.cursor = pickAt(e.clientX, e.clientY, 'mouse') ? 'pointer' : '';
 });
 
 const timeControlsRoot = document.getElementById('time-controls')!;
