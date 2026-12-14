@@ -21,6 +21,8 @@ export interface BodyObjects {
   rings?: THREE.Mesh;
   /** Für Picking: Kugel und ggf. Ringe, jeweils mit name = Körper-ID */
   pickables: THREE.Mesh[];
+  /** Nur mit `deferTexture`: lädt die Körpertextur nach (einmal); bis dahin gilt die Grundfarbe (ADR 0004) */
+  loadTexture?: () => void;
 }
 
 function applyTexture(
@@ -40,7 +42,7 @@ function applyTexture(
     .catch((err) => console.warn(`Textur ${file} nicht geladen`, err));
 }
 
-export function createBody(body: BodyData, textures: TextureSource): BodyObjects {
+export function createBody(body: BodyData, textures: TextureSource, opts: { deferTexture?: boolean } = {}): BodyObjects {
   const root = new THREE.Group();
   root.name = body.id;
 
@@ -48,7 +50,19 @@ export function createBody(body: BodyData, textures: TextureSource): BodyObjects
   const material = isStar
     ? new THREE.MeshBasicMaterial({ color: new THREE.Color(body.color).multiplyScalar(SUN_HDR) })
     : new THREE.MeshStandardMaterial({ color: body.color, roughness: 0.95, metalness: 0 });
-  if (body.texture) applyTexture(textures, body.texture, material, isStar ? SUN_HDR : 1);
+  const load = body.texture ? () => applyTexture(textures, body.texture!, material, isStar ? SUN_HDR : 1) : undefined;
+  let loadTexture: (() => void) | undefined;
+  if (load) {
+    if (opts.deferTexture) {
+      let started = false;
+      loadTexture = () => {
+        if (!started) {
+          started = true;
+          load();
+        }
+      };
+    } else load();
+  }
 
   const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), material);
   sphere.name = body.id; // Picking liefert die ID
@@ -71,7 +85,7 @@ export function createBody(body: BodyData, textures: TextureSource): BodyObjects
   label.position.set(0, 1, 0); // über dem Körper; skaliert mit root
   root.add(label);
 
-  return { root, sphere, rings, pickables };
+  return { root, sphere, rings, pickables, loadTexture };
 }
 
 /**

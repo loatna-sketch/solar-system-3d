@@ -34,7 +34,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 - **Monde:** 31 Monde (Erdmond bis Dysnomia), Bahnen planetozentrisch gefittet (ADR 0003). Eigenes Maßstabsgesetz relativ zum Elternradius:
   komprimiert Abstand und Radius ∝ (·/R_Eltern)^0,5, real linear. Bahnlinie und Label erscheinen erst nahe beim Elternkörper
   (nur im fokussierten System, Detailstufe max(3·Mondabstand, 10·R_Eltern)); die Kugeln sind immer da. Auswahl per Klick auf Mond oder Label, Liste folgt mit M6.4.
-  Texturen: 15 Körper mit gemeinfreien USGS/NASA-Globalmosaiken (Galileische Monde, Enceladus, Tethys, Dione, Rhea, Titan, Iapetus, Phobos, Triton, Ceres, Pluto, Charon; `scripts/fetch-moon-textures.py`), sonst Grundfarbe.
+  Texturen: 15 Körper mit gemeinfreien USGS/NASA-Globalmosaiken (Galileische Monde, Enceladus, Tethys, Dione, Rhea, Titan, Iapetus, Phobos, Triton, Ceres, Pluto, Charon; `scripts/fetch-moon-textures.py`), sonst Grundfarbe. Die Texturen von Monden und Zwergplaneten laden lazy: erst wenn ihr System erstmals fokussiert wird (alle des Systems auf einmal, kein Prefetch; ≈ 7,5 MB weniger beim Start, ADR 0004).
   Monde rotieren synchron (Nullmeridian zum Elternkörper, Pol des Elternkörpers; Erdmond nach IAU), `fitSynchronousRotation` in `sim/rotation.ts`.
 - **Koordinaten:** heliozentrisch-ekliptikal J2000 in AU (z = Nord) → Three.js `(x, z, −y)`. Komprimiert wird nur der Sonnenabstand, die Richtung bleibt exakt.
 - **Maßstab:** komprimiert = Potenzgesetz (Radien r^0,4, Abstände r^0,5); real = linear, Radien und Abstände in derselben Einheit.
