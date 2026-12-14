@@ -175,6 +175,7 @@ for (const data of allBodies) {
   focusTargets.set(data.id, target);
   sceneBodies.push({ data, root, rings, target });
   if (rings) {
+    const ringNormal = new THREE.Vector3(); // eine Normale je Scheibe (kein Aliasing)
     const ringMaterial = rings.material as THREE.Material;
     ringDiscs.set(data.id, {
       center: root.position, // Referenz → bleibt aktuell
@@ -274,7 +275,6 @@ const labelEntries = [...focusTargets.values()].flatMap((t) => {
   return label ? [{ root: t.object, label, others, ringsOthers, moon }] : [];
 });
 const labelAnchor = new THREE.Vector3();
-const ringNormal = new THREE.Vector3();
 function updateLabelVisibility(): void {
   for (const { root, label, others, ringsOthers, moon } of labelEntries) {
     // Direkt aus Position und Skalierung (matrixWorld wird erst beim Rendern aktualisiert); root rotiert nicht
