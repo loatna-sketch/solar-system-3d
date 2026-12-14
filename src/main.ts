@@ -490,13 +490,14 @@ function pickAt(clientX: number, clientY: number, pointerType: string): string |
   const height = renderer.domElement.clientHeight;
   const labels: ScreenLabel[] = [];
   const bodies: ScreenBody[] = [];
-  labelEntries.forEach(({ root, label, data }, i) => {
+  labelEntries.forEach(({ root, label }, i) => {
     const rect = labelRects[i];
-    if (label.visible) labels.push({ id: data.id, x: rect.x, y: rect.y, w: rect.w, h: rect.h, priority: rect.priority }); // vom Declutter ausgeblendete Labels sind nicht trefferbar
+    const id = label.element.dataset.id!; // wie beim Label-Klick zuvor: das Asteroiden-Label trägt die Nummer ('asteroid:N'), nicht die Fokus-ID
+    if (label.visible) labels.push({ id, x: rect.x, y: rect.y, w: rect.w, h: rect.h, priority: rect.priority }); // vom Declutter ausgeblendete Labels sind nicht trefferbar
     if (!rect.visible) return; // Verdeckung/Detailstufe (vor Declutter): der Körper selbst bleibt trefferbar
     bodyPoint.copy(root.position).project(camera);
     if (bodyPoint.z < -1 || bodyPoint.z > 1) return;
-    bodies.push({ id: data.id, x: (bodyPoint.x * 0.5 + 0.5) * width, y: (-bodyPoint.y * 0.5 + 0.5) * height });
+    bodies.push({ id, x: (bodyPoint.x * 0.5 + 0.5) * width, y: (-bodyPoint.y * 0.5 + 0.5) * height });
   });
   const radius = coarsePointer.matches || pointerType === 'touch' ? PICK_RADIUS_COARSE_PX : PICK_RADIUS_PX;
   return pickScreen(point, labels, () => raycastPick(clientX, clientY), bodies, radius);
