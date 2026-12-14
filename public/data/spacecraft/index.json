@@ -1,0 +1,163 @@
+{
+ "source": "JPL Horizons (ssd.jpl.nasa.gov), ecliptic J2000, AU, AU/d, TDB",
+ "fetched": "2026-12-14",
+ "spacecraft": [
+  {
+   "id": "voyager1",
+   "name": "Voyager 1",
+   "horizons": "-31",
+   "startJd": 2443392.125,
+   "endJd": 2469807.5,
+   "encounters": [
+    {
+     "body": "earth",
+     "start": 2443392.125,
+     "end": 2443392.5,
+     "closestJd": 2443392.125,
+     "closestKm": 45764
+    },
+    {
+     "body": "jupiter",
+     "start": 2443926.166667,
+     "end": 2443949.833333,
+     "closestJd": 2443938.003773,
+     "closestKm": 348435
+    },
+    {
+     "body": "saturn",
+     "start": 2444545.458333,
+     "end": 2444567.541667,
+     "closestJd": 2444556.490613,
+     "closestKm": 184030
+    }
+   ]
+  },
+  {
+   "id": "voyager2",
+   "name": "Voyager 2",
+   "horizons": "-32",
+   "startJd": 2443376.166667,
+   "endJd": 2469807.5,
+   "encounters": [
+    {
+     "body": "earth",
+     "start": 2443376.166667,
+     "end": 2443376.583333,
+     "closestJd": 2443376.166667,
+     "closestKm": 23945
+    },
+    {
+     "body": "jupiter",
+     "start": 2444049.208333,
+     "end": 2444079.708333,
+     "closestJd": 2444064.437396,
+     "closestKm": 721375
+    },
+    {
+     "body": "saturn",
+     "start": 2444827.5,
+     "end": 2444857.791667,
+     "closestJd": 2444842.642326,
+     "closestKm": 160691
+    },
+    {
+     "body": "uranus",
+     "start": 2446454.708333,
+     "end": 2446455.791667,
+     "closestJd": 2446455.24985,
+     "closestKm": 107154
+    },
+    {
+     "body": "neptune",
+     "start": 2447757.083333,
+     "end": 2447770.25,
+     "closestJd": 2447763.664294,
+     "closestKm": 29232
+    }
+   ]
+  },
+  {
+   "id": "pioneer10",
+   "name": "Pioneer 10",
+   "horizons": "-23",
+   "startJd": 2441379.625,
+   "endJd": 2469807.5,
+   "encounters": [
+    {
+     "body": "earth",
+     "start": 2441379.625,
+     "end": 2441380.041667,
+     "closestJd": 2441379.625,
+     "closestKm": 38158
+    },
+    {
+     "body": "jupiter",
+     "start": 2442006.833333,
+     "end": 2442034.333333,
+     "closestJd": 2442020.601481,
+     "closestKm": 203122
+    }
+   ]
+  },
+  {
+   "id": "pioneer11",
+   "name": "Pioneer 11",
+   "horizons": "-24",
+   "startJd": 2441778.625,
+   "endJd": 2469807.5,
+   "encounters": [
+    {
+     "body": "earth",
+     "start": 2441778.625,
+     "end": 2441779.041667,
+     "closestJd": 2441778.625,
+     "closestKm": 24869
+    },
+    {
+     "body": "jupiter",
+     "start": 2442371.5,
+     "end": 2442397.958333,
+     "closestJd": 2442384.723796,
+     "closestKm": 113512
+    },
+    {
+     "body": "saturn",
+     "start": 2444099.583333,
+     "end": 2444136.791667,
+     "closestJd": 2444118.187778,
+     "closestKm": 80859
+    }
+   ]
+  },
+  {
+   "id": "newhorizons",
+   "name": "New Horizons",
+   "horizons": "-98",
+   "startJd": 2453755.375,
+   "endJd": 2469807.5,
+   "encounters": [
+    {
+     "body": "earth",
+     "start": 2453755.375,
+     "end": 2453755.666667,
+     "closestJd": 2453755.375,
+     "closestKm": 66021
+    },
+    {
+     "body": "jupiter",
+     "start": 2454151.916667,
+     "end": 2454167.583333,
+     "closestJd": 2454159.73941,
+     "closestKm": 2304505
+    },
+    {
+     "body": "pluto",
+     "start": 2457217.958333,
+     "end": 2457218.041667,
+     "closestJd": 2457217.992789,
+     "closestKm": 13676
+    }
+   ]
+  }
+ ]
+}
