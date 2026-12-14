@@ -189,6 +189,7 @@ describe('Bekannte Ereignisse', () => {
     const e = entry('newhorizons').encounters.find((x) => x.body === 'pluto')!;
     expect(Math.abs(e.closestJd - jdOfDate('2015-07-14T12:00:00Z'))).toBeLessThan(0.5);
     expect(e.closestKm).toBeLessThan(15_000);
+    expect(Math.abs(norm(sampleTrack(track('newhorizons'), e.closestJd)!.r) * AU_KM - e.closestKm) / e.closestKm).toBeLessThan(0.01);
   });
   it('Jupiter-Vorbeiflug: Voyager 1 am 1979-03-05 bei ≈ 349 000 km', () => {
     const e = entry('voyager1').encounters.find((x) => x.body === 'jupiter')!;

@@ -110,6 +110,7 @@ async function coverage(command) {
     return Date.UTC(+m[1], mon, +m[3], +m[4], +m[5], +m[6]) / 86400000 + 2440587.5;
   };
   const first = stamp(await range(2400000.5, 2400010.5), 'prior to');
+  if (first === null) throw new Error(`${command}: Datenbeginn nicht erkennbar`);
   const afterText = await range(2460000.5, 2500000.5);
   const last = Math.min(END_JD, stamp(afterText, 'after') ?? END_JD);
   return { startMin: Math.ceil((first + 0.01) * 24) * 60, endMin: Math.floor(last * 24) * 60 };
@@ -206,6 +207,7 @@ for (const sc of list) {
       const m0 = inside[0].m;
       const m1 = inside[inside.length - 1].m;
       const win = hourly.filter((p) => p.m >= m0 && p.m <= m1);
+      if (win.length < 2) throw new Error(`${sc.id}/${b.id}: Begegnung mit < 2 Stundenpunkten – Fenster erweitern`);
       if (win.some((p) => !(norm(p.r) * AU_KM < b.zKm))) console.warn(`  Warnung: ${sc.id}/${b.id}: Abstand nicht zusammenhängend < Z`);
       // 10-min-Raster innerhalb von 20 R_p
       const close = win.filter((p) => norm(p.r) * AU_KM < 20 * b.radiusKm);
@@ -269,7 +271,10 @@ for (const sc of list) {
   // 3. Fixture: 12 Zeitpunkte außerhalb des Datensatzes (je Begegnung ±2 h um die größte Annäherung, Rest gleichmäßig)
   const off = 17 / MIN_PER_DAY; // krumme Minute → nie auf dem Raster
   const times = [];
-  for (const e of meta) times.push(e.closestJd - 2 / 24 + off, e.closestJd + 2 / 24 + off);
+  for (const e of meta) {
+    const dt = Math.min(2 / 24, (e.end - e.start) / 4); // kurze Begegnungen (Pluto, 2 h): Proben innerhalb des Abschnitts
+    times.push(e.closestJd - dt + off, e.closestJd + dt + off);
+  }
   const lo = jdOf(startMin) + 1 / 24;
   const hi = jdOf(endMin) - 1 / 24;
   for (let k = times.length - 1; k >= 0; k--) if (times[k] < lo || times[k] > hi) times.splice(k, 1);
@@ -283,8 +288,8 @@ for (const sc of list) {
       TLIST: times.map((t) => `'${t.toFixed(6)}'`).join(' '),
     });
     const res = await fetch(`https://ssd.jpl.nasa.gov/api/horizons.api?${p}`);
-    const block = (await res.json()).result.split('$$SOE')[1]?.split('$$EOE')[0];
-    if (!block) throw new Error(`Fixture ${sc.id}@${center}: keine Daten\n${(await res.clone().json()).result.slice(0, 500)}`);
+    const block = (await res.json()).result?.split('$$SOE')[1]?.split('$$EOE')[0];
+    if (!block) throw new Error(`Fixture ${sc.id}@${center}: keine Daten`);
     return block.trim().split('\n').map((l) => l.split(',').map((s) => s.trim()).slice(0, 8).map(Number));
   };
   const helio = await fetchAt(sc.horizons, '500@10');
