@@ -1,9 +1,9 @@
 import type * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { bodies } from '../data/bodies';
 import { COMPRESSED, REAL, sceneExtent, sceneRadius, sceneRingRadius } from '../scale';
 import { focusDistance, minZoomDistance } from './cameraMath';
-import { createOrbitLine, createRings, setRingRadii, updateOrbitLine } from './createBody';
+import { createBody, createOrbitLine, createRings, setRingRadii, updateOrbitLine } from './createBody';
 import type { TextureSource } from './textures';
 
 /** Textur lädt nie – Geometrie ist unabhängig davon */
@@ -111,5 +111,30 @@ describe('updateOrbitLine', () => {
     updateOrbitLine(line, [...square(1), [1, 1, 1]]);
     expect(line.geometry).not.toBe(geometry);
     expect(line.geometry.getAttribute('position').count).toBe(5);
+  });
+});
+
+describe('createBody deferTexture (ADR 0004)', () => {
+  const io = bodies.find((b) => b.id === 'io')!;
+  // Node-Umgebung ohne DOM: createBody legt nur ein Label-div an
+  const stubDom = () => vi.stubGlobal('document', { createElement: () => ({ style: {}, dataset: {}, addEventListener() {}, removeEventListener() {}, setAttribute() {} }) });
+
+  it('ohne Option lädt die Textur sofort', () => {
+    stubDom();
+    const load = vi.fn(noTextures);
+    const { loadTexture } = createBody(io, load);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(loadTexture).toBeUndefined();
+  });
+
+  it('mit deferTexture lädt sie erst über loadTexture, genau einmal', () => {
+    stubDom();
+    const load = vi.fn(noTextures);
+    const { loadTexture } = createBody(io, load, { deferTexture: true });
+    expect(load).not.toHaveBeenCalled();
+    loadTexture!();
+    loadTexture!();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith(io.texture);
   });
 });

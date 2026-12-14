@@ -27,6 +27,7 @@ import { isOccluded, type Sphere } from './scene/occlusion';
 import { needsReanchor, ORBIT_SEGMENTS, orbitRebuildDays } from './scene/orbitAnchor';
 import { attachPicking, onPointerClick } from './scene/picking';
 import { createPostProcessing } from './scene/postprocessing';
+import { isLazyTexture, lazyTextureIds } from './scene/lazyTextures';
 import { createTextureSource } from './scene/textures';
 import { createClock, tick } from './sim/clock';
 import { beltPosition, parseAsteroidId } from './sim/belt';
@@ -160,8 +161,13 @@ let overviewRadius = 0;
 // Planeten, Zwergplaneten, Sonne; Monde (`parent`) folgen dem Mondgesetz relativ zum Elternkörper (ADR 0003)
 const bodies = allBodies.filter((b) => !b.parent);
 
+/** Nachlade-Funktionen der Mond-/Zwergplanetentexturen (ADR 0004) */
+const lazyLoaders = new Map<string, () => void>();
+const lazyLoaded = new Set<string>();
+
 for (const data of allBodies) {
-  const { root, sphere, rings, pickables } = createBody(data, textures);
+  const { root, sphere, rings, pickables, loadTexture } = createBody(data, textures, { deferTexture: isLazyTexture(data) });
+  if (loadTexture) lazyLoaders.set(data.id, loadTexture);
   scene.add(root);
   const target: FocusTarget = { id: data.id, object: root, radius: 0 };
   focusTargets.set(data.id, target);
@@ -413,6 +419,7 @@ function select(requested: string | null): void {
   else cameraController.overview();
   bodyList.setActive(requested && num !== null && id ? requested : target ? target.id : null);
   focusedSystem = focusedSystemId(target ? allBodies.find((b) => b.id === target.id) : undefined);
+  for (const lazyId of lazyTextureIds(focusedSystem, allBodies, lazyLoaded)) lazyLoaders.get(lazyId)?.();
 }
 
 attachPicking(renderer.domElement, camera, pickTargets, select);
