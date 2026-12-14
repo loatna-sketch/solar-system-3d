@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bodies } from './bodies';
 
@@ -7,7 +9,35 @@ const textureFiles = new Set(
 );
 const textureExists = (file: string) => textureFiles.has(file);
 
+/** Breite × Höhe aus dem JPEG-Header (erster SOFn-Marker) */
+function jpegSize(file: string): [number, number] {
+  const buf = readFileSync(new URL(`../../public/textures/${file}`, import.meta.url));
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) throw new Error(`${file}: kein JPEG-Marker bei ${i}`);
+    const marker = buf[i + 1];
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)];
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  throw new Error(`${file}: kein SOF-Marker`);
+}
+
 const ELEMENT_KEYS = ['a', 'e', 'I', 'L', 'longPeri', 'longNode'] as const;
+
+describe('USGS-Texturen (M6.6)', () => {
+  const usgs = bodies.filter((b) => b.texture?.startsWith('usgs_'));
+
+  it('15 Körper: Galileische Monde, Saturnmonde, Titan, Phobos, Triton, Ceres, Pluto, Charon', () => {
+    expect(usgs.map((b) => b.id).sort()).toEqual(
+      ['callisto', 'ceres', 'charon', 'dione', 'enceladus', 'europa', 'ganymede', 'iapetus', 'io', 'phobos', 'pluto', 'rhea', 'tethys', 'titan', 'triton'].sort(),
+    );
+  });
+
+  it.each(usgs.map((b) => [b.id, b.texture!] as const))('%s: %s ist ein 2048×1024-JPEG unter 1 MB', (_id, file) => {
+    expect(jpegSize(file)).toEqual([2048, 1024]);
+    expect(readFileSync(new URL(`../../public/textures/${file}`, import.meta.url)).length).toBeLessThan(1024 * 1024);
+  });
+});
 
 describe('bodies.json', () => {
   it('hat genau einen Stern, acht Planeten und fünf Zwergplaneten', () => {
@@ -66,7 +96,7 @@ describe('Monde in bodies.json', () => {
     expect(parent, 'parent existiert').toBeDefined();
     expect(parent!.parent, 'parent hat selbst keinen').toBeUndefined();
     expect(['planet', 'dwarf']).toContain(parent!.type);
-    expect(m.pole).toEqual(parent!.pole);
+    if (m.id !== 'moon') expect(m.pole).toEqual(parent!.pole); // Erdmond: eigener IAU-Pol (M6.6)
     expect(m.radiusKm).toBeLessThan(parent!.radiusKm);
     // Bahn innerhalb des Einflussbereichs (Hill-Sphäre ≈ 0,1–0,5 AU für Jupiter/Saturn, sonst kleiner)
     expect(m.orbit!.a[0]).toBeLessThan(0.1);

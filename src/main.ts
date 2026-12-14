@@ -31,7 +31,7 @@ import { createTextureSource } from './scene/textures';
 import { createClock, tick } from './sim/clock';
 import { beltPosition, parseAsteroidId } from './sim/belt';
 import { orbitPoints, type Vec3 } from './sim/kepler';
-import { displayedMeridianDeg, orientationAtMeridian } from './sim/rotation';
+import { displayedMeridianDeg, orientationAtMeridian, primeMeridianDeg } from './sim/rotation';
 import { heliocentricPositions } from './sim/system';
 import { dateToJd } from './sim/time';
 import { createBodyList } from './ui/bodyList';
@@ -310,7 +310,10 @@ function updateOrientations(dtSeconds: number): void {
   const simDaysPerSecond = clock.paused ? 0 : clock.direction * clock.rate;
   for (const s of spinning) {
     const { body, sphere } = s;
-    s.meridianDeg = displayedMeridianDeg(body.rotation, clock.jd, simDaysPerSecond, s.meridianDeg, dtSeconds);
+    // Gebundene Monde immer exakt: Ihr Nullmeridian muss zum Planeten zeigen, solange die Bahn exakt läuft
+    s.meridianDeg = body.synchronous
+      ? primeMeridianDeg(body.rotation, clock.jd)
+      : displayedMeridianDeg(body.rotation, clock.jd, simDaysPerSecond, s.meridianDeg, dtSeconds);
     const { meridian, pole } = orientationAtMeridian(body.pole, s.meridianDeg);
     axisX.set(...toSceneDirection(meridian));
     axisY.set(...toSceneDirection(pole));

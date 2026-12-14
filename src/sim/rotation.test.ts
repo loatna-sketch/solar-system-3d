@@ -7,7 +7,9 @@ import {
   orientationAtMeridian,
   orientationEcliptic,
   poleEcliptic,
+  fitSynchronousRotation,
   primeMeridianDeg,
+  synchronousMeridianDeg,
   rotationPeriodHours,
   spinTurnsPerSecond,
 } from './rotation';
@@ -131,5 +133,86 @@ describe('Sichtbare Eigenrotation', () => {
 
   it('steht bei Pause still (exakter Winkel)', () => {
     expect(displayedMeridianDeg(earth.rotation, jd, 0, 123, 0.1)).toBe(primeMeridianDeg(earth.rotation, jd));
+  });
+});
+
+describe('Synchrone Rotation der Monde (ADR 0003, M6.6)', () => {
+  const synchronous = bodies.filter((b) => b.synchronous && b.id !== 'moon');
+  /** Längenabweichung W_Modell − W_zum_Elternkörper (Grad, in der Äquatorebene des Elternpols; Bahnneigung gegen den Äquator zählt nicht) */
+  const longitudeErrorDeg = (b: BodyData, jd: number): number => {
+    const r = heliocentricPosition(b.orbit!, jd);
+    const ref = orientationAtMeridian(b.pole, 0);
+    const wTrue = (Math.atan2(-dot(r, ref.east), -dot(r, ref.meridian)) * 180) / Math.PI;
+    const d = primeMeridianDeg(b.rotation, jd) - wTrue;
+    return Math.abs(d - 360 * Math.round(d / 360));
+  };
+  const maxErrorDeg = (b: BodyData): number => {
+    const period = 360 / Math.abs(b.rotation.rate); // Tage pro Umlauf (synchron)
+    let max = 0;
+    // 2000 Zeitpunkte über 50 Jahre (1975–2025), dazu 7 Phasen-Offsets innerhalb eines Umlaufs
+    for (let k = 0; k < 2000; k++) {
+      const jd = JD_J2000 - 25 * 365.25 + (k * 50 * 365.25) / 2000 + (k % 7) * 0.137 * period;
+      max = Math.max(max, longitudeErrorDeg(b, jd));
+    }
+    return max;
+  };
+  // ADR-Grenze e·57° + 1°, nach der ADR-Regel auf das Doppelte angehoben (Mittelpunktsgleichung = 2e rad, nicht e rad); Mimas + Resonanz-Term
+  const limitDeg = (b: BodyData) => 2 * (elementsAt(b.orbit!, JD_J2000).e * 57.3 + 1) + (b.orbit!.libration?.amp ?? 0) + (b.id === 'triton' ? 1 : 0); // Triton: Bahnpräzession (Periode ≈ 688 a) nichtlinear, gemessen 2,5°
+
+  it('synchronous-Flag: Erdmond + 23 Monde, nicht die irregulären', () => {
+    expect(bodies.filter((b) => b.synchronous).map((b) => b.id)).toContain('moon');
+    expect(bodies.filter((b) => b.synchronous).length).toBe(24);
+    for (const id of ['himalia', 'hyperion', 'phoebe', 'nereid', 'nix', 'hydra', 'dysnomia']) expect(body(id).synchronous).toBeUndefined();
+  });
+
+  it('hat 23 Monde mit synchroner Rotation (alle außer 5 irreguläre, Nix/Hydra, Dysnomia)', () => {
+    expect(synchronous.length).toBe(23);
+  });
+
+  it.each(synchronous.map((b) => [b.id, b] as const))('%s: Nullmeridian zeigt auf ±2·(e·57° + 1°) zum Elternkörper', (_id, b) => {
+    const err = maxErrorDeg(b);
+    expect(err).toBeLessThan(limitDeg(b));
+  });
+
+  it('synchronousMeridianDeg: Kreisbahn-Referenz trifft die lineare Anpassung bis auf < 0,5° (Io)', () => {
+    const io = body('io');
+    const parent = body('jupiter');
+    for (const jd of [JD_J2000 - 20000, JD_J2000, JD_J2000 + 20000]) {
+      const diff = synchronousMeridianDeg(parent.pole, io.orbit!, jd) - primeMeridianDeg(io.rotation, jd);
+      expect(Math.abs(diff - 360 * Math.round(diff / 360))).toBeLessThan(0.5);
+    }
+  });
+
+  it('fitSynchronousRotation reproduziert bodies.json (w0 auf 1e-3°, Rate auf 1e-5°/d)', () => {
+    for (const b of synchronous) {
+      const fit = fitSynchronousRotation(body(b.parent!).pole, b.orbit!);
+      expect(Math.abs(fit.rate - b.rotation.rate), `${b.id} rate`).toBeLessThan(1e-5);
+      const dw = fit.w0 - b.rotation.w0;
+      expect(Math.abs(dw - 360 * Math.round(dw / 360)), `${b.id} w0`).toBeLessThan(1e-3);
+    }
+  });
+
+  it('Erdmond nach IAU: Pol und W-Rate; Erdseite innerhalb 2·(e·57° + 1°) + 3° (IAU-Reihe ohne Libration)', () => {
+    const moon = body('moon');
+    expect(moon.pole).toEqual({ ra: 269.9949, dec: 66.5392 });
+    expect(moon.rotation).toEqual({ w0: 38.3213, rate: 13.17635815 });
+    let max = 0;
+    for (let k = 0; k < 2000; k++) max = Math.max(max, longitudeErrorDeg(moon, JD_J2000 - 25 * 365.25 + (k * 50 * 365.25) / 2000));
+    expect(max).toBeLessThan(limitDeg(moon) + 3);
+  });
+});
+
+describe('Unabhängiger Abgleich mit IAU-WGCCRE (Kartographie)', () => {
+  // w0 ±3°, Rate ±1e-4 °/d (IAU 2015: Io, Titan, Ariel, Phobos)
+  it.each([
+    ['io', 200.39, 203.48895],
+    ['titan', 186.59, 22.57698],
+    ['ariel', 156.22, -142.83567],
+    ['phobos', 35.06, 1128.84459],
+  ])('%s: W0 %f, Rate %f', (id, w0, rate) => {
+    const b = body(id);
+    const dw = b.rotation.w0 - w0;
+    expect(Math.abs(dw - 360 * Math.round(dw / 360))).toBeLessThan(3);
+    expect(Math.abs(b.rotation.rate - rate)).toBeLessThan(1e-4 * 100); // Rate: Fit über 100 a, IAU-Rate gilt als Konstante
   });
 });

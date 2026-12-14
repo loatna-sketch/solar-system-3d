@@ -21,7 +21,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 - `src/sim/` – reine Simulationslogik ohne Three.js: Julianisches Datum (`time.ts`), Kepler-Bahnen (`kepler.ts`), Simulationsuhr (`clock.ts`), Orientierung/Eigenrotation (`rotation.ts`)
 - `src/scale.ts` – einzige Stelle, die physikalische Größen auf Szenen-Einheiten abbildet (Achsentausch; Maßstab komprimiert/real als Potenzgesetz)
 - `src/scene/` – Three.js-Objekte (Körper, Ringe, Labels, Bahnlinien), Texturen, Bloom, Kamera-Steuerung (Fly-to/Follow), Picking, Label-Verdeckung
-- `public/textures/` – 2k-Texturen (siehe Lizenz unten), geladen mit `scripts/fetch-textures.mjs`
+- `public/textures/` – 2k-Texturen (siehe Lizenz unten), geladen mit `scripts/fetch-textures.mjs`; Mond-Mosaike `usgs_*.jpg` mit `scripts/fetch-moon-textures.py`
 - `src/ui/` – HTML-Overlays (Zeitsteuerung, Maßstab, Körperliste)
 
 ## Modell & Annahmen
@@ -34,6 +34,8 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 - **Monde:** 31 Monde (Erdmond bis Dysnomia), Bahnen planetozentrisch gefittet (ADR 0003). Eigenes Maßstabsgesetz relativ zum Elternradius:
   komprimiert Abstand und Radius ∝ (·/R_Eltern)^0,5, real linear. Bahnlinie und Label erscheinen erst nahe beim Elternkörper
   (nur im fokussierten System, Detailstufe max(3·Mondabstand, 10·R_Eltern)); die Kugeln sind immer da. Auswahl per Klick auf Mond oder Label, Liste folgt mit M6.4.
+  Texturen: 15 Körper mit gemeinfreien USGS/NASA-Globalmosaiken (Galileische Monde, Enceladus, Tethys, Dione, Rhea, Titan, Iapetus, Phobos, Triton, Ceres, Pluto, Charon; `scripts/fetch-moon-textures.py`), sonst Grundfarbe.
+  Monde rotieren synchron (Nullmeridian zum Elternkörper, Pol des Elternkörpers; Erdmond nach IAU), `fitSynchronousRotation` in `sim/rotation.ts`.
 - **Koordinaten:** heliozentrisch-ekliptikal J2000 in AU (z = Nord) → Three.js `(x, z, −y)`. Komprimiert wird nur der Sonnenabstand, die Richtung bleibt exakt.
 - **Maßstab:** komprimiert = Potenzgesetz (Radien r^0,4, Abstände r^0,5); real = linear, Radien und Abstände in derselben Einheit.
   In beiden gilt 1 AU = 8 Szenen-Einheiten. Details und Präzisionsüberlegungen: [`docs/plan-m5.md`](docs/plan-m5.md).
@@ -72,7 +74,7 @@ Details, Plan-Status und automatische Läufe: [docs/ROADMAP.md](docs/ROADMAP.md)
 - [x] M3 Navigation: Klick-Fokus, Fly-to, Follow (Floating Origin → M5, erst im realen Maßstab nötig)
 - [x] M4 Visuals: Texturen, Rotation/Achsneigung, Saturnringe, Bloom, Skybox
 - [x] M5 Maßstab real ↔ komprimiert (Umschalter, animierter Übergang, Bahnlinien-Präzision per Anker)
-- [ ] M6 Monde, Zwergplaneten, Asteroidengürtel
+- [x] M6 Monde, Zwergplaneten, Asteroidengürtel
 - [ ] M7 Info-Panel, Touch, Performance; Label-Verdeckung durch Ringe, Ring-Picking nur bei geladener Textur
 - [ ] M8 Stretch: VSOP87, Raumsonden, WebXR, N-Body-Sandbox
 
@@ -80,3 +82,4 @@ Details, Plan-Status und automatische Läufe: [docs/ROADMAP.md](docs/ROADMAP.md)
 
 Texturen von [Solar System Scope](https://www.solarsystemscope.com/textures/),
 lizenziert unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) – siehe `public/textures/ATTRIBUTION.md`.
+Mond-Texturen (`usgs_*.jpg`): gemeinfreie Globalmosaike des [USGS Astrogeology Science Center](https://planetarymaps.usgs.gov/) aus NASA/DLR-Missionsdaten.
