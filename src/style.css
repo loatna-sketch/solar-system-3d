@@ -192,7 +192,12 @@ body {
     overflow-y: auto;
     pointer-events: none; /* leere Fläche neben den Einträgen lässt Drags zur Szene durch */
   }
-  #body-panel > * {
+  #body-panel:has(~ #time-controls:not(.collapsed)) {
+    max-height: calc(100% - 66px - 190px); /* nicht unter das offene Zeitpanel laufen */
+  }
+  #body-search,
+  #body-list button,
+  #body-list .no-hits {
     pointer-events: auto;
   }
   #body-search {
