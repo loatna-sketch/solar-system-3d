@@ -24,6 +24,15 @@ function jpegSize(file: string): [number, number] {
 
 const ELEMENT_KEYS = ['a', 'e', 'I', 'L', 'longPeri', 'longNode'] as const;
 
+describe('Tönung der Mosaike (M7.2)', () => {
+  it('tintTexture bei allen usgs_*-Mosaiken außer Triton, sonst nirgends', () => {
+    const tinted = bodies.filter((b) => b.tintTexture).map((b) => b.id).sort();
+    const expected = bodies.filter((b) => b.texture?.startsWith('usgs_') && b.id !== 'triton').map((b) => b.id).sort();
+    expect(tinted).toEqual(expected);
+    expect(tinted).toHaveLength(14);
+  });
+});
+
 describe('USGS-Texturen (M6.6)', () => {
   const usgs = bodies.filter((b) => b.texture?.startsWith('usgs_'));
 
