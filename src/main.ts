@@ -19,6 +19,7 @@ import {
 } from './scale';
 import { CameraController, type FocusTarget } from './scene/cameraController';
 import { fitDistance, minZoomDistance } from './scene/cameraMath';
+import { createAsteroidFocus } from './scene/asteroidFocus';
 import { createBeltPoints, loadBelt, type BeltPoints } from './scene/belt';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
@@ -28,6 +29,7 @@ import { attachPicking, onPointerClick } from './scene/picking';
 import { createPostProcessing } from './scene/postprocessing';
 import { createTextureSource } from './scene/textures';
 import { createClock, tick } from './sim/clock';
+import { beltPosition, parseAsteroidId } from './sim/belt';
 import { orbitPoints, type Vec3 } from './sim/kepler';
 import { displayedMeridianDeg, orientationAtMeridian } from './sim/rotation';
 import { heliocentricPositions } from './sim/system';
@@ -195,6 +197,19 @@ for (const data of allBodies) {
   }
 }
 
+// Ein wiederverwendetes Fokusobjekt für über die Suche gewählte Asteroiden (ADR 0003, M6.5b): Kugel, Label, Bahnlinie wie ein Zwergplanet
+const asteroid = createAsteroidFocus(textures);
+{
+  scene.add(asteroid.root, asteroid.line);
+  const target: FocusTarget = { id: asteroid.data.id, object: asteroid.root, radius: 0 };
+  focusTargets.set(target.id, target);
+  sceneBodies.push({ data: asteroid.data, root: asteroid.root, target });
+}
+/** Bahneintrag des Fokusobjekts; wird bei der ersten Auswahl in `orbiting` aufgenommen (vorher gäbe es keine Elemente) */
+let asteroidOrbit: OrbitingBody | null = null;
+/** Index des gewählten Asteroiden in `belt.data` */
+let asteroidIndex = -1;
+
 /** Radien, Ausdehnung (Ringe) und Übersichtsradius für den aktuellen Maßstab */
 function applyRadii(): void {
   scaleStamp++;
@@ -236,7 +251,7 @@ function updateLabelVisibility(): void {
   for (const { root, label, others, moon } of labelEntries) {
     // Direkt aus Position und Skalierung (matrixWorld wird erst beim Rendern aktualisiert); root rotiert nicht
     labelAnchor.copy(label.position).multiply(root.scale).add(root.position);
-    label.visible = (!moon || moon.visible) && !isOccluded(camera.position, labelAnchor, others);
+    label.visible = (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && !isOccluded(camera.position, labelAnchor, others);
   }
 }
 
@@ -250,6 +265,8 @@ function anchorReferenceRadius(): number {
 const moonRel: Vec3 = [0, 0, 0];
 function updatePositions(): void {
   heliocentricPositions(allBodies, clock.jd, positions); // Map und Vektoren werden wiederverwendet
+  // Fokus-Asteroid: Position in double (Float32-Punkte wären im realen Maßstab ≈ 27 km daneben), gleiche Kette wie die Planeten
+  if (belt && asteroid.num !== null) positions.set(asteroid.data.id, beltPosition(belt.data, asteroidIndex, clock.jd));
   for (const { id, root } of orbiting) root.position.set(...toScene(positions.get(id)!, scaleCfg));
   // Mond = Elternkörper + Versatz nach Mondgesetz (Richtung exakt, Abstand in Elternradien komprimiert)
   for (const m of moons) {
@@ -346,6 +363,7 @@ void loadBelt().then((data) => {
   if (!data) return;
   belt = createBeltPoints(data);
   scene.add(belt.points);
+  bodyList.setBelt(data);
 });
 
 // --- Kamera & Auswahl -------------------------------------------------------------------------
@@ -360,11 +378,37 @@ const bodyList = createBodyList(
   select,
 );
 
-function select(id: string | null): void {
+/** Asteroid aus der Suche: Fokusobjekt umstellen (Kugel, Label, Bahnlinie wiederverwendet), Bahn in double neu bauen */
+function showAsteroid(num: number): string | null {
+  const i = belt ? belt.data.num.indexOf(num) : -1;
+  if (!belt || i < 0) return null;
+  asteroidIndex = i;
+  asteroid.show(belt.data, i);
+  if (!asteroidOrbit) {
+    asteroidOrbit = { id: asteroid.data.id, orbit: asteroid.data.orbit!, rebuildDaysReal: Infinity /* feste Ellipse: nie veraltet */, epochJd: 0, root: asteroid.root, line: asteroid.line, au: [], scenePts: [] };
+    orbiting.push(asteroidOrbit);
+  }
+  asteroidOrbit.orbit = asteroid.data.orbit!;
+  rebuildOrbitPoints(asteroidOrbit);
+  controls.target.toArray(orbitAnchor);
+  updateOrbitLine(asteroid.line, asteroidOrbit.scenePts, orbitAnchor);
+  positions.set(asteroid.data.id, beltPosition(belt.data, i, clock.jd));
+  asteroid.root.position.set(...toScene(positions.get(asteroid.data.id)!, scaleCfg));
+  applyRadii(); // Radius des Fokusobjekts
+  return asteroid.data.id;
+}
+
+function select(requested: string | null): void {
+  const num = requested ? parseAsteroidId(requested) : null;
+  const id = num !== null ? showAsteroid(num) : requested;
+  if ((num === null || id === null) && asteroid.num !== null) {
+    asteroid.hide();
+    applyRadii(); // Radius 0: das verborgene Fokusobjekt verdeckt keine Labels
+  }
   const target = id ? focusTargets.get(id) : undefined;
   if (target) cameraController.focus(target);
   else cameraController.overview();
-  bodyList.setActive(target ? target.id : null);
+  bodyList.setActive(requested && num !== null && id ? requested : target ? target.id : null);
   focusedSystem = focusedSystemId(target ? allBodies.find((b) => b.id === target.id) : undefined);
 }
 

@@ -1,6 +1,6 @@
 import { focusedSystemId } from '../scene/moonSystem';
 import { el, isFormControl } from './dom';
-import { moveHighlight, searchBodies, searchKey, type SearchHit } from './bodySearch';
+import { moveHighlight, searchBodies, searchKey, type BeltIndex, type SearchHit } from './bodySearch';
 import { keyCommand, stepMoon, visibleEntries, type TreeBody } from './bodyTree';
 
 /**
@@ -11,12 +11,13 @@ export function createBodyList(
   root: HTMLElement,
   bodies: TreeBody[],
   onSelect: (id: string | null) => void,
-): { setActive(id: string | null): void } {
+): { setActive(id: string | null): void; setBelt(belt: BeltIndex): void } {
   const planets = bodies.filter((b) => b.type === 'planet');
   const sun = bodies.find((b) => b.type === 'star')!;
   let activeId: string | null = null;
   let dwarfsOpen = false;
   let hits: SearchHit[] = [];
+  let belt: BeltIndex | null = null;
   let highlight = 0;
   const input = el('input', {
     type: 'search',
@@ -96,7 +97,7 @@ export function createBodyList(
   };
 
   input.addEventListener('input', () => {
-    hits = searchBodies(input.value, bodies);
+    hits = searchBodies(input.value, bodies, undefined, belt);
     highlight = 0;
     render();
   });
@@ -139,6 +140,14 @@ export function createBodyList(
   return {
     setActive(id) {
       activeId = id;
+      render();
+    },
+    /** Gürtel ist geladen: Asteroiden-Treffer nachreichen, falls schon gesucht wird */
+    setBelt(b) {
+      belt = b;
+      if (!input.value.trim()) return;
+      hits = searchBodies(input.value, bodies, undefined, belt);
+      highlight = 0;
       render();
     },
   };

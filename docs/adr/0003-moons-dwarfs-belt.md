@@ -1,6 +1,6 @@
 # ADR 0003: Monde, Zwergplaneten, Asteroidengürtel (M6)
 
-**Status:** accepted (Plan 2026-12-08; M6.1–M6.5 erledigt, M6.5b–M6.6 offen)
+**Status:** accepted (Plan 2026-12-08; M6.1–M6.5b erledigt, M6.6 offen)
 
 ## Kernbefund
 
@@ -97,7 +97,7 @@ Akzeptiert: Irreguläre Monde (Himalia 11, Phoebe 12, Nereid im Apozentrum 11 Ei
 
 - Die Suche (M6.4b) findet ab M6.5b auch Gürtel-Asteroiden, und zwar nach Name und Nummer („Vesta“, „4“, „4 Vesta“). Sie stehen nach den Körpern aus `bodies.json`, die Obergrenze von 8 Treffern gilt gemeinsam. Angezeigt werden sie als „4 Vesta · Asteroid“. Asteroiden ohne Namen findet man nur über die Nummer.
 - Bei der Auswahl entsteht genau ein Fokusobjekt, das beim nächsten Asteroiden wiederverwendet wird: Kugel, Label und Bahnlinie, behandelt wie ein Zwergplanet ohne Monde, Farbe wie der Gürtel. Position und Bahn kommen aus derselben Propagation wie die Punkte. Der Punkt bleibt bestehen.
-- Der Radius wird aus H geschätzt: D = 1329 km / √p · 10^(−H/5) mit p = 0,15 (Vesta: H 3,3 → ≈ 750 km statt real 525 km). Das Label trägt dafür „≈“, das Info-Panel (M7) soll „geschätzt“ zeigen.
+- Der Radius wird aus H geschätzt: D = 1329 km / √p · 10^(−H/5) mit p = 0,15 (Vesta: H 3,3 → Durchmesser ≈ 750 km, Radius ≈ 375 km, statt real 525 km Durchmesser; die Schätzung ist durch die Albedo p = 0,15 statt 0,42 zu groß). Das Label trägt dafür „≈“, das Info-Panel (M7) soll „geschätzt“ zeigen.
 - Ein Klick in der Szene wählt weiterhin keinen Asteroiden; die Punkte bleiben nicht pickbar. Ob das nötig ist, entscheidet M7.
 - Ist `belt.json` noch nicht geladen, sucht die Suche nur in `bodies.json`. Die Treffer werden nachgereicht, sobald die Datei da ist.
 
@@ -136,7 +136,7 @@ Reißt ein Körper eine Grenze: Messwert hier eintragen, Grenze für diesen Kör
 | M6.4 | Sichtbare Einträge für Übersicht / Planet / Mond / Zwergplanet aktiv; `,` `.` zyklisch; Tasten in Formularfeldern ignoriert. |
 | M6.4b | `searchBodies(query, bodies)`: „ti“ → Titan vor Titania (Präfix, Datenreihenfolge); „earth“ → Erde, „moon“ → Mond (id); Groß-/Kleinschreibung und Diakritika egal; leer/Leerzeichen → keine Treffer; höchstens 8; keine Gürtel-Einträge. Tastatur: ↑/↓ zyklisch, Enter wählt, Esc leert; globale Tasten bei fokussiertem Feld ignoriert. |
 | M6.5 | Propagation = `heliocentricPosition` für 10 Datensätze (< 1e-9 AU); N = 5000, a im Bereich, e < 1, ohne Ceres; Kirkwood-Lücke 3:1 (2,49–2,51 AU < 30 % der Nachbarintervalle 2,45–2,47 und 2,53–2,55). |
-| M6.5b | Suche: „vesta“ und „4“ finden 4 Vesta, Körper aus `bodies.json` stehen vor Asteroiden, höchstens 8 Treffer gesamt, ohne `belt.json` keine Asteroiden-Treffer. Radius aus H: H 3,3, p 0,15 → 700–800 km. Das Fokusobjekt wird wiederverwendet (keine zweite Kugel, keine zweite Linie); seine Position stimmt mit `heliocentricPosition` überein (< 1e-9 AU). |
+| M6.5b | Suche: „vesta“ und „4“ finden 4 Vesta, Körper aus `bodies.json` stehen vor Asteroiden, höchstens 8 Treffer gesamt, ohne `belt.json` keine Asteroiden-Treffer. Radius aus H: H 3,3, p 0,15 → Durchmesser 700–800 km (Radius 350–400 km). Das Fokusobjekt wird wiederverwendet (keine zweite Kugel, keine zweite Linie); seine Position stimmt mit `heliocentricPosition` überein (< 1e-9 AU). |
 | M6.6 | Synchroner Nullmeridian zeigt über einen Umlauf auf ±(e·57° + 1°) zum Elternkörper; jede `texture` existiert, 2048×1024. |
 
 ## Konsequenzen
