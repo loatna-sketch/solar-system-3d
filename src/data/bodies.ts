@@ -67,6 +67,8 @@ export interface BodyData {
   pole: PoleOrientation;
   rotation: RotationModel;
   rings?: RingData;
+  /** Gebundene Rotation (Monde, M6.6): `rotation` folgt der Bahn, die Anzeige deckelt die Drehgeschwindigkeit nicht */
+  synchronous?: boolean;
   /** Nur Monde: id des Elternkörpers (Planet oder Zwergplanet; der hat selbst keinen `parent`) */
   parent?: string;
   /**

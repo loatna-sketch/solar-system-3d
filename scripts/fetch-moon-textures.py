@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Einmalig ausführen (Cloud: Host planetarymaps.usgs.gov -> asc-pds-services.s3.us-west-2.amazonaws.com freigeben):
-    NODE_EXTRA_CA_CERTS= python3 scripts/fetch-moon-textures.py [id ...]
+    SSL_CERT_FILE=/root/.ccr/ca-bundle.crt python3 scripts/fetch-moon-textures.py [id ...]
 
 Lädt gemeinfreie USGS-Astrogeology-Globalmosaike (ADR 0003, M6.6), bringt sie auf das Textur-Format der App
 (equirektangular, 2048x1024, JPG q85, Länge 0° in der Bildmitte, Osten nach rechts) und schreibt public/textures/usgs_<id>.jpg.
@@ -55,8 +55,13 @@ def label_value(lbl: str, key: str, default=None):
 
 def convert(bid: str, name: str) -> None:
     lbl = get(BASE + name + ".lbl").decode("latin-1")
-    clon = float(label_value(lbl, "CenterLongitude", 0))
-    west = label_value(lbl, "LongitudeDirection", "PositiveEast").lower() == "positivewest"
+    for key in ("CenterLongitude", "LongitudeDirection", "EquatorialRadius", "Scale"):
+        if label_value(lbl, key) is None:
+            raise SystemExit(f"{bid}: Schlüssel {key} fehlt im Label")
+    if float(label_value(lbl, "CenterLatitude", 0)) != 0:
+        raise SystemExit(f"{bid}: CenterLatitude != 0 wird nicht unterstützt")
+    clon = float(label_value(lbl, "CenterLongitude"))
+    west = label_value(lbl, "LongitudeDirection").lower() == "positivewest"
     ulx = float(label_value(lbl, "UpperLeftCornerX", 0))
     radius = float(label_value(lbl, "EquatorialRadius"))
     scale = float(label_value(lbl, "Scale"))  # Pixel pro Grad
@@ -71,6 +76,8 @@ def convert(bid: str, name: str) -> None:
         raise SystemExit(f"{bid}: {sh} Zeilen, erwartet {rows} (Breitenbereich nicht -90…90?)")
     img = img.convert("RGB" if img.mode in ("RGB", "RGBA") else "L")
     cols = round(360 * scale)
+    if sw < cols - 2:
+        raise SystemExit(f"{bid}: {sw} Spalten, erwartet >= {cols} (weniger als 360° Länge)")
     img = img.crop((0, 0, min(cols, sw), sh)).resize((2 * W, H * 2), Image.LANCZOS)  # 360° in 4096 Spalten
     a = np.asarray(img)
     # Ziel: Spalte j <-> Ostlänge -180 + 360 (j + 0.5) / 4096

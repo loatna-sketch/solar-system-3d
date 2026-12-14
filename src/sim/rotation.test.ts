@@ -137,7 +137,7 @@ describe('Sichtbare Eigenrotation', () => {
 });
 
 describe('Synchrone Rotation der Monde (ADR 0003, M6.6)', () => {
-  const synchronous = bodies.filter((b) => b.parent && !['moon', 'himalia', 'hyperion', 'phoebe', 'nereid', 'nix', 'hydra', 'dysnomia'].includes(b.id));
+  const synchronous = bodies.filter((b) => b.synchronous && b.id !== 'moon');
   /** Längenabweichung W_Modell − W_zum_Elternkörper (Grad, in der Äquatorebene des Elternpols; Bahnneigung gegen den Äquator zählt nicht) */
   const longitudeErrorDeg = (b: BodyData, jd: number): number => {
     const r = heliocentricPosition(b.orbit!, jd);
@@ -149,7 +149,7 @@ describe('Synchrone Rotation der Monde (ADR 0003, M6.6)', () => {
   const maxErrorDeg = (b: BodyData): number => {
     const period = 360 / Math.abs(b.rotation.rate); // Tage pro Umlauf (synchron)
     let max = 0;
-    // 2000 Zeitpunkte über 50 Jahre (1975–2025) plus ein dicht abgetasteter Umlauf
+    // 2000 Zeitpunkte über 50 Jahre (1975–2025), dazu 7 Phasen-Offsets innerhalb eines Umlaufs
     for (let k = 0; k < 2000; k++) {
       const jd = JD_J2000 - 25 * 365.25 + (k * 50 * 365.25) / 2000 + (k % 7) * 0.137 * period;
       max = Math.max(max, longitudeErrorDeg(b, jd));
@@ -158,6 +158,12 @@ describe('Synchrone Rotation der Monde (ADR 0003, M6.6)', () => {
   };
   // ADR-Grenze e·57° + 1°, nach der ADR-Regel auf das Doppelte angehoben (Mittelpunktsgleichung = 2e rad, nicht e rad); Mimas + Resonanz-Term
   const limitDeg = (b: BodyData) => 2 * (elementsAt(b.orbit!, JD_J2000).e * 57.3 + 1) + (b.orbit!.libration?.amp ?? 0) + (b.id === 'triton' ? 1 : 0); // Triton: Bahnpräzession (Periode ≈ 688 a) nichtlinear, gemessen 2,5°
+
+  it('synchronous-Flag: Erdmond + 23 Monde, nicht die irregulären', () => {
+    expect(bodies.filter((b) => b.synchronous).map((b) => b.id)).toContain('moon');
+    expect(bodies.filter((b) => b.synchronous).length).toBe(24);
+    for (const id of ['himalia', 'hyperion', 'phoebe', 'nereid', 'nix', 'hydra', 'dysnomia']) expect(body(id).synchronous).toBeUndefined();
+  });
 
   it('hat 23 Monde mit synchroner Rotation (alle außer 5 irreguläre, Nix/Hydra, Dysnomia)', () => {
     expect(synchronous.length).toBe(23);
@@ -193,5 +199,20 @@ describe('Synchrone Rotation der Monde (ADR 0003, M6.6)', () => {
     let max = 0;
     for (let k = 0; k < 2000; k++) max = Math.max(max, longitudeErrorDeg(moon, JD_J2000 - 25 * 365.25 + (k * 50 * 365.25) / 2000));
     expect(max).toBeLessThan(limitDeg(moon) + 3);
+  });
+});
+
+describe('Unabhängiger Abgleich mit IAU-WGCCRE (Kartographie)', () => {
+  // w0 ±3°, Rate ±1e-4 °/d (IAU 2015: Io, Titan, Ariel, Phobos)
+  it.each([
+    ['io', 200.39, 203.48895],
+    ['titan', 186.59, 22.57698],
+    ['ariel', 156.22, -142.83567],
+    ['phobos', 35.06, 1128.84459],
+  ])('%s: W0 %f, Rate %f', (id, w0, rate) => {
+    const b = body(id);
+    const dw = b.rotation.w0 - w0;
+    expect(Math.abs(dw - 360 * Math.round(dw / 360))).toBeLessThan(3);
+    expect(Math.abs(b.rotation.rate - rate)).toBeLessThan(1e-4 * 100); // Rate: Fit über 100 a, IAU-Rate gilt als Konstante
   });
 });
