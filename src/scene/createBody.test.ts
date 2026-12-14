@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bodies } from '../data/bodies';
 import { COMPRESSED, REAL, sceneExtent, sceneRadius, sceneRingRadius } from '../scale';
 import { focusDistance, minZoomDistance } from './cameraMath';
-import { createBody, createOrbitLine, tintColor, createRings, setRingRadii, updateOrbitLine } from './createBody';
+import { createBody, createOrbitLine, createRings, setRingRadii, tintColor, updateOrbitLine } from './createBody';
 import type { TextureSource } from './textures';
 
 /** Textur lädt nie – Geometrie ist unabhängig davon */
@@ -163,7 +163,8 @@ describe('tintColor / tintTexture (ADR 0004, M7.2)', () => {
   });
 
   it('Schwarz bleibt weiß (kein Division durch 0)', () => {
-    expect(tintColor('#000000').r).toBe(1);
+    const t = tintColor('#000000');
+    expect([t.r, t.g, t.b]).toEqual([1, 1, 1]);
   });
 
   it('Material bekommt nach dem Laden die Tönung, ohne tintTexture Weiß', async () => {
