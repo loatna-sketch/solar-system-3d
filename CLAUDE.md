@@ -29,7 +29,7 @@ Interaktive 3D-Simulation des Sonnensystems im Browser. Three.js, TypeScript, Vi
 ## Limit gate (every automated run, ADR 0001)
 - Start automated runs with `/pipeline <item> [plan|implement]` (`.claude/skills/pipeline`). Before an automated run starts an agent: read the session's latest `rate_limit_event` (`list_events`, kind `rate_limit_event`), then run `python3 tools/automation/limit_gate.py --kind <implement|plan|review|mechanical|maintenance> --five … --five-reset … --week … --week-reset … --run "<label>"`. Obey its decision; never pick the model yourself.
 - Log every run (start and end): pipe the gate output into `python3 tools/automation/usage_log.py --phase start|end` (branch `automation/usage-log`); put the usage in the PR body.
-- Autonomy ends at a draft PR; **yes** rows stop after the plan for approval. The next item starts only after the user merges the PR (ADR 0001). Open questions go to the user as question cards with proposed answers.
+- Autonomy ends at a draft PR; **yes** rows stop after the plan for approval. The orchestrator merges the PR itself once CI is green and the review is handled, then starts the next item (ADR 0001, auto-merge); the user is interrupted only via cards. Open questions go to the user as question cards with proposed answers.
 
 ## Compact instructions
 Keep: current increment goal, decisions made, failing test output, changed files. Drop: file dumps, passing test logs.

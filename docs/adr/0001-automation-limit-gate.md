@@ -14,6 +14,8 @@ Inkremente sollen teilautomatisch von Claude-Code-Cloud-Sessions umgesetzt werde
 ## Abweichung vom Quellprojekt: Verkettung über den Merge
 Im Quellprojekt werden Inkremente nie verkettet, weil nach jedem Play-Test neu priorisiert wird. Hier hat der User ausdrücklich einen Loop gewünscht (2026-12-08). Gelöst wird das so: Der Orchestrator abonniert den Draft-PR des Kinds (`subscribe_pr_activity`). **Erst wenn der User ihn mergt**, startet `/pipeline` für die nächste Roadmap-Zeile, die nicht erledigt ist. Der Merge ist damit der Play-Test- und Freigabe-Schritt, der Mensch bleibt im Loop. Geschlossen ohne Merge heißt Stopp.
 
+**Nachtrag 2026-12-14: Auto-Merge.** Auf Wunsch des Users mergt der Orchestrator selbst, ohne auf den User zu warten. Bedingungen: CI auf dem Head grün, das eine Opus-Review gepostet und seine Befunde behandelt, keine offene Question-Card. Dann: PR aus dem Draft-Status holen, mergen, nächste Zeile starten. Der User unterbricht nur noch über Cards (Rückfragen, Plan-Freigabe bei **yes**-Zeilen, Netzfreigaben). Look-Screenshots bleiben im PR und werden im Bericht verlinkt; der User kann nachträglich ein Fix-Inkrement verlangen.
+
 ## Konsequenzen
 - Unbeaufsichtigte Läufe warten unter Umständen Stunden auf das Gate; das ist gewollt und besser als ein stiller Modell-Downgrade.
 - Gut automatisierbar ist, was sich mit Tests messen lässt: Bahnmechanik, Präzision, Datensätze. Was nach Auge oder Gefühl entschieden wird (Look, UX, Kameragefühl), bekommt `card` oder `human`.

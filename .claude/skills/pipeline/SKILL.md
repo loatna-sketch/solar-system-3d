@@ -41,8 +41,9 @@ You are the orchestrator. Stay lean (a few thousand tokens): do not read code, d
 ## 4. Child reports
 The child reports back with `send_message` when it opens its PR or stops for a question card. Relay it to the user in at most four lines. Cards stay with the user: a child acts only on answers typed in its own session, not on messages from another session, so tell the user to answer there and name the child's session id.
 
-## 5. Loop (ADR 0001, chained over the merge)
+## 5. Loop (ADR 0001, chained over the merge, auto-merge since 2026-12-14)
 - When a child reports its PR, `subscribe_pr_activity` on it (`loatna-sketch/solar-system-3d`).
-- On the PR's **merged** event: `git fetch origin main`, find the first row of `docs/ROADMAP.md` that is not done and not `human`, and run this skill again for it (mode as in step 1). Tell the user in one line which item starts next.
-- PR closed without merge, or a child stops for a question card → do not start the next item; tell the user.
+- **Auto-merge** (no waiting for the user): once CI is green on the head, the review is posted with its findings handled, and no question card is open → `gh api -X POST repos/loatna-sketch/solar-system-3d/pulls/N/ccr/ready_for_review`, then `gh api -X PUT repos/loatna-sketch/solar-system-3d/pulls/N/merge -f merge_method=merge`. Red CI or an unhandled finding → tell the child (`send_message`) or fix it; never merge red.
+- After the merge: `git fetch origin main`, find the first row of `docs/ROADMAP.md` that is not done and not `human`, and run this skill again for it (mode as in step 1). Tell the user in one line which item starts next.
+- PR closed without merge, or a child stops for a question card → do not start the next item; tell the user. The user is interrupted only for cards.
 - `unsubscribe_pr_activity` after the merge or close.
