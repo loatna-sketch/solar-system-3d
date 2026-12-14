@@ -39,6 +39,7 @@ import { dateToJd } from './sim/time';
 import { createBodyList } from './ui/bodyList';
 import { createScaleTransition, stepTransition, toggleTarget, transitionValue } from './scaleTransition';
 import { createScaleToggle } from './ui/scaleToggle';
+import { createPanels } from './ui/panels';
 import { createTimeControls } from './ui/timeControls';
 
 /** Bahnelemente driften langsam; Bahnlinien werden nach so vielen Tagen Abweichung neu berechnet */
@@ -442,7 +443,9 @@ const bodyList = createBodyList(
   document.getElementById('body-list')!,
   allBodies,
   select,
+  () => panels.openList(),
 );
+const panels = createPanels(document.getElementById('body-panel')!, document.getElementById('time-controls')!);
 
 /** Asteroid aus der Suche: Fokusobjekt umstellen (Kugel, Label, Bahnlinie wiederverwendet), Bahn in double neu bauen */
 function showAsteroid(num: number): string | null {
@@ -474,6 +477,7 @@ function select(requested: string | null): void {
   const target = id ? focusTargets.get(id) : undefined;
   if (target) cameraController.focus(target);
   else cameraController.overview();
+  panels.afterSelect();
   bodyList.setActive(requested && num !== null && id ? requested : target ? target.id : null);
   focusedSystem = focusedSystemId(target ? allBodies.find((b) => b.id === target.id) : undefined);
   for (const lazyId of lazyTextureIds(focusedSystem, allBodies, lazyLoaded)) lazyLoaders.get(lazyId)?.();
