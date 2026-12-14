@@ -193,6 +193,16 @@ describe('Szene', () => {
     expect(helioSegments()).toBe(full);
   });
 
+  it('Draw-Ranges bleiben mit ausgeblendetem Begegnungsabschnitt lückenlos (vor, in und nach der Begegnung)', () => {
+    for (const jd of [jupiterJd - 100, jupiterJd, jupiterJd + 100]) {
+      const scene = craftScene();
+      scene.update({ ...jupiterDetail(true), jd });
+      const [past, future] = scene.group.children.filter((c): c is import('three').LineSegments => c.type === 'LineSegments');
+      expect(past.geometry.drawRange.count + future.geometry.drawRange.count).toBe(past.geometry.index!.count);
+      expect(future.geometry.drawRange.start).toBe(past.geometry.drawRange.count);
+    }
+  });
+
   it('lokale Spur zeigt höchstens ±60 d', () => {
     const scene = craftScene();
     scene.update(jupiterDetail(true));

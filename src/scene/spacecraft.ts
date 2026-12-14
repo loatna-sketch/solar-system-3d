@@ -179,8 +179,6 @@ interface LocalTrack {
   attr: THREE.BufferAttribute;
   past: THREE.Line;
   future: THREE.Line;
-  /** Fenster nicht leer und Detailstufe sichtbar */
-  shown: boolean;
 }
 
 interface Craft {
@@ -311,7 +309,6 @@ function createCraft(entry: SpacecraftIndexEntry, track: SpacecraftTrack, planet
       attr: lattr,
       past: mkLine(OPACITY_PAST),
       future: mkLine(OPACITY_FUTURE),
-      shown: false,
     });
   });
   return craft;
@@ -338,7 +335,6 @@ function updateCraft(craft: Craft, ctx: SpacecraftContext): void {
     const planet = ctx.planet(l.body);
     const r = planet?.detail ? localRanges(l.t, jd) : null;
     const shown = !!r && r.pastCount + r.futureCount > 0;
-    if (shown !== l.shown) l.shown = shown;
     if (craft.hidden[l.section] !== shown) {
       craft.hidden[l.section] = shown;
       maskChanged = true;
