@@ -28,6 +28,7 @@ import { isOccluded, isOccludedByRing, type RingDisc, type Sphere } from './scen
 import { needsReanchor, ORBIT_SEGMENTS, orbitRebuildDays } from './scene/orbitAnchor';
 import { PICK_RADIUS_COARSE_PX, PICK_RADIUS_PX, createRaycastPick, onPointerClick, pickScreen, type ScreenBody, type ScreenLabel } from './scene/picking';
 import { createPostProcessing } from './scene/postprocessing';
+import { adaptQuality, forcedLevel, initialQuality, qualitySettings } from './scene/quality';
 import { isLazyTexture, lazyTextureIds } from './scene/lazyTextures';
 import { createTextureSource } from './scene/textures';
 import { createClock, tick } from './sim/clock';
@@ -59,7 +60,6 @@ const CAMERA_FAR = 1e4;
 const container = document.getElementById('app')!;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 container.appendChild(renderer.domElement);
 
 const labelRenderer = new CSS2DRenderer();
@@ -543,16 +543,34 @@ function applyScale(): void {
   cameraController.rescale(overviewRadius, focused ? focused.radius / oldRadius : 1);
 }
 
-function resize(): void {
+/** Adaptive Qualität (ADR 0004, M7.8): nur abwärts, keine UI; Stufe in console.info */
+let quality = initialQuality(forcedLevel(window.location.search) ?? 0);
+function applyQuality(): void {
+  const q = qualitySettings(quality.level, window.devicePixelRatio);
+  renderer.setPixelRatio(q.pixelRatio);
+  postProcessing.setSamples(q.samples);
+  postProcessing.setBloom(q.bloom);
+  resizeBuffers();
+  console.info(`Qualitätsstufe ${quality.level}`, q);
+}
+
+/** Puffergrößen (ohne Kamera-Refit: ein Qualitätswechsel darf den Zoom nicht zurücksetzen) */
+function resizeBuffers(): void {
   const { clientWidth: w, clientHeight: h } = container;
   renderer.setSize(w, h);
   postProcessing.setSize(w, h);
   labelRenderer.setSize(w, h);
+}
+
+function resize(): void {
+  const { clientWidth: w, clientHeight: h } = container;
+  resizeBuffers();
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   cameraController.refitOverview();
 }
 window.addEventListener('resize', resize);
+applyQuality();
 resize();
 
 updatePositions();
@@ -576,6 +594,9 @@ let lastFrameMs: number | undefined;
 renderer.setAnimationLoop((timeMs: number) => {
   const dt = lastFrameMs === undefined ? 0 : (timeMs - lastFrameMs) / 1000;
   lastFrameMs = timeMs;
+  const level = quality.level;
+  quality = adaptQuality(quality, dt * 1000);
+  if (quality.level !== level) applyQuality();
 
   tick(clock, dt);
   if (stepTransition(scaleTransition, dt)) applyScale();

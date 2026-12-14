@@ -61,6 +61,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 | Info-Panel zum Fokus (Typ, Radius, Entfernung Sonne/Erde, Umlaufzeit, Sterntag, a/e/i; Asteroid „geschätzt“; in der Übersicht verborgen) | Desktop: oben rechts · Handy: Leiste unten (Name · Entfernung Sonne), Tipp klappt auf · `Esc` klappt zu |
 | Handy-Layout (≤ 600 px): Körperliste und Zeitpanel sind beim Start eingeklappt | Button `≡` (oben links) = Liste, `⏱` (unten rechts) = Zeit/Maßstab · Auswahl schließt die Liste · `Esc` schließt beide · `/` öffnet die Liste und die Suche |
 | Drehen / Zoomen / Verschieben | Ziehen (auch ab einem Label) · Rad/Pinch · Rechtsklick |
+| Qualität fest auf niedrigste Stufe (zum Messen; sonst automatisch abwärts bei < ca. 45 fps, ohne Bedienelement) | URL-Parameter `?quality=low` |
 | Zeit Start/Pause | Leertaste |
 | Maßstab komprimiert ↔ real (animiert, ~2 s) | `M` · Button im Panel |
 
@@ -77,7 +78,7 @@ Details, Plan-Status und automatische Läufe: [docs/ROADMAP.md](docs/ROADMAP.md)
 - [x] M4 Visuals: Texturen, Rotation/Achsneigung, Saturnringe, Bloom, Skybox
 - [x] M5 Maßstab real ↔ komprimiert (Umschalter, animierter Übergang, Bahnlinien-Präzision per Anker)
 - [x] M6 Monde, Zwergplaneten, Asteroidengürtel
-- [ ] M7 Info-Panel, Touch, Performance; Label-Verdeckung durch Ringe, Ring-Picking nur bei geladener Textur
+- [x] M7 Info-Panel, Touch, Performance; Label-Verdeckung durch Ringe, Ring-Picking nur bei geladener Textur
 - [ ] M8 Stretch: VSOP87, Raumsonden, WebXR, N-Body-Sandbox
 
 ## Lizenz der Texturen

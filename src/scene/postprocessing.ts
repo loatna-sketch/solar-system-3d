@@ -10,6 +10,10 @@ export const BLOOM = { strength: 0.9, radius: 0.5, threshold: 1.0 };
 export interface PostProcessing {
   render(): void;
   setSize(width: number, height: number): void;
+  /** MSAA-Samples der Render-Targets (0 = aus); Qualitätsstufe 3 */
+  setSamples(samples: number): void;
+  /** Bloom-Pass an/aus; Qualitätsstufe 4 */
+  setBloom(enabled: boolean): void;
 }
 
 /** Render → Bloom (intern ab halber Auflösung) → Output (sRGB-Konvertierung) */
@@ -24,13 +28,24 @@ export function createPostProcessing(
   const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
+  composer.addPass(bloom);
   composer.addPass(new OutputPass());
   return {
     render: () => composer.render(),
     setSize(width, height) {
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(width, height);
+    },
+    setSamples(samples) {
+      for (const t of [composer.renderTarget1, composer.renderTarget2]) {
+        if (t.samples === samples) continue;
+        t.samples = samples;
+        t.dispose(); // Framebuffer wird mit neuer Sample-Zahl neu angelegt
+      }
+    },
+    setBloom(enabled) {
+      bloom.enabled = enabled;
     },
   };
 }
