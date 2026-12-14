@@ -64,6 +64,7 @@
   `anchorPoints` + `needsReanchor` (`scene/orbitAnchor.ts`).
 - **Vergangenheit/Zukunft:** zwei `Line` auf demselben Puffer, `setDrawRange` am Vertex-Index von jd (binäre Suche); Farbe `#5ec8e5`,
   Deckkraft 0,85 (Vergangenheit) und 0,25 (Zukunft).
+- **Detailstufe eines Planeten (M8.2):** `isMoonDetailVisible` mit Detailradius = max(10 · R_p,Szene, größter Mond-Detailradius des Planeten).
 - **Planetenlokale Spur (Mondgesetz):** je Begegnung eine Linie aus den planetozentrischen Stützpunkten über `sceneMoonOffset(r, R_p, cfg)`,
   `line.position` = Planet (wie die Mondbahnlinien in M6.3). Sichtbar nur, solange `isMoonDetailVisible` für diesen Planeten gilt, und nur im
   Zeitfenster [jd − 60 d, jd + 60 d] ∩ Begegnung (begrenzt die Orbiter-Knäuel). Vergangenheit/Zukunft wie oben. Ist sie sichtbar, wird der
@@ -73,6 +74,7 @@
   verschwindet über die bestehende Verdeckung. Ohne Abdeckung sind Marker, Label und Spuren aus.
 - Label-Priorität: Fokus > Planeten > Sonne > Zwergplaneten > **Raumsonden** > Monde > Asteroid (`RANK` in `labelLayout.ts`).
 - Realer Maßstab: Beide Darstellungen sind exakt (das Mondgesetz ist dort linear).
+- **Start bei der Erde ist keine Begegnung (M8.2):** Der erste Abschnitt jeder Datei (`frame` ≠ `sun`, Start < Z_Erde) wird nicht als Begegnung dargestellt: keine planetenlokale Spur, kein lokaler Marker; die heliozentrische Spur beginnt wie üblich am Datenbeginn.
 
 ### Auswahl & Info (M8.3)
 - Liste: Gruppe „Raumsonden“, eingeklappt wie „Zwergplaneten“. Suche: Treffer `kind: 'spacecraft'` nach den Körpern und vor den Asteroiden,

@@ -47,7 +47,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
   (komprimiert 1,13–1,55 R, real unverändert). Sternenhimmel nur kosmetisch ausgerichtet.
 - **Asteroidengürtel:** 5000 numerierte Asteroiden (2,06 < a < 3,28 AU, ohne Ceres) aus oskulierenden Elementen von JPL SSD
   ([`ELEMENTS.NUMBR`](https://ssd.jpl.nasa.gov/dat/ELEMENTS.NUMBR), `scripts/fetch-belt.mjs` → `public/data/belt.json`), Zweikörper-Propagation auf der CPU, nicht wählbar.
-- **Raumsonden (Daten, M8.1):** Voyager 1/2, Pioneer 10/11 und New Horizons aus JPL Horizons (`scripts/fetch-spacecraft.mjs` → `public/data/spacecraft/`, Hermite-Stützpunkte mit Position und Geschwindigkeit, zusammen < 50 KB; Kreuzflug heliozentrisch, Begegnungen planetozentrisch). Darstellung folgt in M8.2.
+- **Raumsonden (Daten, M8.1):** Voyager 1/2, Pioneer 10/11 und New Horizons aus JPL Horizons (`scripts/fetch-spacecraft.mjs` → `public/data/spacecraft/`, Hermite-Stützpunkte mit Position und Geschwindigkeit, zusammen < 50 KB; Kreuzflug heliozentrisch, Begegnungen planetozentrisch). Darstellung (M8.2): heliozentrische Spur (Vergangenheit kräftig, Zukunft blass), Marker mit Label und – bei sichtbarer Detailstufe eines Planetensystems – eine planetenlokale Spur nach Mondgesetz (±60 d); Auswahl folgt in M8.3.
 - **Referenztest:** `src/sim/__fixtures__/horizons.json` enthält Positionen aus JPL Horizons
   (erzeugt mit `scripts/fetch-horizons.mjs`); `kepler.test.ts` prüft dagegen (< 0,25°, < 1 % Abstand).
 

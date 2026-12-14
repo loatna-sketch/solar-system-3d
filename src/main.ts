@@ -2,7 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { bodies as allBodies, type BodyData, type OrbitalElements } from './data/bodies';
+import { bodies as allBodies, type BodyData, type BodyType, type OrbitalElements } from './data/bodies';
 import {
   blendScale,
   COMPRESSED,
@@ -21,6 +21,7 @@ import { CameraController, type FocusTarget } from './scene/cameraController';
 import { fitDistance, minZoomDistance } from './scene/cameraMath';
 import { createAsteroidFocus } from './scene/asteroidFocus';
 import { createBeltPoints, loadBelt, type BeltPoints } from './scene/belt';
+import { createSpacecraftScene, loadSpacecraft, type PlanetFrame, type SpacecraftScene } from './scene/spacecraft';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
 import { declutter, labelPriority, type LabelRect } from './scene/labelLayout';
@@ -32,6 +33,7 @@ import { adaptQuality, forcedLevel, initialQuality, qualitySettings } from './sc
 import { isLazyTexture, lazyTextureIds } from './scene/lazyTextures';
 import { createTextureSource } from './scene/textures';
 import { createClock, tick } from './sim/clock';
+import type { PlanetPosition } from './sim/spacecraft';
 import { beltPosition, parseAsteroidId } from './sim/belt';
 import { orbitPoints, type Vec3 } from './sim/kepler';
 import { displayedMeridianDeg, orientationAtMeridian, primeMeridianDeg } from './sim/rotation';
@@ -148,6 +150,8 @@ const moonById = new Map<string, MoonBody>();
 let scaleStamp = 0;
 /** Asteroidengürtel, sobald `belt.json` geladen ist (lazy, ADR 0003) */
 let belt: BeltPoints | null = null;
+/** Raumsonden (lazy, ADR 0005), sobald `data/spacecraft/` geladen ist */
+let spacecraft: SpacecraftScene | null = null;
 /** Elternsystem des Fokus (moonSystem.ts `focusedSystemId`); nur dessen Monde zeigen Label und Bahnlinie */
 let focusedSystem: string | null = null;
 const positions = new Map<string, Vec3>();
@@ -159,6 +163,8 @@ const focusTargets = new Map<string, FocusTarget>();
 const orbitAnchor: Vec3 = [0, 0, 0];
 const targetTuple: Vec3 = [0, 0, 0];
 let overviewRadius = 0;
+/** Detailradius je Planet/Zwergplanet für Raumsonden-Begegnungen (Szenen-Einheiten) */
+const detailRadii = new Map<string, number>();
 
 
 // Planeten, Zwergplaneten, Sonne; Monde (`parent`) folgen dem Mondgesetz relativ zum Elternkörper (ADR 0003)
@@ -257,10 +263,25 @@ function applyRadii(): void {
     }
     if (moon) moon.detailRadius = moonDetailRadius(data.orbit!, moon.parent.radiusKm, scaleCfg);
   }
+  // Raumsonden-Begegnungen: Detailstufe des Planetensystems = größter Mond-Detailradius, mindestens 10 Radien
+  for (const b of bodies) {
+    detailRadii.set(b.id, Math.max(10 * sceneRadius(b.radiusKm, scaleCfg), ...moons.filter((m) => m.parent.id === b.id).map((m) => m.detailRadius)));
+  }
 }
 
+/** Ein Label samt Verdeckungsdaten; `data` liefert Typ, Radius und Id für die Priorität */
+interface LabelEntry {
+  root: THREE.Object3D;
+  label: CSS2DObject;
+  others: Sphere[];
+  ringsOthers: RingDisc[];
+  moon: MoonBody | undefined;
+  data: { id: string; type: BodyType | 'spacecraft'; radiusKm: number };
+  /** Raumsonden: nicht anklickbar (M8.3) und nur mit Abdeckung sichtbar */
+  craft?: { active: boolean };
+}
 /** Labels, deren Anker hinter einem anderen Körper liegt, ausblenden (CSS-Labels kennen keinen Tiefenpuffer) */
-const labelEntries = [...focusTargets.values()].flatMap((t) => {
+const labelEntries: LabelEntry[] = [...focusTargets.values()].flatMap((t) => {
   const moon = moonById.get(t.id);
   const label = t.object.children.find((c): c is CSS2DObject => c instanceof CSS2DObject);
   // center ist eine Referenz auf root.position → bleibt ohne Kopie aktuell
@@ -293,14 +314,18 @@ function labelSize(el: HTMLElement): { w: number; h: number } {
   return size;
 }
 const labelRects: LabelRect[] = labelEntries.map(() => ({ x: 0, y: 0, w: 0, h: 0, priority: 0, visible: false }));
+function addLabelEntry(entry: LabelEntry): void {
+  labelEntries.push(entry);
+  labelRects.push({ x: 0, y: 0, w: 0, h: 0, priority: 0, visible: false });
+}
 function updateLabelVisibility(): void {
   const width = renderer.domElement.clientWidth;
   const height = renderer.domElement.clientHeight;
   const focusedId = cameraController.focused?.id;
-  labelEntries.forEach(({ root, label, others, ringsOthers, moon, data }, i) => {
+  labelEntries.forEach(({ root, label, others, ringsOthers, moon, data, craft }, i) => {
     // Direkt aus Position und Skalierung (matrixWorld wird erst beim Rendern aktualisiert); root rotiert nicht
     labelAnchor.copy(label.position).multiply(root.scale).add(root.position);
-    const visible = (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && !isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers);
+    const visible = (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && (!craft || craft.active) && !isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers);
     const rect = labelRects[i];
     rect.visible = visible;
     label.visible = visible;
@@ -312,7 +337,7 @@ function updateLabelVisibility(): void {
     const size = labelSize(label.element);
     rect.w = size.w;
     rect.h = size.h;
-    rect.priority = labelPriority(root === asteroid.root ? 'asteroid' : data.type, data.radiusKm, data.id === focusedId);
+    rect.priority = labelPriority(root === asteroid.root ? 'asteroid' : craft ? 'spacecraft' : data.type, data.radiusKm, data.id === focusedId);
   });
   const show = declutter(labelRects);
   labelEntries.forEach(({ label }, i) => {
@@ -427,6 +452,50 @@ function rebuildStaleOrbits(): boolean {
 applyRadii();
 rebuildOrbits();
 
+/** Planetenposition (AU) für Raumsonden: aktueller Zeitpunkt aus `positions`, Abschnittsgrenzen und Spurvertices einmal gerechnet und gecacht */
+const planetCache = new Map<string, Vec3>();
+const planetAt: PlanetPosition = (id, jd) => {
+  if (jd === clock.jd) {
+    const now = positions.get(id);
+    if (now) return now;
+  }
+  const key = `${id}@${jd}`;
+  let p = planetCache.get(key);
+  if (!p) {
+    p = [...heliocentricPositions(allBodies, jd).get(id)!] as Vec3;
+    planetCache.set(key, p);
+  }
+  return p;
+};
+const planetFrames = new Map<string, PlanetFrame>();
+/** Szenenposition, Radius und Detailstufe eines Planeten für die Raumsonden (M8.2) */
+function planetFrame(id: string): PlanetFrame | undefined {
+  const target = focusTargets.get(id);
+  const data = bodies.find((b) => b.id === id);
+  if (!target || !data) return undefined;
+  let frame = planetFrames.get(id);
+  if (!frame) planetFrames.set(id, (frame = { position: [0, 0, 0], radiusKm: data.radiusKm, detail: false }));
+  target.object.position.toArray(frame.position);
+  frame.detail = isMoonDetailVisible(camera.position.distanceTo(target.object.position), detailRadii.get(id) ?? 0, id === focusedSystem);
+  return frame;
+}
+
+void loadSpacecraft().then((data) => {
+  if (!data) return;
+  const craftScene = createSpacecraftScene(data.entries, data.tracks, planetAt);
+  scene.add(craftScene.group);
+  craftScene.crafts.forEach((craft) => {
+    const others: Sphere[] = [...focusTargets.values()].map((o) => ({
+      center: o.object.position,
+      get radius() {
+        return o.radius;
+      },
+    }));
+    addLabelEntry({ root: craft.root, label: craft.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: craft.id, type: 'spacecraft', radiusKm: 1000 }, craft });
+  });
+  spacecraft = craftScene;
+});
+
 void loadBelt().then((data) => {
   if (!data) return;
   belt = createBeltPoints(data);
@@ -496,7 +565,8 @@ function pickAt(clientX: number, clientY: number, pointerType: string): string |
   const height = renderer.domElement.clientHeight;
   const labels: ScreenLabel[] = [];
   const bodies: ScreenBody[] = [];
-  labelEntries.forEach(({ root, label }, i) => {
+  labelEntries.forEach(({ root, label, craft }, i) => {
+    if (craft) return; // Raumsonden sind erst ab M8.3 wählbar
     const rect = labelRects[i];
     const id = label.element.dataset.id!; // wie beim Label-Klick zuvor: das Asteroiden-Label trägt die Nummer ('asteroid:N'), nicht die Fokus-ID
     if (label.visible) labels.push({ id, x: rect.x, y: rect.y, w: rect.w, h: rect.h, priority: rect.priority }); // vom Declutter ausgeblendete Labels sind nicht trefferbar
@@ -620,6 +690,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   timeControls.update();
   updateInfoPanel();
   updateMoons();
+  spacecraft?.update({ jd: clock.jd, cfg: scaleCfg, scaleStamp, anchor: orbitAnchor, planetAt, planet: planetFrame });
   updateLabelVisibility();
   postProcessing.render();
   labelRenderer.render(scene, camera);
