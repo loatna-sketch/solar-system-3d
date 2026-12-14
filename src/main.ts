@@ -23,7 +23,7 @@ import { createAsteroidFocus } from './scene/asteroidFocus';
 import { createBeltPoints, loadBelt, type BeltPoints } from './scene/belt';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
-import { isOccluded, type Sphere } from './scene/occlusion';
+import { isOccluded, isOccludedByRing, type RingDisc, type Sphere } from './scene/occlusion';
 import { needsReanchor, ORBIT_SEGMENTS, orbitRebuildDays } from './scene/orbitAnchor';
 import { attachPicking, onPointerClick } from './scene/picking';
 import { createPostProcessing } from './scene/postprocessing';
@@ -164,6 +164,8 @@ const bodies = allBodies.filter((b) => !b.parent);
 /** Nachlade-Funktionen der Mond-/Zwergplanetentexturen (ADR 0004) */
 const lazyLoaders = new Map<string, () => void>();
 const lazyLoaded = new Set<string>();
+/** Ringscheiben je Körper für die Label-Verdeckung (ADR 0004); Radien in Szenen-Einheiten, folgen dem Maßstab */
+const ringDiscs = new Map<string, RingDisc>();
 
 for (const data of allBodies) {
   const { root, sphere, rings, pickables, loadTexture } = createBody(data, textures, { deferTexture: isLazyTexture(data) });
@@ -172,6 +174,21 @@ for (const data of allBodies) {
   const target: FocusTarget = { id: data.id, object: root, radius: 0 };
   focusTargets.set(data.id, target);
   sceneBodies.push({ data, root, rings, target });
+  if (rings) {
+    const ringNormal = new THREE.Vector3(); // eine Normale je Scheibe (kein Aliasing)
+    const ringMaterial = rings.material as THREE.Material;
+    ringDiscs.set(data.id, {
+      center: root.position, // Referenz → bleibt aktuell
+      get normal() {
+        return ringNormal.set(0, 1, 0).applyQuaternion(sphere.quaternion);
+      },
+      inner: 0,
+      outer: 0,
+      get solid() {
+        return ringMaterial.visible;
+      },
+    });
+  }
   spinning.push({ body: data, sphere, meridianDeg: 0 });
   pickTargets.push(...pickables);
   const parent = data.parent ? allBodies.find((b) => b.id === data.parent) : undefined;
@@ -226,11 +243,14 @@ function applyRadii(): void {
     target.extent = moon ? target.radius : sceneExtent(data, scaleCfg);
     root.scale.setScalar(target.radius);
     if (rings && data.rings) {
-      setRingRadii(
-        rings,
-        ringRadiusInBodyRadii(data.rings.innerKm, data.radiusKm, scaleCfg),
-        ringRadiusInBodyRadii(data.rings.outerKm, data.radiusKm, scaleCfg),
-      );
+      const inner = ringRadiusInBodyRadii(data.rings.innerKm, data.radiusKm, scaleCfg);
+      const outer = ringRadiusInBodyRadii(data.rings.outerKm, data.radiusKm, scaleCfg);
+      setRingRadii(rings, inner, outer);
+      const disc = ringDiscs.get(data.id);
+      if (disc) {
+        disc.inner = inner * target.radius;
+        disc.outer = outer * target.radius;
+      }
     }
     if (moon) moon.detailRadius = moonDetailRadius(data.orbit!, moon.parent.radiusKm, scaleCfg);
   }
@@ -250,14 +270,16 @@ const labelEntries = [...focusTargets.values()].flatMap((t) => {
         return o.radius;
       },
     }));
-  return label ? [{ root: t.object, label, others, moon }] : [];
+  // Ringe aller anderen Körper (der eigene Ring verdeckt das eigene Label nicht)
+  const ringsOthers = [...ringDiscs.entries()].filter(([id]) => id !== t.id).map(([, d]) => d);
+  return label ? [{ root: t.object, label, others, ringsOthers, moon }] : [];
 });
 const labelAnchor = new THREE.Vector3();
 function updateLabelVisibility(): void {
-  for (const { root, label, others, moon } of labelEntries) {
+  for (const { root, label, others, ringsOthers, moon } of labelEntries) {
     // Direkt aus Position und Skalierung (matrixWorld wird erst beim Rendern aktualisiert); root rotiert nicht
     labelAnchor.copy(label.position).multiply(root.scale).add(root.position);
-    label.visible = (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && !isOccluded(camera.position, labelAnchor, others);
+    label.visible = (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && !isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers);
   }
 }
 

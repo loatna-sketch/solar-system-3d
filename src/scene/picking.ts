@@ -35,6 +35,13 @@ export function onPointerClick(dom: HTMLElement, handler: (e: PointerEvent) => v
   dom.addEventListener('pointercancel', release);
 }
 
+/** Unsichtbare Materialien (z. B. Ringe vor dem Laden der Textur) sind nicht pickbar (ADR 0004) */
+export function isPickable(object: THREE.Object3D): boolean {
+  const material = (object as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+  if (!material) return true;
+  return Array.isArray(material) ? material.some((m) => m.visible) : material.visible;
+}
+
 /** Klick auf ein Mesh → onPick(mesh.name) */
 export function attachPicking(
   dom: HTMLElement,
@@ -49,7 +56,7 @@ export function attachPicking(
     const rect = dom.getBoundingClientRect();
     ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    const hit = raycaster.intersectObjects(objects, false)[0];
+    const hit = raycaster.intersectObjects(objects.filter(isPickable), false)[0];
     if (hit) onPick(hit.object.name);
   });
 }
