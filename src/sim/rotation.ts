@@ -1,5 +1,5 @@
-import type { PoleOrientation, RotationModel } from '../data/bodies';
-import type { Vec3 } from './kepler';
+import type { OrbitalElements, PoleOrientation, RotationModel } from '../data/bodies';
+import { heliocentricPosition, type Vec3 } from './kepler';
 import { JD_J2000 } from './time';
 
 const DEG = Math.PI / 180;
@@ -91,3 +91,60 @@ export function displayedMeridianDeg(
   if (Math.abs(turns) <= MAX_VISIBLE_TURNS_PER_SECOND) return primeMeridianDeg(rotation, jd);
   return previousDeg + Math.sign(turns) * MAX_VISIBLE_TURNS_PER_SECOND * 360 * dtSeconds;
 }
+
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const wrap180 = (deg: number) => deg - 360 * Math.round(deg / 360);
+
+/**
+ * Nullmeridian-Winkel W (Grad, auf (−180, 180] normiert), bei dem der Nullmeridian eines synchron rotierenden Mondes
+ * (Pol = Pol des Elternkörpers) zum Elternkörper zeigt, wenn der Mond auf der Kreisbahn (e = 0, ohne Resonanz-Term)
+ * mit der mittleren Länge L läuft. Die echte Richtung weicht um die Mittelpunktsgleichung (≈ 2e rad) davon ab (optische Libration).
+ */
+export function synchronousMeridianDeg(pole: PoleOrientation, orbit: OrbitalElements, jd: number): number {
+  const circular: OrbitalElements = { ...orbit, e: [0, 0], libration: undefined };
+  const r = heliocentricPosition(circular, jd);
+  const ref = orientationAtMeridian(pole, 0);
+  const toParent: Vec3 = [-r[0], -r[1], -r[2]];
+  return wrap180((Math.atan2(dot(toParent, ref.east), dot(toParent, ref.meridian)) * 180) / Math.PI);
+}
+
+/**
+ * Lineares Rotationsmodell W = w0 + rate · d für einen synchron rotierenden Mond: Ausgleichsgerade durch
+ * `synchronousMeridianDeg` über [jdFrom, jdTo] (Schritt stepDays). Die Rate wird vorher numerisch geschätzt, das Residuum
+ * entrollt – so bleibt der Schritt auch bei Phobos (0,32 d Umlauf) unkritisch. Rückläufige Bahnen ergeben eine negative Rate.
+ * Läuft nur im Fit-Lauf und im Test, nicht pro Frame.
+ */
+export function fitSynchronousRotation(
+  pole: PoleOrientation,
+  orbit: OrbitalElements,
+  jdFrom = JD_J2000 - 50 * 365.25,
+  jdTo = JD_J2000 + 50 * 365.25,
+  stepDays = 10,
+): RotationModel {
+  const dt = 1e-3;
+  const rate0 = wrap180(synchronousMeridianDeg(pole, orbit, JD_J2000 + dt) - synchronousMeridianDeg(pole, orbit, JD_J2000)) / dt;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  let prev = 0;
+  for (let jd = jdFrom; jd <= jdTo; jd += stepDays) {
+    const d = jd - JD_J2000;
+    let y = synchronousMeridianDeg(pole, orbit, jd) - rate0 * d;
+    if (ys.length > 0) y = prev + wrap180(y - prev);
+    prev = y;
+    xs.push(d);
+    ys.push(y);
+  }
+  const n = xs.length;
+  const mx = xs.reduce((a, b) => a + b, 0) / n;
+  const my = ys.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0;
+  let sxx = 0;
+  for (let i = 0; i < n; i++) {
+    sxy += (xs[i] - mx) * (ys[i] - my);
+    sxx += (xs[i] - mx) ** 2;
+  }
+  const slope = sxy / sxx;
+  return { w0: wrap360(my - slope * mx), rate: rate0 + slope };
+}
+
+const wrap360 = (deg: number) => deg - 360 * Math.floor(deg / 360);

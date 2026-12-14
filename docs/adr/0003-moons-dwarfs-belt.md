@@ -1,6 +1,6 @@
 # ADR 0003: Monde, Zwergplaneten, Asteroidengürtel (M6)
 
-**Status:** accepted (Plan 2026-12-08; M6.1–M6.5b erledigt, M6.6 offen)
+**Status:** accepted (Plan 2026-12-08; M6.1–M6.6 erledigt)
 
 ## Kernbefund
 
@@ -112,6 +112,14 @@ Akzeptiert: Irreguläre Monde (Himalia 11, Phoebe 12, Nereid im Apozentrum 11 Ei
   Pluto `#c9a888`, Makemake `#c98b62`, Eris/Haumea `#e6e6e6`, Phobos/Deimos `#6b5f55`. `texture` wird optional.
 - USGS/NASA-Mosaike auf 2048×1024 JPG (q85) herunterskaliert, equirektangular, Länge 0° in der Bildmitte wie die übrigen Texturen,
   für Galileische Monde, Saturns mittelgroße Monde, Titan, Phobos, Deimos, die 5 großen Uranusmonde, Triton, Ceres, Pluto, Charon. Fehlt eine globale Karte: Grundfarbe.
+
+### Ergebnis M6.6 (Nachtrag)
+
+- Mosaike: `scripts/fetch-moon-textures.py` (Python/Pillow, ein Lauf, Ergebnis committet). `planetarymaps.usgs.gov` leitet auf `asc-pds-services.s3.us-west-2.amazonaws.com` um; beide Hosts waren freizugeben. Länge: auch bei `PositiveWest`-Labels ist das Bild nicht gespiegelt (Ostlänge = −Westlänge, x wächst nach Osten; geprüft an Callisto/Valhalla und Titan/Xanadu); linke Kante = ±CenterLongitude + UpperLeftCornerX/R.
+- Rotation: `fitSynchronousRotation` (sim/rotation.ts) legt eine Ausgleichsgerade W = w0 + rate·d (1950–2050) durch den Nullmeridian, der auf einer Kreisbahn (e = 0, ohne Resonanz-Term) zum Elternkörper zeigt; gespeichert in `bodies.json` für 23 Monde (nicht: Erdmond (IAU), Himalia, Hyperion, Phoebe, Nereid, Nix, Hydra, Dysnomia).
+- Testgrenze: ADR-Wert e·57° + 1° ist die halbe Mittelpunktsgleichung (2e rad = e·114,6°); nach der Grenzregel verdoppelt. Gemessen (Länge in der Äquatorebene des Elternpols, 2000 Zeitpunkte): Titan 3,30°, Iapetus 4,05°, Triton 2,50° (Grenze +1°, Bahnpräzession), Phobos 1,73°, übrige < 1,1°; Mimas 41,8° bei Grenze + Resonanz-Amplitude.
+- Pol: Elternkörper-Pol statt Bahnebene. Iapetus (15° zum Saturnäquator) und Triton (retrograd, 23°) zeigen ihre Karte daher etwas schief zur Bahn; gemessen wird nur die Länge.
+- Graustufen-Mosaike (alle außer Triton) erscheinen grau, nicht in der Körperfarbe (Io, Titan); Tönung wäre ein eigenes Inkrement.
 
 ## Inkremente
 
