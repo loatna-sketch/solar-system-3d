@@ -1,6 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { CLICK_TOLERANCE_PX, isClick, isPickable, onPointerClick } from './picking';
+import { CLICK_TOLERANCE_PX, TOUCH_CLICK_TOLERANCE_PX, isClick, isPickable, onPointerClick, pickScreen, type ScreenBody, type ScreenLabel } from './picking';
+
+describe('isClick je Zeigertyp', () => {
+  it('Touch toleriert 10 px, Maus/Stift 5 px', () => {
+    const d = { x: 100, y: 100 };
+    expect(isClick(d, { x: 107, y: 100 }, 'touch')).toBe(true);
+    expect(isClick(d, { x: 100 + TOUCH_CLICK_TOLERANCE_PX, y: 100 }, 'touch')).toBe(false);
+    expect(isClick(d, { x: 107, y: 100 }, 'mouse')).toBe(false);
+    expect(isClick(d, { x: 107, y: 100 }, 'pen')).toBe(false);
+    expect(isClick(d, { x: 104, y: 100 }, 'mouse')).toBe(true);
+  });
+});
+
+describe('onPointerClick mit Touch', () => {
+  it('7 px Bewegung ist per Touch ein Klick, per Maus ein Drag', () => {
+    for (const [pointerType, expected] of [['touch', 1], ['mouse', 0]] as const) {
+      const target = new EventTarget();
+      let clicks = 0;
+      onPointerClick(target as unknown as HTMLElement, () => clicks++);
+      const fire = (type: string, x: number) =>
+        target.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, isPrimary: true, pointerType, clientX: x, clientY: 0 }));
+      fire('pointerdown', 100);
+      fire('pointerup', 107);
+      expect(clicks).toBe(expected);
+    }
+  });
+});
 
 describe('isClick', () => {
   it('wertet kleine Bewegungen als Klick, Drags nicht', () => {
@@ -70,5 +96,45 @@ describe('isPickable', () => {
 
   it('Objekte ohne Material gelten als pickbar', () => {
     expect(isPickable(new THREE.Object3D())).toBe(true);
+  });
+});
+
+describe('pickScreen', () => {
+  const label = (id: string, x: number, y: number, priority = 1): ScreenLabel => ({ id, x, y, w: 60, h: 20, priority });
+  const body = (id: string, x: number, y: number): ScreenBody => ({ id, x, y });
+  const never = () => null;
+
+  it('Label schlägt Raycast-Treffer', () => {
+    expect(pickScreen({ x: 105, y: 102 }, [label('earth', 100, 100)], () => 'sun', [], 8)).toBe('earth');
+  });
+
+  it('Label höherer Priorität gewinnt bei Überlappung', () => {
+    const labels = [label('moon', 100, 100, 4e7), label('jupiter', 110, 100, 1e7)];
+    expect(pickScreen({ x: 105, y: 100 }, labels, never, [], 8)).toBe('jupiter');
+  });
+
+  it('Klick knapp außerhalb des Labelrechtecks trifft es nicht', () => {
+    expect(pickScreen({ x: 131, y: 100 }, [label('earth', 100, 100)], never, [], 8)).toBeNull();
+    expect(pickScreen({ x: 130, y: 100 }, [label('earth', 100, 100)], never, [], 8)).toBe('earth');
+  });
+
+  it('ohne Label gewinnt der Raycast vor der Bildschirm-Toleranz', () => {
+    expect(pickScreen({ x: 0, y: 0 }, [], () => 'mars', [body('venus', 2, 0)], 24)).toBe('mars');
+  });
+
+  it('Toleranz 24 px greift bei 20 px und verfehlt bei 30 px', () => {
+    const bodies = [body('ceres', 120, 100)];
+    expect(pickScreen({ x: 100, y: 100 }, [], never, bodies, 24)).toBe('ceres');
+    expect(pickScreen({ x: 90, y: 100 }, [], never, bodies, 24)).toBeNull(); // 30 px
+    expect(pickScreen({ x: 100, y: 100 }, [], never, bodies, 8)).toBeNull(); // 20 px, Maus
+  });
+
+  it('nächster Körper gewinnt', () => {
+    const bodies = [body('a', 110, 100), body('b', 104, 100), body('c', 100, 118)];
+    expect(pickScreen({ x: 100, y: 100 }, [], never, bodies, 24)).toBe('b');
+  });
+
+  it('nicht übergebene (verborgene/hinter der Kamera liegende) Körper und Labels werden nie getroffen', () => {
+    expect(pickScreen({ x: 100, y: 100 }, [], never, [], 24)).toBeNull();
   });
 });

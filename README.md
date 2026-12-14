@@ -54,11 +54,11 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 
 | Aktion | Eingabe |
 |---|---|
-| Körper fokussieren (Kamera fliegt hin und folgt) | Klick auf Körper oder Label · Liste oben links (Monde des aktiven Systems eingerückt, „Zwergplaneten“ aufklappbar) · Tasten `1`–`8`, `S` = Sonne |
+| Körper fokussieren (Kamera fliegt hin und folgt) | Klick/Tipp auf Körper oder Label (Tipp trifft auch den nächsten Körper im Umkreis von 24 px, Maus 8 px) · Liste oben links (Monde des aktiven Systems eingerückt, „Zwergplaneten“ aufklappbar) · Tasten `1`–`8`, `S` = Sonne |
 | Körper suchen (Name oder englische id, max. 8 Treffer; Monde als „Name · Elternkörper“; danach Gürtel-Asteroiden nach Name oder Nummer, z. B. „vesta“, „4“, als „4 Vesta · Asteroid“ mit geschätztem Radius „≈“) | `/` fokussiert das Suchfeld über der Liste · `↑` `↓` Treffer · `Enter` wählt · `Esc` leert |
 | Nächster / vorheriger Mond des aktiven Systems (zyklisch) | `.` / `,` |
 | Zurück zur Übersicht | `Esc` oder `0` |
-| Drehen / Zoomen / Verschieben | Ziehen · Rad/Pinch · Rechtsklick |
+| Drehen / Zoomen / Verschieben | Ziehen (auch ab einem Label) · Rad/Pinch · Rechtsklick |
 | Zeit Start/Pause | Leertaste |
 | Maßstab komprimiert ↔ real (animiert, ~2 s) | `M` · Button im Panel |
 
