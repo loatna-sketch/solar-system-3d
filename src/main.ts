@@ -28,6 +28,7 @@ import { isOccluded, isOccludedByRing, type RingDisc, type Sphere } from './scen
 import { needsReanchor, ORBIT_SEGMENTS, orbitRebuildDays } from './scene/orbitAnchor';
 import { PICK_RADIUS_COARSE_PX, PICK_RADIUS_PX, createRaycastPick, onPointerClick, pickScreen, type ScreenBody, type ScreenLabel } from './scene/picking';
 import { createPostProcessing } from './scene/postprocessing';
+import { adaptQuality, forcedLevel, initialQuality, qualitySettings } from './scene/quality';
 import { isLazyTexture, lazyTextureIds } from './scene/lazyTextures';
 import { createTextureSource } from './scene/textures';
 import { createClock, tick } from './sim/clock';
@@ -543,6 +544,17 @@ function applyScale(): void {
   cameraController.rescale(overviewRadius, focused ? focused.radius / oldRadius : 1);
 }
 
+/** Adaptive Qualität (ADR 0004, M7.8): nur abwärts, keine UI; Stufe in console.info */
+let quality = initialQuality(forcedLevel(window.location.search) ?? 0);
+function applyQuality(): void {
+  const q = qualitySettings(quality.level, window.devicePixelRatio);
+  renderer.setPixelRatio(q.pixelRatio);
+  postProcessing.setSamples(q.samples);
+  postProcessing.setBloom(q.bloom);
+  resize();
+  console.info(`Qualitätsstufe ${quality.level}`, q);
+}
+
 function resize(): void {
   const { clientWidth: w, clientHeight: h } = container;
   renderer.setSize(w, h);
@@ -553,7 +565,7 @@ function resize(): void {
   cameraController.refitOverview();
 }
 window.addEventListener('resize', resize);
-resize();
+applyQuality();
 
 updatePositions();
 updateOrientations(0);
@@ -576,6 +588,9 @@ let lastFrameMs: number | undefined;
 renderer.setAnimationLoop((timeMs: number) => {
   const dt = lastFrameMs === undefined ? 0 : (timeMs - lastFrameMs) / 1000;
   lastFrameMs = timeMs;
+  const level = quality.level;
+  quality = adaptQuality(quality, dt * 1000);
+  if (quality.level !== level) applyQuality();
 
   tick(clock, dt);
   if (stepTransition(scaleTransition, dt)) applyScale();
