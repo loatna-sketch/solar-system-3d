@@ -58,6 +58,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 | Körper suchen (Name oder englische id, max. 8 Treffer; Monde als „Name · Elternkörper“; danach Gürtel-Asteroiden nach Name oder Nummer, z. B. „vesta“, „4“, als „4 Vesta · Asteroid“ mit geschätztem Radius „≈“) | `/` fokussiert das Suchfeld über der Liste · `↑` `↓` Treffer · `Enter` wählt · `Esc` leert |
 | Nächster / vorheriger Mond des aktiven Systems (zyklisch) | `.` / `,` |
 | Zurück zur Übersicht | `Esc` oder `0` |
+| Handy-Layout (≤ 600 px): Körperliste und Zeitpanel sind beim Start eingeklappt | Button `≡` (oben links) = Liste, `⏱` (unten rechts) = Zeit/Maßstab · Auswahl schließt die Liste · `Esc` schließt beide · `/` öffnet die Liste und die Suche |
 | Drehen / Zoomen / Verschieben | Ziehen (auch ab einem Label) · Rad/Pinch · Rechtsklick |
 | Zeit Start/Pause | Leertaste |
 | Maßstab komprimiert ↔ real (animiert, ~2 s) | `M` · Button im Panel |

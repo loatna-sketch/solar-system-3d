@@ -11,6 +11,8 @@ export function createBodyList(
   root: HTMLElement,
   bodies: TreeBody[],
   onSelect: (id: string | null) => void,
+  /** wird vor dem Fokussieren der Suche (`/`) aufgerufen, z. B. um ein eingeklapptes Panel zu öffnen */
+  beforeSearchFocus: () => void = () => {},
 ): { setActive(id: string | null): void; setBelt(belt: BeltIndex): void } {
   const planets = bodies.filter((b) => b.type === 'planet');
   const sun = bodies.find((b) => b.type === 'star')!;
@@ -121,6 +123,7 @@ export function createBodyList(
   window.addEventListener('keydown', (e) => {
     if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) {
       e.preventDefault();
+      beforeSearchFocus();
       input.focus();
       return;
     }
