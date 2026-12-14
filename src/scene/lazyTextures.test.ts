@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bodies } from '../data/bodies';
-import { lazyTextureIds } from './lazyTextures';
+import { isLazyTexture, lazyTextureIds } from './lazyTextures';
 
 describe('lazyTextureIds', () => {
   it('Übersicht: keine', () => {
@@ -13,6 +13,19 @@ describe('lazyTextureIds', () => {
 
   it('Pluto: Pluto + Charon', () => {
     expect(lazyTextureIds('pluto', bodies, new Set()).sort()).toEqual(['charon', 'pluto']);
+  });
+
+  it('Erde: der Mond (2k_moon.jpg)', () => {
+    expect(lazyTextureIds('earth', bodies, new Set())).toEqual(['moon']);
+  });
+
+  it('Ceres: Zwergplanet ohne Monde, System = eigene id', () => {
+    expect(lazyTextureIds('ceres', bodies, new Set())).toEqual(['ceres']);
+  });
+
+  it('isLazyTexture = (Mond oder Zwergplanet) mit Textur', () => {
+    for (const b of bodies) expect(isLazyTexture(b), b.id).toBe((b.type === 'moon' || b.type === 'dwarf') && !!b.texture);
+    expect(isLazyTexture(bodies.find((b) => b.id === 'jupiter')!)).toBe(false);
   });
 
   it('zweiter Aufruf: leer', () => {

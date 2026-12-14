@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bodies } from '../data/bodies';
 import { COMPRESSED, REAL, sceneExtent, sceneRadius, sceneRingRadius } from '../scale';
 import { focusDistance, minZoomDistance } from './cameraMath';
@@ -116,6 +116,7 @@ describe('updateOrbitLine', () => {
 
 describe('createBody deferTexture (ADR 0004)', () => {
   const io = bodies.find((b) => b.id === 'io')!;
+  afterEach(() => vi.unstubAllGlobals());
   // Node-Umgebung ohne DOM: createBody legt nur ein Label-div an
   const stubDom = () => vi.stubGlobal('document', { createElement: () => ({ style: {}, dataset: {}, addEventListener() {}, removeEventListener() {}, setAttribute() {} }) });
 
