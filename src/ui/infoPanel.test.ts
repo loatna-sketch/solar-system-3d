@@ -17,6 +17,8 @@ describe('Format', () => {
     expect(formatSig(23.9345, 4)).toBe('23,93');
     expect(formatSig(384400)).toBe(`384${NB}000`);
     expect(formatSig(0.0549)).toBe('0,0549');
+    expect(formatSig(0.99996)).toBe('1,00'); // Übertrag
+    expect(formatDuration(4.1665)).toBe('100,0 h');
   });
   it('Entfernung: < 0,01 AU in km', () => {
     expect(formatDistance(0.00257)).toBe(`384${NB}000 km`);

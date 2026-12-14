@@ -23,6 +23,7 @@ const NBSP = ' ';
 export function formatSig(x: number, digits = 3): string {
   if (!Number.isFinite(x)) return '–';
   if (x === 0) return '0';
+  x = Number(x.toPrecision(digits)); // zuerst runden: ein Übertrag (0,99996 → 1) ändert die Größenordnung
   const mag = Math.floor(Math.log10(Math.abs(x)));
   const decimals = Math.max(0, digits - 1 - mag);
   const step = 10 ** (mag - digits + 1);
@@ -116,6 +117,7 @@ export function createInfoPanel(root: HTMLElement): InfoPanel {
   const head = el('button', { type: 'button' });
   head.className = 'info-head';
   head.setAttribute('aria-expanded', 'false');
+  head.tabIndex = -1; // am Desktop ohne Funktion; am Handy per Tipp bedienbar
   const nameEl = el('span');
   nameEl.className = 'info-name';
   const sumEl = el('span');
