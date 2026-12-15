@@ -183,6 +183,8 @@ describe('Besucherstern (M8.8)', () => {
     s.reset();
     expect(s.hasVisitor).toBe(false);
     expect(s.massFactor('jupiter')).toBe(1);
+    s.step(createClock(JD0 + 30)); // Puffer schrumpft: alles bleibt endlich
+    expect(Array.from(s.state!.r).every(Number.isFinite)).toBe(true);
     s.addVisitor();
     s.restart(JD0 + 10);
     expect(s.hasVisitor).toBe(false);

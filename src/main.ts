@@ -364,6 +364,8 @@ function addLabelEntry(entry: LabelEntry): void {
 {
   const label = visitor.root.children.find((c): c is CSS2DObject => c instanceof CSS2DObject)!;
   const others: Sphere[] = [...focusTargets.values()].map((o) => ({ center: o.object.position, get radius() { return o.radius; } }));
+  const visitorSphere: Sphere = { center: visitor.root.position, get radius() { return visitor.root.visible ? visitorTarget.radius : 0; } };
+  for (const e of labelEntries) e.others.push(visitorSphere); // Planeten hinter dem Besucher werden verdeckt
   addLabelEntry({ root: visitor.root, label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: VISITOR_DATA, visitor: true });
 }
 function updateLabelVisibility(): void {
@@ -690,7 +692,8 @@ function pickAt(clientX: number, clientY: number, pointerType: string): string |
   const height = renderer.domElement.clientHeight;
   const labels: ScreenLabel[] = [];
   const bodies: ScreenBody[] = [];
-  labelEntries.forEach(({ root, label }, i) => {
+  labelEntries.forEach(({ root, label, visitor: isVisitor }, i) => {
+    if (isVisitor) return; // Besucherstern ist nicht wählbar: kein Treffer, kein Zeiger-Cursor, verdrängt keinen Planeten
     const rect = labelRects[i];
     const id = label.element.dataset.id!; // wie beim Label-Klick zuvor: das Asteroiden-Label trägt die Nummer ('asteroid:N'), nicht die Fokus-ID
     if (label.visible) labels.push({ id, x: rect.x, y: rect.y, w: rect.w, h: rect.h, priority: rect.priority }); // vom Declutter ausgeblendete Labels sind nicht trefferbar
@@ -733,7 +736,7 @@ scene.add(trails.group);
 /** Sichtbarkeit der Objekte, die in der Sandbox aus sind (Monde, Gürtel, Sonden, Bahnellipsen); Labels regelt `updateLabelVisibility` */
 function applySandboxVisibility(): void {
   const on = sandbox.active;
-  for (const { data, root } of sceneBodies) if (root !== asteroid.root) root.visible = !on || SANDBOX_IDS.has(data.id);
+  for (const { data, root } of sceneBodies) if (root !== asteroid.root && root !== visitor.root) root.visible = !on || SANDBOX_IDS.has(data.id);
   visitor.root.visible = on && sandbox.hasVisitor;
   for (const o of orbiting) if (o.line !== asteroid.line) o.line.visible = !on;
   if (belt) belt.points.visible = !on;
@@ -750,6 +753,7 @@ function setSandbox(on: boolean): void {
     trails.clear();
   } else {
     sandbox.exit();
+    positions.delete(VISITOR_ID);
     onTimeJump(); // Verlassen = Kepler beim aktuellen jd
   }
   sandboxControls.setActive(on);
