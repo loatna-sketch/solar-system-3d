@@ -2,7 +2,7 @@ import { bodies } from '../data/bodies';
 import type { Clock } from '../sim/clock';
 import { AU_KM } from '../sim/kepler';
 import {
-  advance, createState, heliocentricOf, heliocentricVelocityOf, massFactorOf, setMassFactor, stepMassLevel, type NBodyState,
+  VISITOR_ID, addVisitor, advance, createState, heliocentricOf, heliocentricVelocityOf, massFactorOf, setMassFactor, stepMassLevel, type NBodyState,
 } from '../sim/nbody';
 import { el } from './dom';
 import { formatFactor } from './format';
@@ -38,6 +38,10 @@ export interface Sandbox {
   massFactor(id: string): number;
   /** Massefaktor eine Stufe hoch (+1) oder runter (−1); gibt den neuen Faktor zurück. Die Geschwindigkeit bleibt. */
   stepMass(id: string, dir: 1 | -1): number;
+  /** Besucherstern vorhanden? */
+  readonly hasVisitor: boolean;
+  /** Fügt den Besucherstern hinzu; ein vorhandener wird ersetzt (Start wie am Anfang, Spur im Aufrufer leeren) */
+  addVisitor(): void;
 }
 
 /** Anzeige „Jupiter ×10“ (Faktor mit deutschem Komma) */
@@ -61,6 +65,13 @@ export function createSandbox(): Sandbox {
     },
     get state() {
       return state;
+    },
+    get hasVisitor() {
+      return state !== null && state.ids.includes(VISITOR_ID);
+    },
+    addVisitor() {
+      if (!state) throw new Error('Sandbox nicht aktiv');
+      addVisitor(state);
     },
     enter: start,
     exit() {
@@ -126,11 +137,13 @@ export function createSandboxControls(
   onReset: () => void,
   isForm: (target: EventTarget | null) => boolean,
   onMass: (dir: 1 | -1) => void = () => {},
+  onVisitor: () => void = () => {},
 ): SandboxControls {
   const toggle = el('button', { type: 'button', textContent: 'Sandbox', title: 'Sandbox-Modus (Taste N)' });
   const reset = el('button', { type: 'button', textContent: 'Zurücksetzen', title: 'Sandbox neu starten ab Eintrittsdatum', hidden: true });
+  const visitor = el('button', { type: 'button', textContent: 'Besucherstern', title: 'Stern (1 M☉) aus 200 AU Entfernung einfliegen lassen; erneuter Klick ersetzt ihn', hidden: true });
   const row = el('div', { className: 'tc-row' });
-  row.append(toggle, reset);
+  row.append(toggle, reset, visitor);
   const dec = el('button', { type: 'button', textContent: '−', title: 'Masse des Fokus-Körpers eine Stufe kleiner' });
   const inc = el('button', { type: 'button', textContent: '+', title: 'Masse des Fokus-Körpers eine Stufe größer' });
   const massLabelEl = el('span', { className: 'tc-mass', textContent: NO_FOCUS });
@@ -145,13 +158,14 @@ export function createSandboxControls(
 
   toggle.addEventListener('click', onToggle);
   reset.addEventListener('click', onReset);
+  visitor.addEventListener('click', onVisitor);
   window.addEventListener('keydown', (e) => {
     if (isSandboxKey(e, isForm(e.target))) onToggle();
   });
 
   return {
     setActive(active) {
-      banner.hidden = reset.hidden = massRow.hidden = !active;
+      banner.hidden = reset.hidden = visitor.hidden = massRow.hidden = !active;
       toggle.classList.toggle('active', active);
       toggle.setAttribute('aria-pressed', String(active));
       if (!active) banner.textContent = BANNER;

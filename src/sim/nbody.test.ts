@@ -5,6 +5,7 @@ import { AU_KM, heliocentricPosition, heliocentricState, type Vec3 } from './kep
 import {
   MASS_LEVELS, MAX_STEPS, MAX_STEP_DAYS, MU_SUN, advance, angularMomentum, createState, energy, heliocentricOf, heliocentricVelocityOf,
   massFactorOf, momentum, setMassFactor, stepMassLevel,
+  VISITOR_ID, VISITOR_START_AU, VISITOR_VELOCITY_KMS, addVisitor, removeVisitor,
   type NBodyState,
 } from './nbody';
 
@@ -197,4 +198,80 @@ describe('Massefaktor (M8.7)', () => {
     // ohne Sonne wirken nur die kleinen Planeten: Abweichung von der Geraden < 1e-3 AU nach 100 d
     for (let k = 0; k < 3; k++) expect(Math.abs(s.r[3 * i + k] - (r0[k] + v0[k] * 100))).toBeLessThan(1e-3);
   });
+});
+
+describe('Besucherstern (M8.8)', () => {
+  it('Startwerte: 1 M☉, heliozentrisch (−200, 15, 0) AU, v = (+20, 0, 0) km/s relativ zur Sonne', () => {
+    const s = createState(JD_J2000);
+    const n = s.ids.length;
+    addVisitor(s);
+    expect(s.ids.length).toBe(n + 1);
+    expect(s.ids[n]).toBe(VISITOR_ID);
+    expect(s.mu[n]).toBe(MU_SUN);
+    expect(massFactorOf(s, VISITOR_ID)).toBe(1);
+    const p = heliocentricOf(s, VISITOR_ID);
+    const v = heliocentricVelocityOf(s, VISITOR_ID);
+    for (let k = 0; k < 3; k++) {
+      expect(p[k]).toBeCloseTo(VISITOR_START_AU[k], 12);
+      expect((v[k] * AU_KM) / 86400).toBeCloseTo(VISITOR_VELOCITY_KMS[k], 9);
+    }
+    expect(s.r.length).toBe(3 * (n + 1));
+  });
+
+  it('ersetzt statt zu verdoppeln: zweites addVisitor setzt ihn auf den Start zurück', () => {
+    const s = createState(JD_J2000);
+    const n = s.ids.length;
+    addVisitor(s);
+    run(s, JD_J2000 + 3650);
+    expect(heliocentricOf(s, VISITOR_ID)[0]).toBeGreaterThan(-190);
+    addVisitor(s);
+    expect(s.ids.filter((id) => id === VISITOR_ID).length).toBe(1);
+    expect(s.ids.length).toBe(n + 1);
+    expect(s.r.length).toBe(3 * (n + 1));
+    expect(heliocentricOf(s, VISITOR_ID)[0]).toBeCloseTo(-200, 12);
+  });
+
+  it('removeVisitor stellt die Körperliste wieder her (ohne Besucher: keine Wirkung)', () => {
+    const s = createState(JD_J2000);
+    const ref = createState(JD_J2000);
+    removeVisitor(s);
+    addVisitor(s);
+    removeVisitor(s);
+    expect(s.ids).toEqual(ref.ids);
+    expect(Array.from(s.r)).toEqual(Array.from(ref.r));
+    expect(Array.from(s.v)).toEqual(Array.from(ref.v));
+    expect(s.mu).toEqual(ref.mu);
+  });
+
+  it('Impulserhaltung über 60 a: Σμv bleibt (relativ < 1e-12)', () => {
+    const s = createState(JD_J2000);
+    addVisitor(s);
+    const p0 = momentum(s);
+    run(s, JD_J2000 + 60 * YEAR);
+    const p1 = momentum(s);
+    expect(norm([p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]]) / norm(p0)).toBeLessThan(1e-12);
+  }, 60_000);
+
+  it('Energie vor dem Durchgang (30 a, Besucher noch bei > 70 AU): |ΔE/E| < 1e-6', () => {
+    const s = createState(JD_J2000);
+    addVisitor(s);
+    const e0 = energy(s);
+    run(s, JD_J2000 + 30 * YEAR);
+    expect(Math.abs((energy(s) - e0) / e0)).toBeLessThan(1e-6);
+  }, 60_000);
+
+  it('Durchgang: in 60 a kommt er bis < 40 AU an die Sonne (Start 200 AU), vorher nicht', () => {
+    const s = createState(JD_J2000);
+    addVisitor(s);
+    let min = Infinity, minAt30 = Infinity;
+    for (let d = 40; d <= 60 * YEAR; d += 40) {
+      run(s, JD_J2000 + d);
+      const dist = norm(heliocentricOf(s, VISITOR_ID));
+      min = Math.min(min, dist);
+      if (d <= 30 * YEAR) minAt30 = Math.min(minAt30, dist);
+    }
+    expect(min).toBeLessThan(40);
+    expect(minAt30).toBeGreaterThan(60); // nach 30 a (≈ 127 AU zurückgelegt) ist er noch weit draußen
+    console.log(`Besucherstern: min. Abstand ${min.toFixed(2)} AU in 60 a`);
+  }, 60_000);
 });
