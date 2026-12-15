@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { arrivalJd } from './arrival.mjs';
 
 const AU_KM = 149_597_870.7;
 const END_JD = 2469807.5; // 2050-01-01
@@ -260,7 +261,7 @@ for (const sc of list) {
     }
     console.log(`  Begegnung ${e.body.id} ${jdOf(e.m0).toFixed(2)}–${jdOf(e.m1).toFixed(2)}: ${rows.length} → ${dec.length}, größte Annäherung ${(best.d * AU_KM).toFixed(0)} km`);
     sections.push(section(e.body.id, dec));
-    meta.push({ body: e.body.id, start: jd6(e.m0), end: jd6(e.m1), closestJd: Number(best.t.toFixed(6)), closestKm: Math.round(best.d * AU_KM) });
+    meta.push({ body: e.body.id, start: jd6(e.m0), end: jd6(e.m1), closestJd: Number(best.t.toFixed(6)), arrivalJd: arrivalJd(rows, Number(best.t.toFixed(6))), closestKm: Math.round(best.d * AU_KM) });
     at = e.m1;
   }
   await cruise(at, endMin);

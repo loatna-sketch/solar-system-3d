@@ -72,13 +72,19 @@ export interface TrailSpec {
   periodDays?: number;
 }
 
+/** Vertices je Spur: Fenster der letzten ≤ CAPACITY Punkte, das im Puffer nach hinten wandert (Länge 2·CAPACITY + 1 inkl. Live-Vertex) */
+const VERTICES = 2 * TRAIL_CAPACITY + 1;
+
 interface Trail {
   spec: TrailSpec;
   spacing: number;
   buffer: TrailBuffer;
   line: THREE.Line;
-  /** Vertices neu schreiben (neuer Punkt, Maßstab oder Anker geändert) */
-  dirty: boolean;
+  attr: THREE.BufferAttribute;
+  /** Index des ältesten Punkts im Vertex-Puffer; Punkte liegen chronologisch in [start, start + n), danach der Live-Vertex */
+  start: number;
+  /** Anzahl der im Vertex-Puffer gecachten Punkte */
+  n: number;
 }
 
 export interface TrailSet {
@@ -96,56 +102,85 @@ export function createTrails(specs: TrailSpec[]): TrailSet {
   group.visible = false;
   const trails: Trail[] = specs.map((spec) => {
     const geometry = new THREE.BufferGeometry();
-    // +1 Vertex: die aktuelle Körperposition, damit die Spur am Körper endet
-    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * (TRAIL_CAPACITY + 1)), 3));
+    const attr = new THREE.BufferAttribute(new Float32Array(3 * VERTICES), 3);
+    geometry.setAttribute('position', attr);
     geometry.setDrawRange(0, 0);
     const material = new THREE.LineBasicMaterial({ color: spec.color, transparent: true, opacity: TRAIL_OPACITY, depthWrite: false });
     const line = new THREE.Line(geometry, material);
     line.frustumCulled = false; // Begrenzungskugel wird nicht nachgeführt
     group.add(line);
-    return { spec, spacing: trailSpacingDays(spec.periodDays), buffer: new TrailBuffer(), line, dirty: true };
+    return { spec, spacing: trailSpacingDays(spec.periodDays), buffer: new TrailBuffer(), line, attr, start: 0, n: 0 };
   });
 
   let stamp = -1;
   let anchorX = NaN, anchorY = NaN, anchorZ = NaN;
-  const tmp: Vec3 = [0, 0, 0];
+  const pt: Vec3 = [0, 0, 0];
+  const sc: Vec3 = [0, 0, 0];
+
+  /** Vertex `i` aus einer AU-Position: Szenenkoordinate relativ zum Anker (Subtraktion in double) */
+  const write = (arr: Float32Array, i: number, p: Vec3, cfg: ScaleConfig, anchor: Vec3): void => {
+    toScene(p, cfg, sc);
+    arr[3 * i] = sc[0] - anchor[0];
+    arr[3 * i + 1] = sc[1] - anchor[1];
+    arr[3 * i + 2] = sc[2] - anchor[2];
+  };
+
+  /** Alle Punkte neu abbilden (Maßstab oder Anker geändert); das Fenster beginnt wieder bei 0 */
+  const rebuild = (t: Trail, cfg: ScaleConfig, anchor: Vec3): void => {
+    const arr = t.attr.array as Float32Array;
+    const n = t.buffer.count;
+    for (let i = 0; i < n; i++) write(arr, i, t.buffer.get(i, pt), cfg, anchor);
+    t.start = 0;
+    t.n = n;
+  };
 
   return {
     group,
     update(jd, positions, cfg, scaleStamp, anchor) {
       const moved = scaleStamp !== stamp || anchor[0] !== anchorX || anchor[1] !== anchorY || anchor[2] !== anchorZ;
       stamp = scaleStamp;
-      [anchorX, anchorY, anchorZ] = anchor;
+      anchorX = anchor[0];
+      anchorY = anchor[1];
+      anchorZ = anchor[2];
       for (const t of trails) {
         const p = positions.get(t.spec.id);
         if (!p) continue;
-        if (t.buffer.offer(jd, p, t.spacing)) t.dirty = true;
-        const attr = t.line.geometry.getAttribute('position') as THREE.BufferAttribute;
-        const arr = attr.array as Float32Array;
-        const n = t.buffer.count;
-        if (t.dirty || moved) {
-          for (let i = 0; i < n; i++) {
-            const s = toScene(t.buffer.get(i, tmp), cfg);
-            arr[3 * i] = s[0] - anchor[0];
-            arr[3 * i + 1] = s[1] - anchor[1];
-            arr[3 * i + 2] = s[2] - anchor[2];
+        const arr = t.attr.array as Float32Array;
+        t.attr.clearUpdateRanges();
+        const pushed = t.buffer.offer(jd, p, t.spacing);
+        // `first` = erster zu übertragender Vertex; bei Neuaufbau und Verschieben des Fensters der ganze Puffer
+        let first = -1;
+        if (moved || t.buffer.count < t.n) {
+          // Maßstab/Anker geändert (oder Spur zwischenzeitlich geleert): alles neu abbilden
+          rebuild(t, cfg, anchor);
+        } else if (pushed) {
+          const full = t.buffer.count === t.n; // Puffer voll: der älteste Punkt fällt weg
+          if (full) t.start++;
+          else t.n = t.buffer.count;
+          if (t.start + t.n > TRAIL_CAPACITY * 2) {
+            // Ende des Puffers erreicht (alle CAPACITY Pushes): die jüngsten n − 1 Punkte nach vorn schieben
+            arr.copyWithin(0, 3 * t.start, 3 * (t.start + t.n - 1));
+            t.start = 0;
+            write(arr, t.n - 1, p, cfg, anchor);
+          } else {
+            write(arr, t.start + t.n - 1, p, cfg, anchor);
+            first = t.start + t.n - 1; // nur der neue Punkt (+ Live-Vertex dahinter)
           }
-          t.dirty = false;
-        }
-        const s = toScene(p, cfg);
-        arr[3 * n] = s[0] - anchor[0];
-        arr[3 * n + 1] = s[1] - anchor[1];
-        arr[3 * n + 2] = s[2] - anchor[2];
+        } else first = t.start + t.n; // nur der Live-Vertex
+        const live = t.start + t.n;
+        write(arr, live, p, cfg, anchor);
+        if (first >= 0) t.attr.addUpdateRange(3 * first, 3 * (live - first + 1));
         t.line.position.set(anchor[0], anchor[1], anchor[2]);
-        t.line.geometry.setDrawRange(0, n + 1);
-        attr.needsUpdate = true;
+        t.line.geometry.setDrawRange(t.start, t.n + 1);
+        t.attr.needsUpdate = true;
       }
     },
     clear(id) {
       for (const t of trails) {
         if (id !== undefined && t.spec.id !== id) continue;
         t.buffer.clear();
-        t.dirty = true;
+        t.start = 0;
+        t.n = 0;
         t.line.geometry.setDrawRange(0, 0);
       }
     },

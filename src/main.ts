@@ -26,6 +26,7 @@ import {
   craftFocusSystem,
   createSpacecraftScene,
   displayEncounters,
+  encounterJumpJd,
   loadSpacecraft,
   type PlanetFrame,
   type SpacecraftIndexEntry,
@@ -567,7 +568,7 @@ void loadSpacecraft().then((data) => {
     const coverage = trackCoverage(track);
     const encounters = displayEncounters(entry).map((e) => ({
       label: encounterLabel(allBodies.find((b) => b.id === e.body)?.name ?? e.body, e.closestJd, e.closestKm),
-      jd: clampToCoverage(coverage, e.closestJd - 2),
+      jd: encounterJumpJd(e, coverage),
     }));
     crafts.set(entry.id, { entry, track, coverage, encounters });
     craftTargets.set(entry.id, { id: entry.id, object: obj.root, radius: 0 });

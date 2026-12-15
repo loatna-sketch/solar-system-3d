@@ -71,11 +71,17 @@ export function sceneDistance(distanceAu: number, cfg: ScaleConfig = COMPRESSED)
  * Achsen: (x, y, z)_ekl → (x, z, −y)_Szene (echte Drehung, keine Spiegelung).
  * Nur der Abstand zur Sonne wird komprimiert, die Richtung bleibt exakt.
  */
-export function toScene([x, y, z]: Vec3, cfg: ScaleConfig = COMPRESSED): Vec3 {
+export function toScene([x, y, z]: Vec3, cfg: ScaleConfig = COMPRESSED, out: Vec3 = [0, 0, 0]): Vec3 {
   const r = Math.hypot(x, y, z);
-  if (r === 0) return [0, 0, 0];
+  if (r === 0) {
+    out[0] = out[1] = out[2] = 0;
+    return out;
+  }
   const k = sceneDistance(r, cfg) / r;
-  return [x * k, z * k, -y * k];
+  out[0] = x * k;
+  out[1] = z * k;
+  out[2] = -y * k;
+  return out;
 }
 
 /** Richtungsvektor ekliptikal → Szene: nur der Achsentausch (x, y, z) → (x, z, −y), keine Kompression */

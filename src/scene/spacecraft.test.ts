@@ -4,12 +4,13 @@ import { bodies } from '../data/bodies';
 import { COMPRESSED, REAL, toScene } from '../scale';
 import type { Vec3 } from '../sim/kepler';
 import { heliocentricPositions } from '../sim/system';
-import { spacecraftPosition, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
+import { spacecraftPosition, trackCoverage, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
 import {
   craftFocusSystem,
   createSpacecraftScene,
   displayEncounters,
   drawRangeIndex,
+  encounterJumpJd,
   isDisplayEncounter,
   localRanges,
   markerScenePosition,
@@ -20,7 +21,7 @@ import {
 } from './spacecraft';
 
 const DIR = new URL('../../public/data/spacecraft/', import.meta.url);
-const index = JSON.parse(readFileSync(new URL('index.json', DIR), 'utf8')) as { spacecraft: { id: string; name: string; encounters: { body: string; closestJd: number }[] }[] };
+const index = JSON.parse(readFileSync(new URL('index.json', DIR), 'utf8')) as { spacecraft: { id: string; name: string; encounters: { body: string; start: number; end: number; closestJd: number; arrivalJd: number; closestKm: number }[] }[] };
 const tracks = new Map(index.spacecraft.map((s) => [s.id, JSON.parse(readFileSync(new URL(`${s.id}.json`, DIR), 'utf8')) as SpacecraftTrack]));
 const planetAt: PlanetPosition = (id, jd) => heliocentricPositions(bodies, jd).get(id)!;
 const jupiterJd = index.spacecraft.find((s) => s.id === 'voyager1')!.encounters.find((e) => e.body === 'jupiter')!.closestJd;
@@ -230,5 +231,28 @@ describe('Fokus-System einer Sonde (M8.3)', () => {
     const e = index.spacecraft.find((s) => s.id === 'voyager1')!;
     const list = displayEncounters(e as Parameters<typeof displayEncounters>[0]);
     expect(list.map((x) => x.body)).toEqual(['jupiter', 'saturn']);
+  });
+});
+
+describe('Ankunft und Sprungziel (M8.9)', () => {
+  const jdOfDate = (iso: string) => Date.parse(iso) / 86_400_000 + 2440587.5;
+  const enc = (id: string, body: string) => index.spacecraft.find((s) => s.id === id)!.encounters.find((e) => e.body === body)!;
+  it('Cassini/Saturn 2004-07-01 ± 1 d, Juno/Jupiter 2016-07-05 ± 1 d (nicht das Missionsende)', () => {
+    expect(Math.abs(enc('cassini', 'saturn').arrivalJd - jdOfDate('2004-07-01T00:00:00Z'))).toBeLessThan(1);
+    expect(Math.abs(enc('juno', 'jupiter').arrivalJd - jdOfDate('2016-07-05T00:00:00Z'))).toBeLessThan(1);
+    expect(enc('cassini', 'saturn').closestJd - enc('cassini', 'saturn').arrivalJd).toBeGreaterThan(1000);
+  });
+  it('Vorbeiflüge: arrivalJd = closestJd (Voyager 2/Neptun 1989-08-25 ± 1 d)', () => {
+    const n = enc('voyager2', 'neptune');
+    expect(n.arrivalJd).toBe(n.closestJd);
+    expect(Math.abs(n.arrivalJd - jdOfDate('1989-08-25T12:00:00Z'))).toBeLessThan(1);
+    for (const s of index.spacecraft) for (const e of s.encounters) if (e.end - e.start <= 365) expect(e.arrivalJd).toBe(e.closestJd);
+    for (const s of index.spacecraft) for (const e of s.encounters) expect(e.arrivalJd >= e.start && e.arrivalJd <= e.end).toBe(true);
+  });
+  it('Button springt auf arrivalJd − 2 d (innerhalb der Abdeckung)', () => {
+    const e = enc('cassini', 'saturn');
+    const cov = trackCoverage(tracks.get('cassini')!);
+    expect(encounterJumpJd(e, cov)).toBeCloseTo(e.arrivalJd - 2, 9);
+    expect(encounterJumpJd(e, [e.arrivalJd, e.arrivalJd + 10])).toBe(e.arrivalJd + 1);
   });
 });

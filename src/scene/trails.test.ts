@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMPRESSED, toScene } from '../scale';
+import { COMPRESSED, REAL, toScene } from '../scale';
 import type { Vec3 } from '../sim/kepler';
 import { TRAIL_CAPACITY, TrailBuffer, createTrails, keplerPeriodDays, trailSpacingDays } from './trails';
 
@@ -89,5 +89,72 @@ describe('createTrails', () => {
     trails.clear('visitor');
     expect(visitor.geometry.drawRange.count).toBe(0);
     expect(earth.geometry.drawRange.count).toBe(2);
+  });
+});
+
+describe('createTrails: inkrementelles Schreiben (M8.9)', () => {
+  type L = import('three').Line;
+  const spec = { id: 'earth', color: '#4f8fd6', periodDays: 365.25 };
+  const spacing = trailSpacingDays(365.25);
+  const pos = (i: number): Vec3 => [1 + 0.3 * Math.cos(i / 40), 0.3 * Math.sin(i / 40), 0.01 * Math.sin(i / 7)];
+  /** Referenz: der alte Vollschreib-Weg (Ringpuffer ältester → neuester, dann die aktuelle Position) */
+  const reference = (pts: Vec3[], current: Vec3, anchor: Vec3, cfg = COMPRESSED): number[] => {
+    const out: number[] = [];
+    for (const p of [...pts.slice(-TRAIL_CAPACITY), current]) {
+      const s = toScene(p, cfg);
+      out.push(s[0] - anchor[0], s[1] - anchor[1], s[2] - anchor[2]);
+    }
+    return out;
+  };
+  const window = (line: L): Float32Array => {
+    const { start, count } = line.geometry.drawRange;
+    return (line.geometry.getAttribute('position').array as Float32Array).subarray(3 * start, 3 * (start + count));
+  };
+
+  it('nach N Pushes (auch über Kapazität und Pufferende hinaus) gleich dem alten Vollschreiben', () => {
+    const trails = createTrails([spec]);
+    const line = trails.group.children[0] as L;
+    const anchor: Vec3 = [0.25, 0, 0];
+    const pts: Vec3[] = [];
+    const m = new Map<string, Vec3>();
+    for (let i = 0; i < 3300; i++) {
+      pts.push(pos(i));
+      m.set('earth', pos(i));
+      trails.update(i * spacing, m, COMPRESSED, 0, anchor);
+      if ([4, 1023, 1024, 1500, 2100, 2101, 3299].includes(i)) {
+        const ref = reference(pts, pos(i), anchor);
+        const w = window(line);
+        expect(w.length).toBe(ref.length);
+        for (let k = 0; k < ref.length; k++) expect(Math.abs(w[k] - ref[k])).toBeLessThan(1e-6);
+      }
+    }
+  });
+
+  it('ein Push überträgt neuen Punkt + Live-Vertex, ein Frame ohne Push nur den Live-Vertex', () => {
+    const trails = createTrails([spec]);
+    const attr = (trails.group.children[0] as L).geometry.getAttribute('position') as import('three').BufferAttribute;
+    const m = new Map<string, Vec3>([['earth', pos(0)]]);
+    for (let i = 0; i < 10; i++) trails.update(i * spacing, new Map([['earth', pos(i)]]), COMPRESSED, 0, [0, 0, 0]);
+    trails.update(9 * spacing + 0.01, m, COMPRESSED, 0, [0, 0, 0]); // kein Push
+    expect(attr.updateRanges).toEqual([{ start: 3 * 10, count: 3 }]);
+    trails.update(10 * spacing, m, COMPRESSED, 0, [0, 0, 0]); // Push: Punkt 10 und Live-Vertex 11
+    expect(attr.updateRanges).toEqual([{ start: 3 * 10, count: 6 }]);
+  });
+
+  it('Maßstabswechsel bildet alle Punkte neu ab', () => {
+    const trails = createTrails([spec]);
+    const line = trails.group.children[0] as L;
+    const pts: Vec3[] = [];
+    for (let i = 0; i < 1200; i++) {
+      pts.push(pos(i));
+      trails.update(i * spacing, new Map([['earth', pos(i)]]), COMPRESSED, 0, [0, 0, 0]);
+    }
+    expect(line.geometry.drawRange.start).toBeGreaterThan(0); // Fenster ist gewandert
+    trails.update(1199 * spacing + 0.01, new Map([['earth', pos(1199)]]), REAL, 1, [0, 0, 0]);
+    const ref = reference(pts, pos(1199), [0, 0, 0], REAL);
+    const w = window(line);
+    expect(line.geometry.drawRange.start).toBe(0);
+    expect(w.length).toBe(ref.length);
+    for (let k = 0; k < ref.length; k++) expect(Math.abs(w[k] - ref[k])).toBeLessThan(1e-4 * Math.max(1, Math.abs(ref[k])));
   });
 });
