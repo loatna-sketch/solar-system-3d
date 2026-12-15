@@ -6,7 +6,9 @@ import type { Vec3 } from '../sim/kepler';
 import { heliocentricPositions } from '../sim/system';
 import { spacecraftPosition, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
 import {
+  craftFocusSystem,
   createSpacecraftScene,
+  displayEncounters,
   drawRangeIndex,
   isDisplayEncounter,
   localRanges,
@@ -213,5 +215,20 @@ describe('Szene', () => {
       const { start, count } = line.geometry.drawRange;
       expect(sub.t[start + count - 1] - sub.t[start]).toBeLessThanOrEqual(120 + 1e-6);
     }
+  });
+});
+
+describe('Fokus-System einer Sonde (M8.3)', () => {
+  const v1 = tracks.get('voyager1')!;
+  it('in einer Begegnung der Begegnungskörper, im Kreuzflug und beim Start null', () => {
+    expect(craftFocusSystem(v1, jupiterJd)).toBe('jupiter');
+    expect(craftFocusSystem(v1, jupiterJd - 200)).toBeNull();
+    expect(craftFocusSystem(v1, v1.sections[0].t[0] + 0.1)).toBeNull(); // Start bei der Erde ist keine Begegnung
+    expect(craftFocusSystem(v1, 0)).toBeNull(); // außerhalb der Abdeckung
+  });
+  it('Begegnungsliste ohne den Erdstart', () => {
+    const e = index.spacecraft.find((s) => s.id === 'voyager1')!;
+    const list = displayEncounters(e as Parameters<typeof displayEncounters>[0]);
+    expect(list.map((x) => x.body)).toEqual(['jupiter', 'saturn']);
   });
 });

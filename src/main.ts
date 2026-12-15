@@ -21,7 +21,16 @@ import { CameraController, type FocusTarget } from './scene/cameraController';
 import { fitDistance, minZoomDistance } from './scene/cameraMath';
 import { createAsteroidFocus } from './scene/asteroidFocus';
 import { createBeltPoints, loadBelt, type BeltPoints } from './scene/belt';
-import { createSpacecraftScene, loadSpacecraft, type PlanetFrame, type SpacecraftScene } from './scene/spacecraft';
+import {
+  CRAFT_FOCUS_RADIUS_KM,
+  craftFocusSystem,
+  createSpacecraftScene,
+  displayEncounters,
+  loadSpacecraft,
+  type PlanetFrame,
+  type SpacecraftIndexEntry,
+  type SpacecraftScene,
+} from './scene/spacecraft';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
 import { declutter, labelPriority, type LabelRect } from './scene/labelLayout';
@@ -33,7 +42,16 @@ import { adaptQuality, forcedLevel, initialQuality, qualitySettings } from './sc
 import { isLazyTexture, lazyTextureIds } from './scene/lazyTextures';
 import { createTextureSource } from './scene/textures';
 import { createClock, tick } from './sim/clock';
-import type { PlanetPosition } from './sim/spacecraft';
+import {
+  clampToCoverage,
+  earthDistanceAu,
+  lightTimeHours,
+  spacecraftPosition,
+  spacecraftSpeedKmS,
+  trackCoverage,
+  type PlanetPosition,
+  type SpacecraftTrack,
+} from './sim/spacecraft';
 import { beltPosition, parseAsteroidId } from './sim/belt';
 import { orbitPoints, type Vec3 } from './sim/kepler';
 import { displayedMeridianDeg, orientationAtMeridian, primeMeridianDeg } from './sim/rotation';
@@ -42,7 +60,7 @@ import { dateToJd } from './sim/time';
 import { createBodyList } from './ui/bodyList';
 import { createScaleTransition, stepTransition, toggleTarget, transitionValue } from './scaleTransition';
 import { createScaleToggle } from './ui/scaleToggle';
-import { createInfoPanel } from './ui/infoPanel';
+import { createInfoPanel, encounterLabel, type CraftInfo } from './ui/infoPanel';
 import { createPanels } from './ui/panels';
 import { createTimeControls } from './ui/timeControls';
 
@@ -152,6 +170,15 @@ let scaleStamp = 0;
 let belt: BeltPoints | null = null;
 /** Raumsonden (lazy, ADR 0005), sobald `data/spacecraft/` geladen ist */
 let spacecraft: SpacecraftScene | null = null;
+/** Wählbare Raumsonden (M8.3) und ihre Fokusziele (Pseudo-Radius 1000 km), sobald die Daten geladen sind */
+interface CraftRecord {
+  entry: SpacecraftIndexEntry;
+  track: SpacecraftTrack;
+  coverage: [number, number];
+  encounters: CraftInfo['encounters'];
+}
+const crafts = new Map<string, CraftRecord>();
+const craftTargets = new Map<string, FocusTarget>();
 /** Elternsystem des Fokus (moonSystem.ts `focusedSystemId`); nur dessen Monde zeigen Label und Bahnlinie */
 let focusedSystem: string | null = null;
 const positions = new Map<string, Vec3>();
@@ -263,6 +290,7 @@ function applyRadii(): void {
     }
     if (moon) moon.detailRadius = moonDetailRadius(data.orbit!, moon.parent.radiusKm, scaleCfg);
   }
+  for (const t of craftTargets.values()) t.radius = sceneRadius(CRAFT_FOCUS_RADIUS_KM, scaleCfg);
   // Raumsonden-Begegnungen: Detailstufe des Planetensystems = größter Mond-Detailradius, mindestens 10 Radien
   for (const b of bodies) {
     detailRadii.set(b.id, Math.max(10 * sceneRadius(b.radiusKm, scaleCfg), ...moons.filter((m) => m.parent.id === b.id).map((m) => m.detailRadius)));
@@ -277,7 +305,7 @@ interface LabelEntry {
   ringsOthers: RingDisc[];
   moon: MoonBody | undefined;
   data: { id: string; type: BodyType | 'spacecraft'; radiusKm: number };
-  /** Raumsonden: nicht anklickbar (M8.3) und nur mit Abdeckung sichtbar */
+  /** Raumsonden: nur mit Abdeckung sichtbar */
   craft?: { active: boolean };
 }
 /** Labels, deren Anker hinter einem anderen Körper liegt, ausblenden (CSS-Labels kennen keinen Tiefenpuffer) */
@@ -494,6 +522,19 @@ void loadSpacecraft().then((data) => {
     addLabelEntry({ root: craft.root, label: craft.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: craft.id, type: 'spacecraft', radiusKm: 1000 }, craft });
   });
   spacecraft = craftScene;
+  craftScene.crafts.forEach((obj, i) => {
+    const entry = data.entries[i];
+    const track = data.tracks[i];
+    const coverage = trackCoverage(track);
+    const encounters = displayEncounters(entry).map((e) => ({
+      label: encounterLabel(allBodies.find((b) => b.id === e.body)?.name ?? e.body, e.closestJd, e.closestKm),
+      jd: clampToCoverage(coverage, e.closestJd - 2),
+    }));
+    crafts.set(entry.id, { entry, track, coverage, encounters });
+    craftTargets.set(entry.id, { id: entry.id, object: obj.root, radius: 0 });
+  });
+  applyRadii();
+  bodyList.setSpacecraft(data.entries);
 });
 
 void loadBelt().then((data) => {
@@ -515,7 +556,14 @@ const bodyList = createBodyList(
   select,
   () => panels.openList(),
 );
-const infoPanel = createInfoPanel(document.getElementById('info-panel')!);
+/** Begegnungs-Button (M8.3): Sprung zum Zeitpunkt, Geschwindigkeit „1 Stunde/s“ vorwärts; der Fokus bleibt */
+const infoPanel = createInfoPanel(document.getElementById('info-panel')!, (jd) => {
+  clock.jd = jd;
+  clock.direction = 1;
+  clock.paused = false;
+  timeControls.setSpeed(1 / 24);
+  onTimeJump();
+});
 const panels = createPanels(document.getElementById('body-panel')!, document.getElementById('time-controls')!);
 
 /** Asteroid aus der Suche: Fokusobjekt umstellen (Kugel, Label, Bahnlinie wiederverwendet), Bahn in double neu bauen */
@@ -545,13 +593,47 @@ function select(requested: string | null): void {
     asteroid.hide();
     applyRadii(); // Radius 0: das verborgene Fokusobjekt verdeckt keine Labels
   }
-  const target = id ? focusTargets.get(id) : undefined;
+  const craft = id ? crafts.get(id) : undefined;
+  if (craft) {
+    // Außerhalb der Abdeckung → nächstes abgedecktes Datum; der Marker muss vor dem Flug an seiner Position stehen
+    const jd = clampToCoverage(craft.coverage, clock.jd);
+    if (jd !== clock.jd) {
+      clock.jd = jd;
+      onTimeJump();
+    }
+    updateSpacecraft();
+  }
+  const target = id ? (focusTargets.get(id) ?? craftTargets.get(id)) : undefined;
   if (target) cameraController.focus(target);
   else cameraController.overview();
   panels.afterSelect();
   bodyList.setActive(requested && num !== null && id ? requested : target ? target.id : null);
-  focusedSystem = focusedSystemId(target ? allBodies.find((b) => b.id === target.id) : undefined);
+  focusedSystem = craft ? craftFocusSystem(craft.track, clock.jd) : focusedSystemId(target ? allBodies.find((b) => b.id === target.id) : undefined);
+  loadSystemTextures();
+}
+
+function loadSystemTextures(): void {
   for (const lazyId of lazyTextureIds(focusedSystem, allBodies, lazyLoaded)) lazyLoaders.get(lazyId)?.();
+}
+
+/** Fokus-Sonde: `focusedSystemId` ist der Begegnungskörper und wechselt mit jd (M8.3) */
+function updateCraftSystem(): void {
+  const id = cameraController.focused?.id;
+  const craft = id ? crafts.get(id) : undefined;
+  if (!craft) return;
+  const system = craftFocusSystem(craft.track, clock.jd);
+  if (system === focusedSystem) return;
+  focusedSystem = system;
+  loadSystemTextures();
+}
+
+function onTimeJump(): void {
+  rebuildOrbits();
+  updatePositions();
+}
+
+function updateSpacecraft(): void {
+  spacecraft?.update({ jd: clock.jd, cfg: scaleCfg, scaleStamp, anchor: orbitAnchor, planetAt, planet: planetFrame });
 }
 
 // Hit-Test (ADR 0004): Labelrechteck → Raycast → nächster projizierter Körper; Labels selbst sind durchlässig
@@ -565,8 +647,7 @@ function pickAt(clientX: number, clientY: number, pointerType: string): string |
   const height = renderer.domElement.clientHeight;
   const labels: ScreenLabel[] = [];
   const bodies: ScreenBody[] = [];
-  labelEntries.forEach(({ root, label, craft }, i) => {
-    if (craft) return; // Raumsonden sind erst ab M8.3 wählbar
+  labelEntries.forEach(({ root, label }, i) => {
     const rect = labelRects[i];
     const id = label.element.dataset.id!; // wie beim Label-Klick zuvor: das Asteroiden-Label trägt die Nummer ('asteroid:N'), nicht die Fokus-ID
     if (label.visible) labels.push({ id, x: rect.x, y: rect.y, w: rect.w, h: rect.h, priority: rect.priority }); // vom Declutter ausgeblendete Labels sind nicht trefferbar
@@ -589,10 +670,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 
 const timeControlsRoot = document.getElementById('time-controls')!;
-const timeControls = createTimeControls(timeControlsRoot, clock, () => {
-  rebuildOrbits();
-  updatePositions();
-});
+const timeControls = createTimeControls(timeControlsRoot, clock, onTimeJump);
 const scaleTransition = createScaleTransition(SCALE_TRANSITION_SECONDS);
 const scaleToggle = createScaleToggle(timeControlsRoot, () => {
   toggleTarget(scaleTransition);
@@ -648,9 +726,37 @@ updateOrientations(0);
 cameraController.snapToOverview();
 bodyList.setActive(null);
 
-/** Info-Panel (ADR 0004, M7.7): nur bei Fokus; Fokus-Asteroid mit Nummer, Name und H */
+/** Wie `planetAt`, aber ohne Cache für Zeitpunkte unmittelbar neben jd (Differenzenquotient der Geschwindigkeit, sonst wüchse der Cache pro Frame) */
+const planetAtLive: PlanetPosition = (id, jd) =>
+  jd !== clock.jd && Math.abs(jd - clock.jd) < 0.01 ? heliocentricPositions(allBodies, jd).get(id)! : planetAt(id, jd);
+
+function craftInfo(craft: CraftRecord): CraftInfo | null {
+  const { track, entry } = craft;
+  const pos = spacecraftPosition(track, clock.jd, planetAt);
+  const earthAu = earthDistanceAu(track, clock.jd, planetAt);
+  const lightHours = lightTimeHours(track, clock.jd, planetAt);
+  const speedKmS = spacecraftSpeedKmS(track, clock.jd, planetAtLive);
+  if (!pos || earthAu === null || lightHours === null || speedKmS === null) return null; // außerhalb der Abdeckung
+  return {
+    id: entry.id,
+    name: entry.name,
+    startJd: entry.startJd,
+    sunAu: Math.hypot(pos[0], pos[1], pos[2]),
+    earthAu,
+    lightHours,
+    speedKmS,
+    encounters: craft.encounters,
+  };
+}
+
+/** Info-Panel (ADR 0004, M7.7): nur bei Fokus; Fokus-Asteroid mit Nummer, Name und H; Fokus-Sonde (M8.3) mit Begegnungs-Buttons */
 function updateInfoPanel(): void {
   const id = cameraController.focused?.id;
+  const craft = id ? crafts.get(id) : undefined;
+  if (craft) {
+    infoPanel.updateCraft(craftInfo(craft));
+    return;
+  }
   if (id && id === asteroid.data.id && belt && asteroid.num !== null) {
     infoPanel.update(asteroid.data, positions, allBodies, { num: asteroid.num, name: asteroid.data.name, H: belt.data.H[asteroidIndex] });
   } else {
@@ -674,6 +780,9 @@ renderer.setAnimationLoop((timeMs: number) => {
   else if (needsReanchor(orbitAnchor, controls.target.toArray(targetTuple), anchorReferenceRadius())) reanchorOrbitLines();
   updatePositions();
   belt?.update(clock.jd, scaleCfg, scaleStamp);
+  // Marker vor der Kamera: sonst hinge sie der Sonde einen Frame nach (bei „1 Stunde/s“ mehrere Kameraabstände)
+  updateCraftSystem();
+  updateSpacecraft();
   updateOrientations(dt);
 
   // Reihenfolge: erst Positionen, dann Kamera mitführen, dann Nutzereingaben (OrbitControls)
@@ -690,7 +799,6 @@ renderer.setAnimationLoop((timeMs: number) => {
   timeControls.update();
   updateInfoPanel();
   updateMoons();
-  spacecraft?.update({ jd: clock.jd, cfg: scaleCfg, scaleStamp, anchor: orbitAnchor, planetAt, planet: planetFrame });
   updateLabelVisibility();
   postProcessing.render();
   labelRenderer.render(scene, camera);

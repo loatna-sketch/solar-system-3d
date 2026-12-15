@@ -1,7 +1,7 @@
 import { focusedSystemId } from '../scene/moonSystem';
 import { el, isFormControl } from './dom';
 import { moveHighlight, searchBodies, searchKey, type BeltIndex, type SearchHit } from './bodySearch';
-import { keyCommand, stepMoon, visibleEntries, type TreeBody } from './bodyTree';
+import { keyCommand, SPACECRAFT_GROUP_ID, stepMoon, visibleEntries, type TreeBody } from './bodyTree';
 
 /**
  * Hierarchische Körperliste mit Tastenkürzeln: 0/Esc = Übersicht, S = Sonne, 1–9 = n-ter Planet,
@@ -9,15 +9,18 @@ import { keyCommand, stepMoon, visibleEntries, type TreeBody } from './bodyTree'
  */
 export function createBodyList(
   root: HTMLElement,
-  bodies: TreeBody[],
+  planetsAndMoons: TreeBody[],
   onSelect: (id: string | null) => void,
   /** wird vor dem Fokussieren der Suche (`/`) aufgerufen, z. B. um ein eingeklapptes Panel zu öffnen */
   beforeSearchFocus: () => void = () => {},
-): { setActive(id: string | null): void; setBelt(belt: BeltIndex): void } {
+): { setActive(id: string | null): void; setBelt(belt: BeltIndex): void; setSpacecraft(crafts: { id: string; name: string }[]): void } {
+  /** Körper plus (nach dem Laden) die Raumsonden; alle Funktionen unten arbeiten auf dieser Liste */
+  let bodies: TreeBody[] = planetsAndMoons;
   const planets = bodies.filter((b) => b.type === 'planet');
   const sun = bodies.find((b) => b.type === 'star')!;
   let activeId: string | null = null;
   let dwarfsOpen = false;
+  let craftsOpen = false;
   let hits: SearchHit[] = [];
   let belt: BeltIndex | null = null;
   let highlight = 0;
@@ -74,14 +77,16 @@ export function createBodyList(
     overview.addEventListener('click', () => onSelect(null));
     buttons.push(overview);
 
-    for (const e of visibleEntries(bodies, system, dwarfsOpen)) {
+    const focusedCraft = bodies.find((b) => b.id === activeId && b.type === 'spacecraft')?.id ?? null;
+    for (const e of visibleEntries(bodies, system, dwarfsOpen, craftsOpen, focusedCraft)) {
       if (e.kind === 'group') {
         const g = el('button', { type: 'button', textContent: `${e.expanded ? '▾' : '▸'} ${e.name}` });
         g.classList.add('group');
-        g.title = 'Zwergplaneten ein-/ausklappen';
+        g.title = `${e.name} ein-/ausklappen`;
         g.setAttribute('aria-expanded', String(e.expanded));
         g.addEventListener('click', () => {
-          dwarfsOpen = !e.expanded;
+          if (e.id === SPACECRAFT_GROUP_ID) craftsOpen = !e.expanded;
+          else dwarfsOpen = !e.expanded;
           render();
         });
         buttons.push(g);
@@ -143,6 +148,12 @@ export function createBodyList(
   return {
     setActive(id) {
       activeId = id;
+      render();
+    },
+    /** Raumsonden sind geladen: Gruppe und Suchtreffer nachreichen */
+    setSpacecraft(crafts) {
+      bodies = [...planetsAndMoons, ...crafts.map((c): TreeBody => ({ id: c.id, name: c.name, type: 'spacecraft' }))];
+      if (input.value.trim()) hits = searchBodies(input.value, bodies, undefined, belt);
       render();
     },
     /** Gürtel ist geladen: Asteroiden-Treffer nachreichen, falls schon gesucht wird */

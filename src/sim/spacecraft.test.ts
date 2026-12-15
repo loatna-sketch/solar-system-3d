@@ -5,6 +5,7 @@ import fixture from './__fixtures__/horizons-spacecraft.json';
 import type { Vec3 } from './kepler';
 import { heliocentricPositions } from './system';
 import {
+  clampToCoverage,
   hermite,
   lightTimeHours,
   sampleTrack,
@@ -196,5 +197,17 @@ describe('Bekannte Ereignisse', () => {
     expect(Math.abs(e.closestJd - jdOfDate('1979-03-05T12:00:00Z'))).toBeLessThan(0.5);
     expect(e.closestKm).toBeGreaterThan(340_000);
     expect(e.closestKm).toBeLessThan(360_000);
+  });
+});
+
+describe('clampToCoverage (M8.3)', () => {
+  const cov = trackCoverage(track('voyager1'));
+  it('innerhalb unverändert, davor Beginn + 1 d, danach Ende − 1 d', () => {
+    const mid = (cov[0] + cov[1]) / 2;
+    expect(clampToCoverage(cov, mid)).toBe(mid);
+    expect(clampToCoverage(cov, cov[0] - 1000)).toBe(cov[0] + 1);
+    expect(clampToCoverage(cov, cov[1] + 1000)).toBe(cov[1] - 1);
+    expect(spacecraftPosition(track('voyager1'), clampToCoverage(cov, cov[1] + 1000), planetAt)).not.toBeNull();
+    expect(spacecraftPosition(track('voyager1'), clampToCoverage(cov, cov[0] - 1000), planetAt)).not.toBeNull();
   });
 });

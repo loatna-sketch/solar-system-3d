@@ -1,6 +1,7 @@
 import type { BodyData } from '../data/bodies';
 import type { Vec3 } from '../sim/kepler';
 import { AU_KM } from '../scale';
+import { jdToDate } from '../sim/time';
 import { el } from './dom';
 
 export interface InfoRow {
@@ -31,6 +32,47 @@ export function formatSig(x: number, digits = 3): string {
   const [int, frac] = Math.abs(rounded).toFixed(Math.min(decimals, 20)).split('.');
   const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
   return `${rounded < 0 ? '-' : ''}${grouped}${frac ? `,${frac}` : ''}`;
+}
+
+/** Raumsonde im Fokus (ADR 0005, M8.3); Zahlen und Begegnungen kommen fertig aus `main.ts` */
+export interface CraftInfo {
+  id: string;
+  name: string;
+  startJd: number;
+  /** Entfernung zur Sonne und zur Erde (AU) */
+  sunAu: number;
+  earthAu: number;
+  /** Lichtlaufzeit Sonde → Erde (h) */
+  lightHours: number;
+  /** heliozentrische Geschwindigkeit (km/s) */
+  speedKmS: number;
+  /** Sprungziele (`jd` = Zeitpunkt des Sprungs); `label` siehe `encounterLabel` */
+  encounters: { label: string; jd: number }[];
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** „TT.MM.JJJJ“ (UTC) */
+export function formatDate(jd: number): string {
+  const d = jdToDate(jd);
+  return Number.isNaN(d.getTime()) ? '–' : `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
+}
+
+/** Zeilen des Info-Panels einer Sonde: Typ, Start, Entfernung Sonne, Entfernung Erde, Lichtlaufzeit, Geschwindigkeit */
+export function craftRows(c: CraftInfo): InfoRow[] {
+  return [
+    { key: 'type', label: 'Typ', value: 'Raumsonde' },
+    { key: 'start', label: 'Start', value: formatDate(c.startJd) },
+    { key: 'sun', label: 'Entfernung Sonne', value: formatDistance(c.sunAu) },
+    { key: 'earth', label: 'Entfernung Erde', value: formatDistance(c.earthAu) },
+    { key: 'light', label: 'Lichtlaufzeit', value: `${formatSig(c.lightHours)} h` },
+    { key: 'speed', label: 'Geschwindigkeit', value: `${formatSig(c.speedKmS)} km/s` },
+  ];
+}
+
+/** Begegnungs-Button: „Jupiter · 05.03.1979 · 349 000 km“ (Datum und Abstand der größten Annäherung) */
+export function encounterLabel(bodyName: string, closestJd: number, closestKm: number): string {
+  return `${bodyName} · ${formatDate(closestJd)} · ${formatSig(closestKm)} km`;
 }
 
 const dist = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -106,6 +148,8 @@ export function infoRows(
 export interface InfoPanel {
   /** Fokus-Körper (`null` = Übersicht, Panel verborgen) */
   update(body: BodyData | null, positions: ReadonlyMap<string, Vec3>, bodies: readonly BodyData[], asteroid?: AsteroidInfo): void;
+  /** Fokus-Raumsonde (statt `update`); `null` verbirgt das Panel */
+  updateCraft(craft: CraftInfo | null): void;
 }
 
 /**
@@ -113,7 +157,7 @@ export interface InfoPanel {
  * ein Tipp klappt die übrigen Zeilen auf; Esc und Fokuswechsel klappen zu (CSS wertet `open` nur am Handy aus).
  * Das DOM wird nur bei geänderter Ausgabe neu geschrieben.
  */
-export function createInfoPanel(root: HTMLElement): InfoPanel {
+export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => void = () => {}): InfoPanel {
   const head = el('button', { type: 'button' });
   head.className = 'info-head';
   head.setAttribute('aria-expanded', 'false');
@@ -125,7 +169,9 @@ export function createInfoPanel(root: HTMLElement): InfoPanel {
   head.append(nameEl, sumEl);
   const list = el('dl');
   list.className = 'info-rows';
-  root.append(head, list);
+  const enc = el('div');
+  enc.className = 'info-enc';
+  root.append(head, list, enc);
 
   const setOpen = (open: boolean) => {
     root.classList.toggle('open', open);
@@ -138,31 +184,52 @@ export function createInfoPanel(root: HTMLElement): InfoPanel {
 
   let lastKey = '';
   let lastId: string | null = null;
+  /** Gemeinsamer Schreibpfad: Panel nur bei geänderter Ausgabe neu schreiben */
+  const show = (id: string | null, title: string, rows: InfoRow[]) => {
+    root.hidden = id === null;
+    if (id !== lastId) {
+      lastId = id;
+      setOpen(false);
+      enc.replaceChildren(); // Begegnungs-Buttons gehören zur Sonde (siehe updateCraft)
+    }
+    if (id === null) {
+      lastKey = '';
+      return false;
+    }
+    const key = title + '|' + rows.map((r) => `${r.label}=${r.value}`).join('|');
+    if (key === lastKey) return false;
+    lastKey = key;
+    nameEl.textContent = title;
+    const sum = rows.find((r) => r.key === 'sun') ?? rows[0];
+    sumEl.textContent = sum ? sum.value : '';
+    list.replaceChildren(
+      ...rows.flatMap((r) => {
+        const dt = el('dt', { textContent: r.label });
+        const dd = el('dd', { textContent: r.value });
+        return [dt, dd];
+      }),
+    );
+    return true;
+  };
   return {
     update(body, positions, bodies, asteroid) {
-      root.hidden = !body;
       const id = body ? (asteroid ? `asteroid:${asteroid.num}` : body.id) : null;
-      if (id !== lastId) {
-        lastId = id;
-        setOpen(false);
-      }
-      if (!body) {
-        lastKey = '';
-        return;
-      }
-      const title = infoTitle(body, asteroid);
-      const rows = infoRows(body, positions, bodies, asteroid);
-      const key = title + '|' + rows.map((r) => `${r.label}=${r.value}`).join('|');
-      if (key === lastKey) return;
-      lastKey = key;
-      nameEl.textContent = title;
-      const sum = rows.find((r) => r.key === 'sun') ?? rows[0];
-      sumEl.textContent = sum ? sum.value : '';
-      list.replaceChildren(
-        ...rows.flatMap((r) => {
-          const dt = el('dt', { textContent: r.label });
-          const dd = el('dd', { textContent: r.value });
-          return [dt, dd];
+      show(id, body ? infoTitle(body, asteroid) : '', body ? infoRows(body, positions, bodies, asteroid) : []);
+    },
+    updateCraft(craft) {
+      const id = craft ? `craft:${craft.id}` : null;
+      const fresh = id !== lastId;
+      show(id, craft?.name ?? '', craft ? craftRows(craft) : []);
+      if (!craft || !fresh || craft.encounters.length === 0) return;
+      // Buttons einmal je Sonde bauen: die Zeilen darüber ändern sich pro Frame, ein Klick darf nicht in einen Neuaufbau fallen
+      const title = el('div', { textContent: 'Begegnungen' });
+      title.className = 'info-enc-title';
+      enc.replaceChildren(
+        title,
+        ...craft.encounters.map((e) => {
+          const b = el('button', { type: 'button', textContent: e.label });
+          b.addEventListener('click', () => onEncounter(e.jd));
+          return b;
         }),
       );
     },

@@ -3,12 +3,13 @@
 export interface TreeBody {
   id: string;
   name: string;
-  type: 'star' | 'planet' | 'dwarf' | 'moon';
+  type: 'star' | 'planet' | 'dwarf' | 'moon' | 'spacecraft';
   /** Nur Monde: id des Elternkörpers */
   parent?: string;
 }
 
 export const DWARF_GROUP_ID = 'group:dwarfs';
+export const SPACECRAFT_GROUP_ID = 'group:spacecraft';
 
 export type TreeEntry =
   | { kind: 'body'; id: string; name: string; type: TreeBody['type']; depth: 0 | 1 }
@@ -18,8 +19,15 @@ export type TreeEntry =
  * Sichtbare Listeneinträge in Anzeigereihenfolge: Sonne, Planeten, Gruppe „Zwergplaneten“ (+ Zwergplaneten, wenn offen).
  * Die Monde des fokussierten Systems (`focusedSystem`, siehe `focusedSystemId`) stehen eingerückt unter ihrem Elternkörper.
  * Die Gruppe ist offen, wenn `dwarfsOpen` gesetzt ist oder das fokussierte System ein Zwergplanet ist (sonst wäre der Fokus unsichtbar).
+ * Danach folgt die Gruppe „Raumsonden“ (M8.3, nur wenn es welche gibt), offen bei `craftsOpen` oder wenn `focusedCraft` eine Sonde ist.
  */
-export function visibleEntries(bodies: TreeBody[], focusedSystem: string | null, dwarfsOpen: boolean): TreeEntry[] {
+export function visibleEntries(
+  bodies: TreeBody[],
+  focusedSystem: string | null,
+  dwarfsOpen: boolean,
+  craftsOpen = false,
+  focusedCraft: string | null = null,
+): TreeEntry[] {
   const entries: TreeEntry[] = [];
   const pushBody = (b: TreeBody) => {
     entries.push({ kind: 'body', id: b.id, name: b.name, type: b.type, depth: 0 });
@@ -38,6 +46,13 @@ export function visibleEntries(bodies: TreeBody[], focusedSystem: string | null,
     const expanded = dwarfsOpen || dwarfs.some((d) => d.id === focusedSystem);
     entries.push({ kind: 'group', id: DWARF_GROUP_ID, name: 'Zwergplaneten', expanded });
     if (expanded) dwarfs.forEach(pushBody);
+  }
+
+  const crafts = bodies.filter((b) => b.type === 'spacecraft');
+  if (crafts.length > 0) {
+    const expanded = craftsOpen || crafts.some((c) => c.id === focusedCraft);
+    entries.push({ kind: 'group', id: SPACECRAFT_GROUP_ID, name: 'Raumsonden', expanded });
+    if (expanded) crafts.forEach(pushBody);
   }
   return entries;
 }

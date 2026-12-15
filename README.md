@@ -47,7 +47,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
   (komprimiert 1,13–1,55 R, real unverändert). Sternenhimmel nur kosmetisch ausgerichtet.
 - **Asteroidengürtel:** 5000 numerierte Asteroiden (2,06 < a < 3,28 AU, ohne Ceres) aus oskulierenden Elementen von JPL SSD
   ([`ELEMENTS.NUMBR`](https://ssd.jpl.nasa.gov/dat/ELEMENTS.NUMBR), `scripts/fetch-belt.mjs` → `public/data/belt.json`), Zweikörper-Propagation auf der CPU, nicht wählbar.
-- **Raumsonden (Daten, M8.1):** Voyager 1/2, Pioneer 10/11 und New Horizons aus JPL Horizons (`scripts/fetch-spacecraft.mjs` → `public/data/spacecraft/`, Hermite-Stützpunkte mit Position und Geschwindigkeit, zusammen < 50 KB; Kreuzflug heliozentrisch, Begegnungen planetozentrisch). Darstellung (M8.2): heliozentrische Spur (Vergangenheit kräftig, Zukunft blass), Marker mit Label und – bei sichtbarer Detailstufe eines Planetensystems – eine planetenlokale Spur nach Mondgesetz (±60 d); Auswahl folgt in M8.3.
+- **Raumsonden (Daten, M8.1):** Voyager 1/2, Pioneer 10/11 und New Horizons aus JPL Horizons (`scripts/fetch-spacecraft.mjs` → `public/data/spacecraft/`, Hermite-Stützpunkte mit Position und Geschwindigkeit, zusammen < 50 KB; Kreuzflug heliozentrisch, Begegnungen planetozentrisch). Darstellung (M8.2): heliozentrische Spur (Vergangenheit kräftig, Zukunft blass), Marker mit Label und – bei sichtbarer Detailstufe eines Planetensystems – eine planetenlokale Spur nach Mondgesetz (±60 d); Auswahl (M8.3): Gruppe „Raumsonden“ in der Liste, Suche, Fokus mit Info-Panel und Begegnungs-Buttons (siehe Steuerung).
 - **Referenztest:** `src/sim/__fixtures__/horizons.json` enthält Positionen aus JPL Horizons
   (erzeugt mit `scripts/fetch-horizons.mjs`); `kepler.test.ts` prüft dagegen (< 0,25°, < 1 % Abstand).
 
@@ -55,11 +55,11 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 
 | Aktion | Eingabe |
 |---|---|
-| Körper fokussieren (Kamera fliegt hin und folgt) | Klick/Tipp auf Körper oder Label (Tipp trifft auch den nächsten Körper im Umkreis von 24 px, Maus 8 px) · Liste oben links (Monde des aktiven Systems eingerückt, „Zwergplaneten“ aufklappbar) · Tasten `1`–`8`, `S` = Sonne |
-| Körper suchen (Name oder englische id, max. 8 Treffer; Monde als „Name · Elternkörper“; danach Gürtel-Asteroiden nach Name oder Nummer, z. B. „vesta“, „4“, als „4 Vesta · Asteroid“ mit geschätztem Radius „≈“) | `/` fokussiert das Suchfeld über der Liste · `↑` `↓` Treffer · `Enter` wählt · `Esc` leert |
+| Körper fokussieren (Kamera fliegt hin und folgt) | Klick/Tipp auf Körper oder Label (Tipp trifft auch den nächsten Körper im Umkreis von 24 px, Maus 8 px) · Liste oben links (Monde des aktiven Systems eingerückt, „Zwergplaneten“ und „Raumsonden“ aufklappbar; eine gewählte Sonde öffnet ihre Gruppe, ihr Marker ist klickbar; außerhalb der Abdeckung springt die Uhr auf das nächste Datum, die Kamera folgt dem Marker) · Tasten `1`–`8`, `S` = Sonne |
+| Körper suchen (Name oder englische id, max. 8 Treffer; Monde als „Name · Elternkörper“; danach Raumsonden als „Voyager 1 · Raumsonde“, danach Gürtel-Asteroiden nach Name oder Nummer, z. B. „vesta“, „4“, als „4 Vesta · Asteroid“ mit geschätztem Radius „≈“) | `/` fokussiert das Suchfeld über der Liste · `↑` `↓` Treffer · `Enter` wählt · `Esc` leert |
 | Nächster / vorheriger Mond des aktiven Systems (zyklisch) | `.` / `,` |
 | Zurück zur Übersicht | `Esc` oder `0` |
-| Info-Panel zum Fokus (Typ, Radius, Entfernung Sonne/Erde, Umlaufzeit, Sterntag, a/e/i; Asteroid „geschätzt“; in der Übersicht verborgen) | Desktop: oben rechts · Handy: Leiste unten (Name · Entfernung Sonne), Tipp klappt auf · `Esc` klappt zu |
+| Info-Panel zum Fokus (Typ, Radius, Entfernung Sonne/Erde, Umlaufzeit, Sterntag, a/e/i; Asteroid „geschätzt“; Raumsonde: Start, Entfernung Sonne/Erde, Lichtlaufzeit, Geschwindigkeit und Begegnungs-Buttons „Jupiter · 05.03.1979 · 349 000 km“, Klick = 2 Tage vor der größten Annäherung, „1 Stunde/s“ vorwärts; in der Übersicht verborgen) | Desktop: oben rechts · Handy: Leiste unten (Name · Entfernung Sonne), Tipp klappt auf · `Esc` klappt zu |
 | Handy-Layout (≤ 600 px): Körperliste und Zeitpanel sind beim Start eingeklappt | Button `≡` (oben links) = Liste, `⏱` (unten rechts) = Zeit/Maßstab · Auswahl schließt die Liste · `Esc` schließt beide · `/` öffnet die Liste und die Suche |
 | Drehen / Zoomen / Verschieben | Ziehen (auch ab einem Label) · Rad/Pinch · Rechtsklick |
 | Qualität fest auf niedrigste Stufe (zum Messen; sonst automatisch abwärts bei < ca. 45 fps, ohne Bedienelement) | URL-Parameter `?quality=low` |

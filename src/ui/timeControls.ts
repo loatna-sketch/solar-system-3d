@@ -20,7 +20,7 @@ const VALID_TO = dateToJd(new Date('2051-01-01T00:00:00Z'));
  * Zeitsteuerung als HTML-Overlay. Schreibt direkt in die Clock;
  * onJump wird nach Datumssprüngen aufgerufen (z. B. um Bahnlinien neu zu berechnen).
  */
-export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () => void): { update(): void } {
+export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () => void): { update(): void; setSpeed(daysPerSecond: number): void } {
   const date = el('div', { className: 'tc-date' });
   const warning = el('div', { className: 'tc-warning', textContent: 'Außerhalb 1800–2050: Genauigkeit reduziert' });
 
@@ -64,6 +64,12 @@ export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () =
 
   let lastText = '';
   return {
+    /** Geschwindigkeit auf ein Preset setzen (nächstliegendes) und die Auswahl nachführen, z. B. „1 Stunde/s“ für Begegnungen */
+    setSpeed(daysPerSecond) {
+      const i = SPEEDS.reduce((best, s, k) => (Math.abs(Math.log(s.daysPerSecond / daysPerSecond)) < Math.abs(Math.log(SPEEDS[best].daysPerSecond / daysPerSecond)) ? k : best), 0);
+      clock.rate = SPEEDS[i].daysPerSecond;
+      speed.value = String(i);
+    },
     update() {
       const text = formatUtc(clock.jd);
       if (text !== lastText) {

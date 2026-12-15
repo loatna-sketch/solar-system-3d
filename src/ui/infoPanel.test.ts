@@ -3,7 +3,9 @@ import { bodies } from '../data/bodies';
 import { heliocentricPositions } from '../sim/system';
 import { JD_J2000 } from '../sim/time';
 import { asteroidRadiusKm } from '../sim/belt';
-import { formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle } from './infoPanel';
+import { readFileSync } from 'node:fs';
+import { lightTimeHours, spacecraftPosition, spacecraftSpeedKmS, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
+import { craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle } from './infoPanel';
 
 const positions = heliocentricPositions(bodies, JD_J2000);
 const byId = (id: string) => bodies.find((b) => b.id === id)!;
@@ -76,5 +78,39 @@ describe('infoRows', () => {
     expect(r.day).toBeUndefined();
     expect(infoTitle(body, info)).toBe('4 Vesta');
     expect(infoTitle(body, { num: 7, name: '', H: 6 })).toBe('7');
+  });
+});
+
+describe('Info-Zeilen einer Raumsonde (M8.3)', () => {
+  const voyager1 = JSON.parse(readFileSync(new URL('../../public/data/spacecraft/voyager1.json', import.meta.url), 'utf8')) as SpacecraftTrack;
+  const planetAt: PlanetPosition = (id, jd) => heliocentricPositions(bodies, jd).get(id)!;
+  const jd = Date.parse('2025-01-01T00:00:00Z') / 86_400_000 + 2440587.5;
+
+  it('Voyager 1 2025: Lichtlaufzeit ≈ 22,8 ± 0,3 h, Zeilen und Formate', () => {
+    const p = spacecraftPosition(voyager1, jd, planetAt)!;
+    const light = lightTimeHours(voyager1, jd, planetAt)!;
+    expect(Math.abs(light - 22.8)).toBeLessThan(0.3);
+    const r = Object.fromEntries(
+      craftRows({
+        id: 'voyager1',
+        name: 'Voyager 1',
+        startJd: 2443392.125,
+        sunAu: Math.hypot(...p),
+        earthAu: 165.5,
+        lightHours: light,
+        speedKmS: spacecraftSpeedKmS(voyager1, jd, planetAt)!,
+        encounters: [],
+      }).map((x) => [x.key, x.value]),
+    );
+    expect(r.type).toBe('Raumsonde');
+    expect(r.start).toBe('05.09.1977');
+    expect(r.sun).toMatch(/^16\d AU$/);
+    expect(r.earth).toBe('166 AU');
+    expect(r.light).toMatch(/^2[23],\d h$/);
+    expect(r.speed).toMatch(/^16,9 km\/s$/);
+  });
+  it('Begegnungszeile: „Jupiter · 05.03.1979 · 349 000 km“', () => {
+    expect(encounterLabel('Jupiter', Date.parse('1979-03-05T12:00:00Z') / 86_400_000 + 2440587.5, 348_650)).toBe(`Jupiter · 05.03.1979 · 349${NB}000 km`);
+    expect(formatDate(2451545)).toBe('01.01.2000');
   });
 });

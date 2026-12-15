@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import beltJson from '../../public/data/belt.json';
 import { bodies } from '../data/bodies';
 import type { BeltData } from '../sim/belt';
-import { keyCommand } from './bodyTree';
+import { keyCommand, type TreeBody } from './bodyTree';
 import { MAX_HITS, moveHighlight, searchBodies, searchKey } from './bodySearch';
 
 const ids = (q: string) => searchBodies(q, bodies).map((h) => h.id);
@@ -111,5 +111,30 @@ describe('searchBodies mit Gürtel (M6.5b)', () => {
     const i = belt.name.findIndex((n) => n === '');
     expect(i).toBeGreaterThanOrEqual(0);
     expect(hit(String(belt.num[i])).find((h) => h.id === `asteroid:${belt.num[i]}`)?.label).toBe(`${belt.num[i]} · Asteroid`);
+  });
+});
+
+describe('searchBodies mit Raumsonden (M8.3)', () => {
+  const belt = beltJson as BeltData;
+  const crafts: TreeBody[] = [
+    { id: 'voyager1', name: 'Voyager 1', type: 'spacecraft' },
+    { id: 'voyager2', name: 'Voyager 2', type: 'spacecraft' },
+  ];
+  const all = [...bodies, ...crafts];
+
+  it('„voy“ → Voyager 1 und 2, „Name · Raumsonde“', () => {
+    expect(searchBodies('voy', all)).toEqual([
+      { id: 'voyager1', label: 'Voyager 1 · Raumsonde' },
+      { id: 'voyager2', label: 'Voyager 2 · Raumsonde' },
+    ]);
+  });
+  it('Sonden stehen nach den Körpern und vor den Asteroiden', () => {
+    const r = searchBodies('voy', all, MAX_HITS, belt).map((h) => h.id);
+    expect(r.slice(0, 2)).toEqual(['voyager1', 'voyager2']);
+    const mixed = searchBodies('r', all, 40, belt).map((h) => h.id);
+    const firstCraft = mixed.indexOf('voyager1');
+    const firstAst = mixed.findIndex((id) => id.startsWith('asteroid:'));
+    expect(firstCraft).toBeGreaterThan(mixed.indexOf('mars'));
+    expect(firstAst).toBeGreaterThan(mixed.indexOf('voyager2'));
   });
 });

@@ -203,6 +203,37 @@ body {
   color: #ddd;
 }
 
+.info-enc {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  pointer-events: auto; /* das Panel selbst ist durchlässig, die Begegnungs-Buttons nicht */
+}
+
+.info-enc:empty {
+  display: none;
+}
+
+.info-enc-title {
+  color: #9aa6bd;
+}
+
+.info-enc button {
+  font: inherit;
+  text-align: left;
+  color: #ddd;
+  background: rgb(60 90 150 / 0.35);
+  border: 1px solid rgb(140 170 230 / 0.3);
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.info-enc button:hover {
+  background: rgb(60 90 150 / 0.65);
+}
+
 .panel-toggle {
   display: none;
 }
@@ -311,6 +342,13 @@ body {
   }
   #info-panel.open .info-rows {
     display: grid;
+  }
+  .info-enc {
+    display: none;
+    padding: 8px 0;
+  }
+  #info-panel.open .info-enc:not(:empty) {
+    display: flex;
   }
   #time-controls {
     left: 8px;

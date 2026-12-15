@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bodies } from '../data/bodies';
-import { DWARF_GROUP_ID, keyCommand, stepMoon, visibleEntries } from './bodyTree';
+import { DWARF_GROUP_ID, SPACECRAFT_GROUP_ID, keyCommand, stepMoon, visibleEntries } from './bodyTree';
+import type { TreeBody } from './bodyTree';
 import { focusedSystemId } from '../scene/moonSystem';
 
 const ids = (focus: string | null, open = false) => visibleEntries(bodies, focus, open).map((e) => e.id);
@@ -95,5 +96,31 @@ describe('keyCommand', () => {
     expect(keyCommand(k(','), true)).toBeNull();
     expect(keyCommand(k('.', { ctrlKey: true }), false)).toBeNull();
     expect(keyCommand(k('1', { metaKey: true }), false)).toBeNull();
+  });
+});
+
+describe('Gruppe „Raumsonden“ (M8.3)', () => {
+  const crafts: TreeBody[] = [
+    { id: 'voyager1', name: 'Voyager 1', type: 'spacecraft' },
+    { id: 'voyager2', name: 'Voyager 2', type: 'spacecraft' },
+  ];
+  const all = [...bodies, ...crafts];
+  const entries = (open: boolean, focusedCraft: string | null = null) => visibleEntries(all, null, false, open, focusedCraft);
+
+  it('eingeklappt: nur die Gruppe, nach der Zwergplaneten-Gruppe', () => {
+    const e = entries(false);
+    expect(e.map((x) => x.id).slice(-2)).toEqual([DWARF_GROUP_ID, SPACECRAFT_GROUP_ID]);
+    expect(e[e.length - 1]).toMatchObject({ kind: 'group', name: 'Raumsonden', expanded: false });
+  });
+  it('offen: beide Sonden darunter', () => {
+    const e = entries(true);
+    expect(e[e.length - 1]).toMatchObject({ kind: 'body', id: 'voyager2', type: 'spacecraft', depth: 0 });
+    expect(e[e.length - 3]).toMatchObject({ kind: 'group', expanded: true });
+  });
+  it('eine fokussierte Sonde öffnet die Gruppe', () => {
+    expect(entries(false, 'voyager1').map((x) => x.id)).toContain('voyager1');
+  });
+  it('ohne Sonden keine Gruppe', () => {
+    expect(visibleEntries(bodies, null, false, true).some((x) => x.id === SPACECRAFT_GROUP_ID)).toBe(false);
   });
 });
