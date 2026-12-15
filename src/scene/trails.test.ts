@@ -72,6 +72,10 @@ describe('createTrails', () => {
     const arr = line.geometry.getAttribute('position').array as Float32Array;
     expect(arr[0] + anchor[0]).toBeCloseTo(toScene([1, 0, 0], COMPRESSED)[0], 6);
     expect(arr[3 * 5] + anchor[0]).toBeCloseTo(toScene([1.04, 0, 0], COMPRESSED)[0], 6);
+    // Ankerwechsel ohne neuen Punkt schreibt die Vertices neu
+    const anchor2: Vec3 = [2, 1, 0];
+    trails.update(4 * spacing + 1e-3, positions, COMPRESSED, 0, anchor2);
+    expect(arr[0] + anchor2[0]).toBeCloseTo(toScene([1, 0, 0], COMPRESSED)[0], 6);
     trails.clear();
     expect(line.geometry.drawRange.count).toBe(0);
   });

@@ -389,6 +389,7 @@ function updatePositions(): void {
     // Sandbox (M8.6): heliozentrisch zur Sandbox-Sonne; Monde, Gürtel und Sonden sind aus
     for (const id of SANDBOX_IDS) positions.set(id, sandbox.position(id));
     for (const { id, root } of orbiting) if (SANDBOX_IDS.has(id)) root.position.set(...toScene(positions.get(id)!, scaleCfg));
+    for (const m of moons) m.root.position.copy(m.parentRoot.position); // ausgeblendete Monde: im Elternkörper, damit sie nichts verdecken
     return;
   }
   heliocentricPositions(allBodies, clock.jd, positions); // Map und Vektoren werden wiederverwendet
@@ -551,6 +552,7 @@ void loadBelt().then((data) => {
   if (!data) return;
   belt = createBeltPoints(data);
   scene.add(belt.points);
+  applySandboxVisibility();
   bodyList.setBelt(data);
 });
 
