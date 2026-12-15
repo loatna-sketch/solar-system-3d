@@ -61,8 +61,8 @@ describe('hermite', () => {
 });
 
 describe('Dateien', () => {
-  it('index.json nennt die 5 Fernsonden mit Abdeckung bis höchstens 2050-01-01', () => {
-    expect(index.spacecraft.map((s) => s.id)).toEqual(['voyager1', 'voyager2', 'pioneer10', 'pioneer11', 'newhorizons']);
+  it('index.json nennt die 5 Fernsonden und 2 Orbiter mit Abdeckung bis höchstens 2050-01-01', () => {
+    expect(index.spacecraft.map((s) => s.id)).toEqual(['voyager1', 'voyager2', 'pioneer10', 'pioneer11', 'newhorizons', 'cassini', 'juno']);
     for (const s of index.spacecraft) {
       expect(trackCoverage(track(s.id))).toEqual([s.startJd, s.endJd]);
       expect(s.endJd).toBeLessThanOrEqual(2469807.5);
@@ -197,6 +197,51 @@ describe('Bekannte Ereignisse', () => {
     expect(Math.abs(e.closestJd - jdOfDate('1979-03-05T12:00:00Z'))).toBeLessThan(0.5);
     expect(e.closestKm).toBeGreaterThan(340_000);
     expect(e.closestKm).toBeLessThan(360_000);
+  });
+});
+
+describe('Orbiter (M8.4)', () => {
+  /** Erste Periapsis (lokales Minimum des planetozentrischen Abstands, km) in den ersten 40 d der Begegnung */
+  const arrival = (id: string, body: string) => {
+    const e = entry(id).encounters.find((x) => x.body === body)!;
+    let best = { jd: e.start, km: Infinity };
+    for (let jd = e.start; jd <= e.start + 40; jd += 0.01) {
+      const km = norm(sampleTrack(track(id), jd)!.r) * AU_KM;
+      if (km < best.km) best = { jd, km };
+    }
+    return best;
+  };
+  it('Cassini: Ankunft an Saturn 2004-07-01 ± 1 d, eine Begegnung bis zum Datenende (2017)', () => {
+    expect(Math.abs(arrival('cassini', 'saturn').jd - jdOfDate('2004-07-01T03:00:00Z'))).toBeLessThan(1);
+    const e = entry('cassini').encounters.filter((x) => x.body === 'saturn');
+    expect(e).toHaveLength(1);
+    expect(e[0].end).toBe(entry('cassini').endJd);
+  });
+  it('Juno: Ankunft an Jupiter 2016-07-05 ± 1 d', () => {
+    expect(Math.abs(arrival('juno', 'jupiter').jd - jdOfDate('2016-07-05T03:00:00Z'))).toBeLessThan(1);
+  });
+  it('Start bei der Erde: erster Abschnitt, ebenso die Erd-Swing-bys (Cassini 1999, Juno 2013)', () => {
+    for (const id of ['cassini', 'juno']) expect(entry(id).encounters[0].body).toBe('earth');
+    expect(entry('cassini').encounters.some((x) => x.body === 'earth' && Math.abs(x.closestJd - jdOfDate('1999-08-18T04:00:00Z')) < 1)).toBe(true);
+    expect(entry('juno').encounters.some((x) => x.body === 'earth' && Math.abs(x.closestJd - jdOfDate('2013-10-09T19:21:00Z')) < 1)).toBe(true);
+  });
+  it('Vorbeiflug-Daten unter den Orbitern: Venus 1998/1999 und Jupiter 2000 bei Cassini', () => {
+    const c = entry('cassini').encounters;
+    expect(c.filter((x) => x.body === 'venus').map((x) => Math.floor(x.closestJd))).toEqual([2450930, 2451354]);
+    expect(c.some((x) => x.body === 'jupiter' && Math.abs(x.closestJd - jdOfDate('2000-12-30T00:00:00Z')) < 3)).toBe(true);
+  });
+  it('Datendichte: die ±60-d-Fenster enthalten höchstens 400 Stützpunkte (Lesbarkeit der Orbit-Spur)', () => {
+    for (const [id, body] of [['cassini', 'saturn'], ['juno', 'jupiter']] as const) {
+      const sec = track(id).sections.find((x) => x.frame === body)!;
+      let max = 0;
+      for (let k = 0, j = 0; k < sec.t.length; k++) {
+        while (sec.t[j] < sec.t[k] - 60) j++;
+        let n = 0;
+        for (let m = j; m < sec.t.length && sec.t[m] <= sec.t[k] + 60; m++) n++;
+        max = Math.max(max, n);
+      }
+      expect(max).toBeLessThanOrEqual(400);
+    }
   });
 });
 
