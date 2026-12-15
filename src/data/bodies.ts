@@ -79,7 +79,7 @@ export interface BodyData {
    */
   massRatio?: number;
   /**
-   * GM des Systems (inkl. Monde) in km³/s² (JPL DE440 / SSD Planetary Physical Parameters), nur Sonne, Planeten und Zwergplaneten (ADR 0005, M8.5).
+   * GM des Systems (inkl. Monde; Sonne: nur die Sonne) in km³/s² (JPL DE440 / SSD Planetary Physical Parameters), nur Sonne, Planeten und Zwergplaneten (ADR 0005, M8.5).
    * Quelle: Planeten und Sonne DE440; Pluto-System, Ceres, Eris nach SSD; Haumea (267) und Makemake (207) sind unsicher (± einige %).
    */
   gm?: number;

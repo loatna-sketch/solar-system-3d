@@ -15,7 +15,7 @@ export interface NBodyState {
   v: Float64Array;
 }
 
-/** Plummer-Glättung in AU */
+/** Plummer-Glättung in AU; gedacht für Körper-Körper-Paare (150 000 km), nicht für nahe Vorbeiflüge von Testkörpern */
 export const SOFTENING = 1e-3;
 /** Maximale Schrittweite in Tagen und maximale Schrittzahl je `advance` */
 export const MAX_STEP_DAYS = 0.1;
@@ -73,6 +73,8 @@ function accelerations(mu: number[], r: Float64Array, a: Float64Array): void {
   }
 }
 
+let scratch = new Float64Array(0);
+
 /**
  * Schreitet bis `targetJd` fort (auch rückwärts). n = ⌈|Δ|/0,1 d⌉ Schritte mit h = Δ/n; ab n > 400 genau 400 Schritte à ±0,1 d:
  * Die Sim hinkt dann nach, der Aufrufer setzt die Uhr auf `state.jd`. Verändert `state` und gibt es zurück.
@@ -84,7 +86,8 @@ export function advance(state: NBodyState, targetJd: number): NBodyState {
   const steps = Math.min(n, MAX_STEPS);
   const h = n <= MAX_STEPS ? delta / n : Math.sign(delta) * MAX_STEP_DAYS;
   const { mu, r, v } = state;
-  const a = new Float64Array(r.length);
+  if (scratch.length !== r.length) scratch = new Float64Array(r.length);
+  const a = scratch;
   accelerations(mu, r, a);
   for (let s = 0; s < steps; s++) {
     for (let i = 0; i < r.length; i++) {
@@ -137,5 +140,6 @@ export function angularMomentum(state: NBodyState): [number, number, number] {
 /** Position von Körper `id` relativ zur Sonne (AU) */
 export function heliocentricOf(state: NBodyState, id: string): [number, number, number] {
   const i = state.ids.indexOf(id), s = state.ids.indexOf('sun');
+  if (i < 0) throw new Error(`unbekannter Körper: ${id}`);
   return [0, 1, 2].map((k) => state.r[3 * i + k] - state.r[3 * s + k]) as [number, number, number];
 }
