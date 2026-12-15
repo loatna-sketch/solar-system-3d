@@ -155,3 +155,50 @@ describe('Masse (M8.7)', () => {
     expect(massLabel('Sonne', 0)).toBe('Sonne ×0');
   });
 });
+
+describe('Besucherstern (M8.8)', () => {
+  it('addVisitor: hasVisitor, Startort (−200, 15, 0) AU, zweiter Klick ersetzt', () => {
+    const s = createSandbox();
+    s.enter(JD0);
+    expect(s.hasVisitor).toBe(false);
+    s.addVisitor();
+    expect(s.hasVisitor).toBe(true);
+    const p = s.position('visitor');
+    expect(p[0]).toBeCloseTo(-200, 9);
+    expect(p[1]).toBeCloseTo(15, 9);
+    expect(s.speedKmS('visitor')).toBeCloseTo(20, 9);
+    s.step(createClock(JD0 + 30));
+    expect(s.position('visitor')[0]).toBeGreaterThan(-200 + 0.3);
+    const n = s.state!.ids.length;
+    s.addVisitor();
+    expect(s.state!.ids.length).toBe(n);
+    expect(s.position('visitor')[0]).toBeCloseTo(-200, 9);
+  });
+
+  it('Zurücksetzen und Datumssprung entfernen ihn; Masse-×1 bleibt für die übrigen', () => {
+    const s = createSandbox();
+    s.enter(JD0);
+    s.addVisitor();
+    s.stepMass('jupiter', 1);
+    s.reset();
+    expect(s.hasVisitor).toBe(false);
+    expect(s.massFactor('jupiter')).toBe(1);
+    s.addVisitor();
+    s.restart(JD0 + 10);
+    expect(s.hasVisitor).toBe(false);
+  });
+
+  it('ohne Sandbox: addVisitor wirft, hasVisitor false; Verlassen entfernt ihn', () => {
+    const s = createSandbox();
+    expect(s.hasVisitor).toBe(false);
+    expect(() => s.addVisitor()).toThrow();
+    s.enter(JD0);
+    s.addVisitor();
+    s.exit();
+    expect(s.hasVisitor).toBe(false);
+  });
+
+  it('der Besucher gehört nicht zu SANDBOX_IDS (nicht wählbar)', () => {
+    expect(SANDBOX_IDS.has('visitor')).toBe(false);
+  });
+});

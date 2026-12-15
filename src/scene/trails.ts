@@ -85,8 +85,8 @@ export interface TrailSet {
   group: THREE.Group;
   /** Punkte nachführen und die Linien aktualisieren; `positions` = heliozentrisch zur Sandbox-Sonne (AU) */
   update(jd: number, positions: ReadonlyMap<string, Vec3>, cfg: ScaleConfig, scaleStamp: number, anchor: Vec3): void;
-  /** Alle Spuren leeren (Neustart) */
-  clear(): void;
+  /** Alle Spuren leeren (Neustart), mit `id` nur die eine (Besucherstern ersetzt) */
+  clear(id?: string): void;
   /** Sichtbarkeit der Linien */
   setVisible(visible: boolean): void;
 }
@@ -141,8 +141,9 @@ export function createTrails(specs: TrailSpec[]): TrailSet {
         attr.needsUpdate = true;
       }
     },
-    clear() {
+    clear(id) {
       for (const t of trails) {
+        if (id !== undefined && t.spec.id !== id) continue;
         t.buffer.clear();
         t.dirty = true;
         t.line.geometry.setDrawRange(0, 0);

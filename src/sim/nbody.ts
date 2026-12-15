@@ -182,3 +182,53 @@ export function massFactorOf(state: NBodyState, id: string): number {
   if (i < 0) throw new Error(`unbekannter Körper: ${id}`);
   return state.factor[i];
 }
+
+/** Besucherstern (ADR 0005, M8.8) */
+export const VISITOR_ID = 'visitor';
+/** Startort heliozentrisch, ekliptikal (AU) */
+export const VISITOR_START_AU: readonly [number, number, number] = [-200, 15, 0];
+/** Startgeschwindigkeit relativ zur Sonne (km/s) */
+export const VISITOR_VELOCITY_KMS: readonly [number, number, number] = [20, 0, 0];
+
+/** Entfernt den Besucherstern, falls vorhanden */
+export function removeVisitor(state: NBodyState): void {
+  const i = state.ids.indexOf(VISITOR_ID);
+  if (i < 0) return;
+  state.ids.splice(i, 1);
+  state.mu.splice(i, 1);
+  state.baseMu.splice(i, 1);
+  state.factor.splice(i, 1);
+  const drop = (a: Float64Array) => {
+    const b = new Float64Array(a.length - 3);
+    b.set(a.subarray(0, 3 * i));
+    b.set(a.subarray(3 * i + 3), 3 * i);
+    return b;
+  };
+  state.r = drop(state.r);
+  state.v = drop(state.v);
+}
+
+/**
+ * Fügt den Besucherstern hinzu (1 M☉, Start heliozentrisch zur Sandbox-Sonne); ein vorhandener wird ersetzt.
+ * Der Gesamtimpuls ändert sich um μ·v des Sterns; der Schwerpunkt wird nicht nachgeführt (die Anzeige ist heliozentrisch).
+ */
+export function addVisitor(state: NBodyState): void {
+  removeVisitor(state);
+  const s = state.ids.indexOf('sun');
+  const n = state.ids.length;
+  const kms = SEC_PER_DAY / AU_KM;
+  const r = new Float64Array(3 * (n + 1));
+  const v = new Float64Array(3 * (n + 1));
+  r.set(state.r);
+  v.set(state.v);
+  for (let k = 0; k < 3; k++) {
+    r[3 * n + k] = state.r[3 * s + k] + VISITOR_START_AU[k];
+    v[3 * n + k] = state.v[3 * s + k] + VISITOR_VELOCITY_KMS[k] * kms;
+  }
+  state.ids.push(VISITOR_ID);
+  state.mu.push(MU_SUN);
+  state.baseMu.push(MU_SUN);
+  state.factor.push(1);
+  state.r = r;
+  state.v = v;
+}

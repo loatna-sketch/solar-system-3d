@@ -67,6 +67,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 | Maßstab komprimiert ↔ real (animiert, ~2 s) | `M` · Button im Panel |
 | Sandbox-Modus (N-Body statt Kepler: Sonne, Planeten, Zwergplaneten; Spuren, Zeit rückwärts reversibel; Datumssprung oder „Zurücksetzen“ = Neustart; Monde, Gürtel, Sonden und Bahnellipsen aus; Banner „Sandbox – fiktive Bahnen“; Verlassen = Kepler) | `N` · Button „Sandbox“ im Panel, „Zurücksetzen“ |
 | Sandbox: Masse des Fokus-Körpers ändern (×0 / 0,1 / 1 / 10 / 100 / 1000, Anzeige „Jupiter ×10“; Geschwindigkeit bleibt); Info-Panel zeigt Typ, Radius, Masse, Entfernung Sonne, Geschwindigkeit | Buttons − / + im Sandbox-Bereich des Zeitpanels |
+| Sandbox: Besucherstern (1 M☉, Sonnenmaterial, `#ffd27f`) aus (−200, 15, 0) AU mit 20 km/s hinzufügen; erneuter Klick ersetzt ihn, „Zurücksetzen“ entfernt ihn (nicht wählbar, Label „Besucherstern“) | Button „Besucherstern“ im Sandbox-Bereich des Zeitpanels |
 
 Panel unten rechts: Richtung, Geschwindigkeit (Echtzeit … 1 Jahr/s), Datumssprung, „Heute“.
 
@@ -82,7 +83,7 @@ Details, Plan-Status und automatische Läufe: [docs/ROADMAP.md](docs/ROADMAP.md)
 - [x] M5 Maßstab real ↔ komprimiert (Umschalter, animierter Übergang, Bahnlinien-Präzision per Anker)
 - [x] M6 Monde, Zwergplaneten, Asteroidengürtel
 - [x] M7 Info-Panel, Touch, Performance; Label-Verdeckung durch Ringe, Ring-Picking nur bei geladener Textur
-- [ ] M8 Raumsonden (Voyager, Pioneer, New Horizons, Cassini, Juno) und N-Body-Sandbox (ADR 0005; VSOP87 und WebXR gestrichen)
+- [x] M8 Raumsonden (Voyager, Pioneer, New Horizons, Cassini, Juno) und N-Body-Sandbox (ADR 0005; VSOP87 und WebXR gestrichen)
 
 ## Lizenz der Texturen
 

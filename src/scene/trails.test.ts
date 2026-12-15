@@ -79,4 +79,15 @@ describe('createTrails', () => {
     trails.clear();
     expect(line.geometry.drawRange.count).toBe(0);
   });
+
+  it('clear(id) leert nur die eine Spur (Besucherstern ersetzt)', () => {
+    const trails = createTrails([{ id: 'earth', color: '#4f8fd6', periodDays: 365.25 }, { id: 'visitor', color: '#ffd27f' }]);
+    const pos = new Map<string, Vec3>([['earth', [1, 0, 0]], ['visitor', [-200, 15, 0]]]);
+    trails.update(0, pos, COMPRESSED, 0, [0, 0, 0]);
+    const [earth, visitor] = trails.group.children as import('three').Line[];
+    expect(visitor.geometry.drawRange.count).toBe(2);
+    trails.clear('visitor');
+    expect(visitor.geometry.drawRange.count).toBe(0);
+    expect(earth.geometry.drawRange.count).toBe(2);
+  });
 });

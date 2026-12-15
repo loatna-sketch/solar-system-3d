@@ -64,9 +64,9 @@ import { createInfoPanel, encounterLabel, type CraftInfo } from './ui/infoPanel'
 import { createPanels } from './ui/panels';
 import { createTimeControls } from './ui/timeControls';
 import { isFormControl } from './ui/dom';
-import { MASS_LEVELS } from './sim/nbody';
+import { MASS_LEVELS, VISITOR_ID } from './sim/nbody';
 import { SANDBOX_IDS, createSandbox, createSandboxControls, massLabel } from './ui/sandbox';
-import { createTrails, keplerPeriodDays } from './scene/trails';
+import { createTrails, keplerPeriodDays, type TrailSpec } from './scene/trails';
 
 /** Bahnelemente driften langsam; Bahnlinien werden nach so vielen Tagen Abweichung neu berechnet */
 const ORBIT_REBUILD_DAYS = 50 * 365.25;
@@ -268,6 +268,15 @@ const asteroid = createAsteroidFocus(textures);
   focusTargets.set(target.id, target);
   sceneBodies.push({ data: asteroid.data, root: asteroid.root, target });
 }
+// Besucherstern (ADR 0005, M8.8): Sonnenmaterial, Radius der Sonne, nur in der Sandbox sichtbar; nicht wählbar (nicht in focusTargets/pickTargets)
+const sunData = allBodies.find((b) => b.id === 'sun')!;
+const VISITOR_DATA: BodyData = { ...sunData, id: VISITOR_ID, name: 'Besucherstern', color: '#ffd27f' };
+const visitor = createBody(VISITOR_DATA, textures);
+visitor.root.visible = false;
+scene.add(visitor.root);
+const visitorTarget: FocusTarget = { id: VISITOR_ID, object: visitor.root, radius: 0 };
+sceneBodies.push({ data: VISITOR_DATA, root: visitor.root, target: visitorTarget });
+
 /** Bahneintrag des Fokusobjekts; wird bei der ersten Auswahl in `orbiting` aufgenommen (vorher gäbe es keine Elemente) */
 let asteroidOrbit: OrbitingBody | null = null;
 /** Index des gewählten Asteroiden in `belt.data` */
@@ -311,6 +320,8 @@ interface LabelEntry {
   data: { id: string; type: BodyType | 'spacecraft'; radiusKm: number };
   /** Raumsonden: nur mit Abdeckung sichtbar */
   craft?: { active: boolean };
+  /** Besucherstern: nur sichtbar, solange er in der Sandbox existiert */
+  visitor?: boolean;
 }
 /** Labels, deren Anker hinter einem anderen Körper liegt, ausblenden (CSS-Labels kennen keinen Tiefenpuffer) */
 const labelEntries: LabelEntry[] = [...focusTargets.values()].flatMap((t) => {
@@ -350,14 +361,19 @@ function addLabelEntry(entry: LabelEntry): void {
   labelEntries.push(entry);
   labelRects.push({ x: 0, y: 0, w: 0, h: 0, priority: 0, visible: false });
 }
+{
+  const label = visitor.root.children.find((c): c is CSS2DObject => c instanceof CSS2DObject)!;
+  const others: Sphere[] = [...focusTargets.values()].map((o) => ({ center: o.object.position, get radius() { return o.radius; } }));
+  addLabelEntry({ root: visitor.root, label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: VISITOR_DATA, visitor: true });
+}
 function updateLabelVisibility(): void {
   const width = renderer.domElement.clientWidth;
   const height = renderer.domElement.clientHeight;
   const focusedId = cameraController.focused?.id;
-  labelEntries.forEach(({ root, label, others, ringsOthers, moon, data, craft }, i) => {
+  labelEntries.forEach(({ root, label, others, ringsOthers, moon, data, craft, visitor: isVisitor }, i) => {
     // Direkt aus Position und Skalierung (matrixWorld wird erst beim Rendern aktualisiert); root rotiert nicht
     labelAnchor.copy(label.position).multiply(root.scale).add(root.position);
-    const visible = (!sandbox.active || SANDBOX_IDS.has(data.id)) && (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && (!craft || craft.active) && !isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers);
+    const visible = (isVisitor ? sandbox.hasVisitor : !sandbox.active || SANDBOX_IDS.has(data.id)) && (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && (!craft || craft.active) && !isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers);
     const rect = labelRects[i];
     rect.visible = visible;
     label.visible = visible;
@@ -391,6 +407,15 @@ function updatePositions(): void {
     for (const id of SANDBOX_IDS) positions.set(id, sandbox.position(id));
     for (const { id, root } of orbiting) if (SANDBOX_IDS.has(id)) root.position.set(...toScene(positions.get(id)!, scaleCfg));
     for (const m of moons) m.root.position.copy(m.parentRoot.position); // ausgeblendete Monde: im Elternkörper, damit sie nichts verdecken
+    if (sandbox.hasVisitor) {
+      const p = sandbox.position(VISITOR_ID);
+      positions.set(VISITOR_ID, p);
+      visitor.root.position.set(...toScene(p, scaleCfg));
+      visitor.root.visible = true;
+    } else {
+      positions.delete(VISITOR_ID);
+      visitor.root.visible = false;
+    }
     return;
   }
   heliocentricPositions(allBodies, clock.jd, positions); // Map und Vektoren werden wiederverwendet
@@ -700,7 +725,8 @@ scaleToggle.setReal(false);
 const trails = createTrails(
   allBodies
     .filter((b) => SANDBOX_IDS.has(b.id) && b.orbit) // die Sonne ruht im Ursprung der Anzeige
-    .map((b) => ({ id: b.id, color: b.color, periodDays: keplerPeriodDays(b.orbit!.a[0]) })),
+    .map((b): TrailSpec => ({ id: b.id, color: b.color, periodDays: keplerPeriodDays(b.orbit!.a[0]) }))
+    .concat([{ id: VISITOR_ID, color: VISITOR_DATA.color }]),
 );
 scene.add(trails.group);
 
@@ -708,6 +734,7 @@ scene.add(trails.group);
 function applySandboxVisibility(): void {
   const on = sandbox.active;
   for (const { data, root } of sceneBodies) if (root !== asteroid.root) root.visible = !on || SANDBOX_IDS.has(data.id);
+  visitor.root.visible = on && sandbox.hasVisitor;
   for (const o of orbiting) if (o.line !== asteroid.line) o.line.visible = !on;
   if (belt) belt.points.visible = !on;
   if (spacecraft) spacecraft.group.visible = !on;
@@ -744,6 +771,11 @@ const sandboxControls = createSandboxControls(
   (dir) => {
     const id = cameraController.focused?.id;
     if (id && SANDBOX_IDS.has(id)) sandbox.stepMass(id, dir);
+  },
+  () => {
+    sandbox.addVisitor(); // zweiter Klick ersetzt den ersten
+    trails.clear(VISITOR_ID);
+    updatePositions();
   },
 );
 
