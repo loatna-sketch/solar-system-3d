@@ -63,6 +63,12 @@ body {
   gap: 6px;
 }
 
+.tc-mass {
+  align-self: center;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
 #time-controls button,
 #time-controls select,
 #time-controls input {

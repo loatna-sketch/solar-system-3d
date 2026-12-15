@@ -64,7 +64,8 @@ import { createInfoPanel, encounterLabel, type CraftInfo } from './ui/infoPanel'
 import { createPanels } from './ui/panels';
 import { createTimeControls } from './ui/timeControls';
 import { isFormControl } from './ui/dom';
-import { SANDBOX_IDS, createSandbox, createSandboxControls } from './ui/sandbox';
+import { MASS_LEVELS } from './sim/nbody';
+import { SANDBOX_IDS, createSandbox, createSandboxControls, massLabel } from './ui/sandbox';
 import { createTrails, keplerPeriodDays } from './scene/trails';
 
 /** Bahnelemente driften langsam; Bahnlinien werden nach so vielen Tagen Abweichung neu berechnet */
@@ -740,6 +741,10 @@ const sandboxControls = createSandboxControls(
     updatePositions();
   },
   isFormControl,
+  (dir) => {
+    const id = cameraController.focused?.id;
+    if (id && SANDBOX_IDS.has(id)) sandbox.stepMass(id, dir);
+  },
 );
 
 /**
@@ -828,6 +833,21 @@ function updateInfoPanel(): void {
   }
 }
 
+/** Sandbox (M8.7): Info-Panel und Masse-Zeile für den Fokus-Körper (Planet, Zwergplanet oder Sonne) */
+function updateSandboxInfo(): void {
+  const id = cameraController.focused?.id;
+  const body = id && SANDBOX_IDS.has(id) ? allBodies.find((b) => b.id === id) : undefined;
+  if (!body) {
+    infoPanel.updateSandbox(null, null);
+    sandboxControls.setMass(null, false, false);
+    return;
+  }
+  const k = sandbox.massFactor(body.id);
+  const p = sandbox.position(body.id);
+  infoPanel.updateSandbox(body, { massFactor: k, sunAu: Math.hypot(p[0], p[1], p[2]), speedKmS: sandbox.speedKmS(body.id) });
+  sandboxControls.setMass(massLabel(body.name, k), k > MASS_LEVELS[0], k < MASS_LEVELS[MASS_LEVELS.length - 1]);
+}
+
 // --- Hauptschleife ---------------------------------------------------------------------------
 
 let lastFrameMs: number | undefined;
@@ -867,7 +887,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   else camera.lookAt(controls.target);
 
   timeControls.update();
-  if (sandbox.active) infoPanel.update(null, positions, allBodies); // Info-Panel ist in der Sandbox aus (bis M8.7)
+  if (sandbox.active) updateSandboxInfo();
   else updateInfoPanel();
   updateMoons();
   updateLabelVisibility();
