@@ -5,7 +5,7 @@ import { heliocentricPosition } from '../sim/kepler';
 import { heliocentricPositions } from '../sim/system';
 import { dateToJd } from '../sim/time';
 import { COMPRESSED, toScene } from '../scale';
-import { SANDBOX_IDS, createSandbox, isSandboxKey } from './sandbox';
+import { SANDBOX_IDS, createSandbox, isSandboxKey, massLabel } from './sandbox';
 
 const JD0 = dateToJd(new Date('2000-01-01T12:00:00Z'));
 const key = (k: string, o: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; repeat: boolean }> = {}) => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, repeat: false, ...o });
@@ -117,5 +117,41 @@ describe('Taste N', () => {
     expect(isSandboxKey(key('n', { altKey: true }), false)).toBe(false);
     expect(isSandboxKey(key('n', { repeat: true }), false)).toBe(false);
     expect(isSandboxKey(key('m'), false)).toBe(false);
+  });
+});
+
+describe('Masse (M8.7)', () => {
+  it('stepMass: Stufen, Grenzen, Geschwindigkeit bleibt, Zurücksetzen und Datumssprung stellen ×1 wieder her', () => {
+    const s = createSandbox();
+    s.enter(JD0);
+    const v0 = s.speedKmS('jupiter');
+    expect(s.massFactor('jupiter')).toBe(1);
+    expect(s.stepMass('jupiter', 1)).toBe(10);
+    expect(s.massFactor('jupiter')).toBe(10);
+    expect(s.speedKmS('jupiter')).toBe(v0);
+    for (let i = 0; i < 10; i++) s.stepMass('jupiter', 1);
+    expect(s.massFactor('jupiter')).toBe(1000);
+    for (let i = 0; i < 10; i++) s.stepMass('jupiter', -1);
+    expect(s.massFactor('jupiter')).toBe(0);
+    s.stepMass('jupiter', 1);
+    s.reset();
+    expect(s.massFactor('jupiter')).toBe(1);
+    s.stepMass('saturn', 1);
+    s.restart(JD0 + 10);
+    expect(s.massFactor('saturn')).toBe(1);
+  });
+
+  it('Jupiter-Geschwindigkeit ≈ 13 km/s; ohne Sandbox wirft stepMass', () => {
+    const s = createSandbox();
+    expect(() => s.stepMass('jupiter', 1)).toThrow();
+    s.enter(JD0);
+    expect(s.speedKmS('jupiter')).toBeGreaterThan(12.5);
+    expect(s.speedKmS('jupiter')).toBeLessThan(13.8);
+  });
+
+  it('massLabel: „Jupiter ×10“, „Erde ×0,1“', () => {
+    expect(massLabel('Jupiter', 10)).toBe('Jupiter ×10');
+    expect(massLabel('Erde', 0.1)).toBe('Erde ×0,1');
+    expect(massLabel('Sonne', 0)).toBe('Sonne ×0');
   });
 });

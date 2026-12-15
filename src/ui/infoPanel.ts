@@ -3,6 +3,7 @@ import type { Vec3 } from '../sim/kepler';
 import { AU_KM } from '../scale';
 import { jdToDate } from '../sim/time';
 import { el } from './dom';
+import { formatFactor } from './format';
 
 export interface InfoRow {
   /** Stabiler Schlüssel (`sun` = Entfernung zur Sonne, für die Handy-Leiste) */
@@ -73,6 +74,31 @@ export function craftRows(c: CraftInfo): InfoRow[] {
 /** Begegnungs-Button: „Jupiter · 05.03.1979 · 349 000 km“ (Datum und Abstand der größten Annäherung) */
 export function encounterLabel(bodyName: string, closestJd: number, closestKm: number): string {
   return `${bodyName} · ${formatDate(closestJd)} · ${formatSig(closestKm)} km`;
+}
+
+/** Daten des Fokus-Körpers in der Sandbox (M8.7): aus der N-Body-Sim, nicht aus Kepler */
+export interface SandboxInfo {
+  /** Massefaktor k */
+  massFactor: number;
+  /** Entfernung zur Sandbox-Sonne (AU) */
+  sunAu: number;
+  /** Geschwindigkeit relativ zur Sandbox-Sonne (km/s) */
+  speedKmS: number;
+}
+
+/** Zeilen des Info-Panels in der Sandbox: Typ, Radius, Masse ×k, Entfernung Sonne, Geschwindigkeit; ohne Umlaufzeit und a/e/i. Sonne: nur Typ, Radius, Masse. */
+export function sandboxRows(body: BodyData, s: SandboxInfo): InfoRow[] {
+  const rows: InfoRow[] = [
+    { key: 'type', label: 'Typ', value: TYPE_LABEL[body.type] },
+    { key: 'radius', label: 'Radius', value: `${formatSig(body.radiusKm, 4)} km` },
+    { key: 'mass', label: 'Masse', value: `×${formatFactor(s.massFactor)}` },
+  ];
+  if (body.type === 'star') return rows;
+  rows.push(
+    { key: 'sun', label: 'Entfernung Sonne', value: formatDistance(s.sunAu) },
+    { key: 'speed', label: 'Geschwindigkeit', value: `${formatSig(s.speedKmS)} km/s` },
+  );
+  return rows;
 }
 
 const dist = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -148,6 +174,8 @@ export function infoRows(
 export interface InfoPanel {
   /** Fokus-Körper (`null` = Übersicht, Panel verborgen) */
   update(body: BodyData | null, positions: ReadonlyMap<string, Vec3>, bodies: readonly BodyData[], asteroid?: AsteroidInfo): void;
+  /** Fokus-Körper in der Sandbox (statt `update`); `null` verbirgt das Panel */
+  updateSandbox(body: BodyData | null, info: SandboxInfo | null): void;
   /** Fokus-Raumsonde (statt `update`); `null` verbirgt das Panel */
   updateCraft(craft: CraftInfo | null): void;
 }
@@ -215,6 +243,9 @@ export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => 
     update(body, positions, bodies, asteroid) {
       const id = body ? (asteroid ? `asteroid:${asteroid.num}` : body.id) : null;
       show(id, body ? infoTitle(body, asteroid) : '', body ? infoRows(body, positions, bodies, asteroid) : []);
+    },
+    updateSandbox(body, info) {
+      show(body && info ? `sandbox:${body.id}` : null, body?.name ?? '', body && info ? sandboxRows(body, info) : []);
     },
     updateCraft(craft) {
       const id = craft ? `craft:${craft.id}` : null;

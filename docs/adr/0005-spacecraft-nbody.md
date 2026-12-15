@@ -114,6 +114,7 @@
 - **Masse (M8.7):** Stufen ×0, ×0,1, ×1, ×10, ×100, ×1000 für den Fokus-Körper (Buttons −/+ im Sandbox-Bereich des Zeitpanels, Anzeige
   „Jupiter ×10“). Die Geschwindigkeit bleibt unverändert. Info-Panel in der Sandbox: Typ, Radius, „Masse ×k“, Entfernung zur Sonne,
   Geschwindigkeit (km/s); keine Umlaufzeit und kein a/e/i.
+- **Umsetzung (M8.7):** Auch die Sonne ist Fokus-Körper mit den Stufen. Bei Sonne ×10 und höher fallen innere Planeten auf Bahnen, die der feste Schritt 0,1 d nicht auflöst (Merkur-Perihel ≈ 0,02 AU bei ≈ 1,7 AU/d): Integratorartefakte statt Physik, bewusst nicht begrenzt (YAGNI). Nach einer Massenänderung ist Σμv ≠ 0, der Schwerpunkt driftet (Jupiter ×1000 ≈ 6 km/s); die Anzeige ist heliozentrisch und davon unberührt. Gemessen: Jupiter ×1000 hält Abstand Sonne–Jupiter über 50 a bei 1,82–4,93 AU (Jahresproben).
 - **Besucherstern (M8.8):** Ein Button fügt einen Stern hinzu (1 M☉, Radius und Material der Sonne, Farbe `#ffd27f`, Label „Besucherstern“).
   Start heliozentrisch (−200, 15, 0) AU ekliptikal, v = (+20 km/s, 0, 0). Ein erneuter Klick ersetzt ihn, „Zurücksetzen“ entfernt ihn. Er erreicht
   das Planetensystem nach ≈ 45 a (45 s bei „1 Jahr/s“).

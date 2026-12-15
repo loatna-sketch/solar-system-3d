@@ -8,8 +8,12 @@ import { AU_KM, heliocentricState } from './kepler';
 export interface NBodyState {
   jd: number;
   ids: string[];
-  /** GM in AU³/d² */
+  /** GM in AU³/d² (aktuell, = baseMu · factor) */
   mu: number[];
+  /** GM der Körper in AU³/d² mit Faktor 1 */
+  baseMu: number[];
+  /** Massefaktor je Körper (Sandbox, M8.7); Start 1 */
+  factor: number[];
   /** Position (AU) und Geschwindigkeit (AU/d), je Körper 3 Werte, baryzentrisch */
   r: Float64Array;
   v: Float64Array;
@@ -54,7 +58,7 @@ export function createState(jd: number): NBodyState {
       v[3 * i + k] -= cv / total;
     }
   }
-  return { jd, ids: list.map((b) => b.id), mu, r, v };
+  return { jd, ids: list.map((b) => b.id), mu, baseMu: [...mu], factor: list.map(() => 1), r, v };
 }
 
 function accelerations(mu: number[], r: Float64Array, a: Float64Array): void {
@@ -123,7 +127,7 @@ export function momentum(state: NBodyState): [number, number, number] {
   return p;
 }
 
-/** Gesamtdrehimpuls (Σ μ·r × v) um den Ursprung (= Schwerpunkt) */
+/** Gesamtdrehimpuls (Σ μ·r × v) um den Ursprung (= Schwerpunkt beim Start; nach einer Massenänderung in der Sandbox driftet der Schwerpunkt, Σμv ≠ 0) */
 export function angularMomentum(state: NBodyState): [number, number, number] {
   const L: [number, number, number] = [0, 0, 0];
   const { r, v } = state;
@@ -142,4 +146,39 @@ export function heliocentricOf(state: NBodyState, id: string): [number, number, 
   const i = state.ids.indexOf(id), s = state.ids.indexOf('sun');
   if (i < 0) throw new Error(`unbekannter Körper: ${id}`);
   return [0, 1, 2].map((k) => state.r[3 * i + k] - state.r[3 * s + k]) as [number, number, number];
+}
+
+/** Geschwindigkeit von Körper `id` relativ zur Sonne (AU/d) */
+export function heliocentricVelocityOf(state: NBodyState, id: string): [number, number, number] {
+  const i = state.ids.indexOf(id), s = state.ids.indexOf('sun');
+  if (i < 0) throw new Error(`unbekannter Körper: ${id}`);
+  return [0, 1, 2].map((k) => state.v[3 * i + k] - state.v[3 * s + k]) as [number, number, number];
+}
+
+/** Stufen des Massefaktors in der Sandbox (ADR 0005, M8.7) */
+export const MASS_LEVELS: readonly number[] = [0, 0.1, 1, 10, 100, 1000];
+
+/** Nächste Stufe (`dir` = ±1) ausgehend von `k`; an den Enden (×0, ×1000) bleibt sie stehen. Ein Wert zwischen den Stufen rastet zuerst ein. */
+export function stepMassLevel(k: number, dir: 1 | -1): number {
+  let i = 0;
+  for (let j = 1; j < MASS_LEVELS.length; j++) {
+    if (Math.abs(MASS_LEVELS[j] - k) < Math.abs(MASS_LEVELS[i] - k)) i = j;
+  }
+  return MASS_LEVELS[Math.min(MASS_LEVELS.length - 1, Math.max(0, i + dir))];
+}
+
+/** Setzt den Massefaktor von Körper `id` (auf [0, 1000] begrenzt); Orte und Geschwindigkeiten bleiben unverändert. */
+export function setMassFactor(state: NBodyState, id: string, k: number): void {
+  const i = state.ids.indexOf(id);
+  if (i < 0) throw new Error(`unbekannter Körper: ${id}`);
+  const f = Math.min(MASS_LEVELS[MASS_LEVELS.length - 1], Math.max(0, k));
+  state.factor[i] = f;
+  state.mu[i] = state.baseMu[i] * f;
+}
+
+/** Massefaktor von Körper `id` */
+export function massFactorOf(state: NBodyState, id: string): number {
+  const i = state.ids.indexOf(id);
+  if (i < 0) throw new Error(`unbekannter Körper: ${id}`);
+  return state.factor[i];
 }

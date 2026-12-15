@@ -1,7 +1,11 @@
 import { bodies } from '../data/bodies';
 import type { Clock } from '../sim/clock';
-import { advance, createState, heliocentricOf, type NBodyState } from '../sim/nbody';
+import { AU_KM } from '../sim/kepler';
+import {
+  advance, createState, heliocentricOf, heliocentricVelocityOf, massFactorOf, setMassFactor, stepMassLevel, type NBodyState,
+} from '../sim/nbody';
 import { el } from './dom';
+import { formatFactor } from './format';
 
 /** Körper der Sandbox (Sonne, Planeten, Zwergplaneten mit GM); alles andere (Monde, Gürtel, Sonden) ist dort aus */
 export const SANDBOX_IDS: ReadonlySet<string> = new Set(bodies.filter((b) => b.gm !== undefined).map((b) => b.id));
@@ -28,6 +32,17 @@ export interface Sandbox {
   step(clock: Clock): boolean;
   /** Position von Körper `id` relativ zur Sandbox-Sonne (AU) */
   position(id: string): [number, number, number];
+  /** Geschwindigkeit von Körper `id` relativ zur Sandbox-Sonne (km/s) */
+  speedKmS(id: string): number;
+  /** Massefaktor von Körper `id` (Start 1) */
+  massFactor(id: string): number;
+  /** Massefaktor eine Stufe hoch (+1) oder runter (−1); gibt den neuen Faktor zurück. Die Geschwindigkeit bleibt. */
+  stepMass(id: string, dir: 1 | -1): number;
+}
+
+/** Anzeige „Jupiter ×10“ (Faktor mit deutschem Komma) */
+export function massLabel(name: string, k: number): string {
+  return `${name} ×${formatFactor(k)}`;
 }
 
 export function createSandbox(): Sandbox {
@@ -69,6 +84,21 @@ export function createSandbox(): Sandbox {
       if (!state) throw new Error('Sandbox nicht aktiv');
       return heliocentricOf(state, id);
     },
+    speedKmS(id) {
+      if (!state) throw new Error('Sandbox nicht aktiv');
+      const v = heliocentricVelocityOf(state, id);
+      return (Math.hypot(v[0], v[1], v[2]) * AU_KM) / 86400;
+    },
+    massFactor(id) {
+      if (!state) throw new Error('Sandbox nicht aktiv');
+      return massFactorOf(state, id);
+    },
+    stepMass(id, dir) {
+      if (!state) throw new Error('Sandbox nicht aktiv');
+      const k = stepMassLevel(massFactorOf(state, id), dir);
+      setMassFactor(state, id, k);
+      return k;
+    },
   };
 }
 
@@ -82,9 +112,12 @@ export interface SandboxControls {
   setActive(active: boolean): void;
   /** Sim hinkt der Uhr nach (Schrittdeckel): Banner sagt es */
   setLagging(lagging: boolean): void;
+  /** Masse-Zeile: `label` („Jupiter ×10“) oder `null` ohne Fokus-Körper; `canDec`/`canInc` sperren die Buttons an den Enden */
+  setMass(label: string | null, canDec: boolean, canInc: boolean): void;
 }
 
 const BANNER = 'Sandbox – fiktive Bahnen';
+const NO_FOCUS = 'Masse: Körper wählen';
 
 /** Button „Sandbox“ + „Zurücksetzen“ im Zeitpanel (wie scaleToggle.ts), Taste N und Banner oben mittig */
 export function createSandboxControls(
@@ -92,12 +125,21 @@ export function createSandboxControls(
   onToggle: () => void,
   onReset: () => void,
   isForm: (target: EventTarget | null) => boolean,
+  onMass: (dir: 1 | -1) => void = () => {},
 ): SandboxControls {
   const toggle = el('button', { type: 'button', textContent: 'Sandbox', title: 'Sandbox-Modus (Taste N)' });
   const reset = el('button', { type: 'button', textContent: 'Zurücksetzen', title: 'Sandbox neu starten ab Eintrittsdatum', hidden: true });
   const row = el('div', { className: 'tc-row' });
   row.append(toggle, reset);
-  root.append(row);
+  const dec = el('button', { type: 'button', textContent: '−', title: 'Masse des Fokus-Körpers eine Stufe kleiner' });
+  const inc = el('button', { type: 'button', textContent: '+', title: 'Masse des Fokus-Körpers eine Stufe größer' });
+  const massLabelEl = el('span', { className: 'tc-mass', textContent: NO_FOCUS });
+  const massRow = el('div', { className: 'tc-row', hidden: true });
+  massRow.append(dec, massLabelEl, inc);
+  root.append(row, massRow);
+  dec.disabled = inc.disabled = true;
+  dec.addEventListener('click', () => onMass(-1));
+  inc.addEventListener('click', () => onMass(1));
   const banner = el('div', { className: 'sandbox-banner', textContent: BANNER, hidden: true });
   document.body.append(banner);
 
@@ -109,10 +151,16 @@ export function createSandboxControls(
 
   return {
     setActive(active) {
-      banner.hidden = reset.hidden = !active;
+      banner.hidden = reset.hidden = massRow.hidden = !active;
       toggle.classList.toggle('active', active);
       toggle.setAttribute('aria-pressed', String(active));
       if (!active) banner.textContent = BANNER;
+    },
+    setMass(label, canDec, canInc) {
+      const text = label ?? NO_FOCUS;
+      if (massLabelEl.textContent !== text) massLabelEl.textContent = text;
+      dec.disabled = label === null || !canDec;
+      inc.disabled = label === null || !canInc;
     },
     setLagging(lagging) {
       const text = lagging ? `${BANNER} (Zeit gedrosselt)` : BANNER;

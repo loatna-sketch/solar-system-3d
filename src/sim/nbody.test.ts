@@ -3,7 +3,8 @@ import { bodies } from '../data/bodies';
 import { JD_J2000 } from './time';
 import { AU_KM, heliocentricPosition, heliocentricState, type Vec3 } from './kepler';
 import {
-  MAX_STEPS, MAX_STEP_DAYS, MU_SUN, advance, angularMomentum, createState, energy, heliocentricOf, momentum,
+  MASS_LEVELS, MAX_STEPS, MAX_STEP_DAYS, MU_SUN, advance, angularMomentum, createState, energy, heliocentricOf, heliocentricVelocityOf,
+  massFactorOf, momentum, setMassFactor, stepMassLevel,
   type NBodyState,
 } from './nbody';
 
@@ -51,7 +52,7 @@ describe('nbody', () => {
     const mu = [MU_SUN, 1e-12];
     const a = 1, T = (2 * Math.PI) / Math.sqrt(MU_SUN / a ** 3);
     const state: NBodyState = {
-      jd: 0, ids: ['sun', 'p'], mu,
+      jd: 0, ids: ['sun', 'p'], mu, baseMu: [...mu], factor: [1, 1],
       r: new Float64Array([0, 0, 0, a, 0, 0]), v: new Float64Array([0, 0, 0, 0, Math.sqrt((MU_SUN + 1e-12) / a), 0]),
     };
     run(state, T);
@@ -121,5 +122,79 @@ describe('nbody', () => {
     const r = s.r.slice();
     advance(s, s.jd);
     expect(s.r).toEqual(r);
+  });
+});
+
+describe('Massefaktor (M8.7)', () => {
+  it('Stufen ×0 … ×1000: kein Wert unter ×0 oder über ×1000', () => {
+    expect(MASS_LEVELS).toEqual([0, 0.1, 1, 10, 100, 1000]);
+    expect(stepMassLevel(1, 1)).toBe(10);
+    expect(stepMassLevel(1, -1)).toBe(0.1);
+    expect(stepMassLevel(0.1, -1)).toBe(0);
+    expect(stepMassLevel(0, -1)).toBe(0);
+    expect(stepMassLevel(1000, 1)).toBe(1000);
+    let k = 1;
+    for (let i = 0; i < 20; i++) k = stepMassLevel(k, 1);
+    expect(k).toBe(1000);
+    for (let i = 0; i < 20; i++) k = stepMassLevel(k, -1);
+    expect(k).toBe(0);
+    expect(stepMassLevel(3, 1)).toBe(10); // zwischen den Stufen: erst einrasten (3 → 1), dann eine Stufe
+  });
+
+  it('setMassFactor skaliert μ und klemmt auf [0, 1000]; Ort und Geschwindigkeit bleiben', () => {
+    const s = createState(JD_J2000);
+    const i = s.ids.indexOf('jupiter');
+    const base = s.mu[i], r = s.r.slice(), v = s.v.slice();
+    setMassFactor(s, 'jupiter', 10);
+    expect(s.mu[i]).toBeCloseTo(10 * base, 18);
+    expect(massFactorOf(s, 'jupiter')).toBe(10);
+    setMassFactor(s, 'jupiter', 5000);
+    expect(massFactorOf(s, 'jupiter')).toBe(1000);
+    setMassFactor(s, 'jupiter', -3);
+    expect(s.mu[i]).toBe(0);
+    expect(s.r).toEqual(r);
+    expect(s.v).toEqual(v);
+    expect(massFactorOf(s, 'saturn')).toBe(1);
+    expect(() => setMassFactor(s, 'xyz', 2)).toThrow();
+  });
+
+  it('heliocentricVelocityOf: Erde ≈ 29,8 km/s', () => {
+    const s = createState(JD_J2000);
+    const v = heliocentricVelocityOf(s, 'earth');
+    expect((Math.hypot(v[0], v[1], v[2]) * AU_KM) / 86400).toBeGreaterThan(29);
+    expect((Math.hypot(v[0], v[1], v[2]) * AU_KM) / 86400).toBeLessThan(30.6);
+  });
+
+  it('Jupiter ×1000 (≈ 1 M☉): Sonne–Jupiter bleibt 50 a lang beschränkt (Doppelstern), ×1 zum Vergleich', () => {
+    const run50 = (k: number) => {
+      const s = createState(JD_J2000);
+      setMassFactor(s, 'jupiter', k);
+      let min = Infinity, max = 0;
+      for (let y = 1; y <= 50; y++) {
+        run(s, JD_J2000 + y * YEAR);
+        const d = norm(heliocentricOf(s, 'jupiter'));
+        min = Math.min(min, d);
+        max = Math.max(max, d);
+      }
+      return { min, max };
+    };
+    const m = run50(1000);
+    console.log(`Jupiter ×1000, 50 a (Jahresproben): ${m.min.toFixed(2)}–${m.max.toFixed(2)} AU`);
+    expect(m.min).toBeGreaterThan(0.5);
+    expect(m.max).toBeLessThan(10);
+    const n = run50(1);
+    expect(n.min).toBeGreaterThan(4.9);
+    expect(n.max).toBeLessThan(5.5);
+  }, 60_000);
+
+  it('Sonne ×0: Neptun fliegt (fast) geradlinig, alles bleibt endlich', () => {
+    const s = createState(JD_J2000);
+    setMassFactor(s, 'sun', 0);
+    const i = s.ids.indexOf('neptune');
+    const r0 = [0, 1, 2].map((k) => s.r[3 * i + k]), v0 = [0, 1, 2].map((k) => s.v[3 * i + k]);
+    run(s, JD_J2000 + 100);
+    expect(Array.from(s.r).every(Number.isFinite)).toBe(true);
+    // ohne Sonne wirken nur die kleinen Planeten: Abweichung von der Geraden < 1e-3 AU nach 100 d
+    for (let k = 0; k < 3; k++) expect(Math.abs(s.r[3 * i + k] - (r0[k] + v0[k] * 100))).toBeLessThan(1e-3);
   });
 });

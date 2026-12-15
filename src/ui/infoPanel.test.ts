@@ -5,7 +5,7 @@ import { JD_J2000 } from '../sim/time';
 import { asteroidRadiusKm } from '../sim/belt';
 import { readFileSync } from 'node:fs';
 import { lightTimeHours, spacecraftPosition, spacecraftSpeedKmS, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
-import { craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle } from './infoPanel';
+import { craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle, sandboxRows } from './infoPanel';
 
 const positions = heliocentricPositions(bodies, JD_J2000);
 const byId = (id: string) => bodies.find((b) => b.id === id)!;
@@ -112,5 +112,22 @@ describe('Info-Zeilen einer Raumsonde (M8.3)', () => {
   it('Begegnungszeile: „Jupiter · 05.03.1979 · 349 000 km“', () => {
     expect(encounterLabel('Jupiter', Date.parse('1979-03-05T12:00:00Z') / 86_400_000 + 2440587.5, 348_650)).toBe(`Jupiter · 05.03.1979 · 349${NB}000 km`);
     expect(formatDate(2451545)).toBe('01.01.2000');
+  });
+});
+
+describe('Info-Zeilen in der Sandbox (M8.7)', () => {
+  it('Planet: Typ, Radius, Masse ×k, Entfernung Sonne, Geschwindigkeit – ohne Umlaufzeit und a/e/i', () => {
+    const rows = sandboxRows(byId('jupiter'), { massFactor: 10, sunAu: 5.2, speedKmS: 13.07 });
+    expect(rows.map((r) => r.key)).toEqual(['type', 'radius', 'mass', 'sun', 'speed']);
+    const r = Object.fromEntries(rows.map((x) => [x.key, x.value]));
+    expect(r.type).toBe('Planet');
+    expect(r.mass).toBe('×10');
+    expect(r.sun).toBe('5,20 AU');
+    expect(r.speed).toBe('13,1 km/s');
+    for (const k of ['period', 'a', 'e', 'i', 'day', 'earth']) expect(r[k]).toBeUndefined();
+  });
+  it('Masse ×0,1 mit Komma; Sonne nur Typ, Radius, Masse', () => {
+    expect(sandboxRows(byId('earth'), { massFactor: 0.1, sunAu: 1, speedKmS: 29.8 }).find((x) => x.key === 'mass')!.value).toBe('×0,1');
+    expect(sandboxRows(byId('sun'), { massFactor: 1, sunAu: 0, speedKmS: 0 }).map((x) => x.key)).toEqual(['type', 'radius', 'mass']);
   });
 });
