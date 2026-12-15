@@ -271,7 +271,7 @@ for (const sc of list) {
   sizes.push([sc.id, text.length]);
   index.push({ id: sc.id, name: sc.name, horizons: sc.horizons, startJd: jd6(startMin), endJd: jd6(endMin), encounters: meta });
 
-  // 3. Fixture: 12 Zeitpunkte außerhalb des Datensatzes (je Begegnung ±2 h um die größte Annäherung, Rest gleichmäßig)
+  // 3. Fixture: 12 Zeitpunkte außerhalb des Datensatzes (je Begegnung ±2 h um die größte Annäherung, Rest gleichmäßig, lange Begegnungen + 4)
   const off = 17 / MIN_PER_DAY; // krumme Minute → nie auf dem Raster
   const times = [];
   for (const e of meta) {
@@ -281,6 +281,8 @@ for (const sc of list) {
   const lo = jdOf(startMin) + 1 / 24;
   const hi = jdOf(endMin) - 1 / 24;
   for (let k = times.length - 1; k >= 0; k--) if (times[k] < lo || times[k] > hi) times.splice(k, 1);
+  // Orbiter: lange Begegnungsabschnitte (> 1 a) bekommen 4 weitere gleichverteilte Proben (nicht auf dem 10-min-Raster)
+  for (const e of meta) if (e.end - e.start > 365) for (let k = 1; k <= 4; k++) times.push(e.start + (k / 5) * (e.end - e.start) + off * 3);
   const rest = 12 - times.length;
   for (let k = 0; k < rest; k++) times.push(jdOf(startMin) + ((k + 0.5) / rest) * (jdOf(endMin) - jdOf(startMin)) + off * 7);
   times.sort((a, b) => a - b);

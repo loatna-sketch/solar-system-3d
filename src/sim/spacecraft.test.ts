@@ -89,8 +89,12 @@ describe('Dateien', () => {
 });
 
 describe('Fixture (roh, ohne Anschluss)', () => {
-  it('hat 12 Zeitpunkte je Sonde', () => {
-    for (const s of index.spacecraft) expect(fixture.samples.filter((x) => x.id === s.id)).toHaveLength(12);
+  it('hat mindestens 12 Zeitpunkte je Sonde, Orbiter-Tour (> 1 a) mit ≥ 4 Proben', () => {
+    for (const s of index.spacecraft) expect(fixture.samples.filter((x) => x.id === s.id).length).toBeGreaterThanOrEqual(12);
+    for (const [id, body] of [['cassini', 'saturn'], ['juno', 'jupiter']] as const) {
+      const e = entry(id).encounters.find((x) => x.body === body)!;
+      expect(fixture.samples.filter((x) => x.id === id && x.jd >= e.start && x.jd <= e.end).length).toBeGreaterThanOrEqual(4);
+    }
   });
   it.each(fixture.samples.map((s, i) => [`${s.id} @ ${s.jd} (${s.frame})`, i] as const))('%s', (_n, i) => {
     const s = fixture.samples[i];
@@ -201,7 +205,7 @@ describe('Bekannte Ereignisse', () => {
 });
 
 describe('Orbiter (M8.4)', () => {
-  /** Erste Periapsis (lokales Minimum des planetozentrischen Abstands, km) in den ersten 40 d der Begegnung */
+  /** Ankunft = kleinster planetozentrischer Abstand (km) in den ersten 40 d der Begegnung (Orbit-Insertion) */
   const arrival = (id: string, body: string) => {
     const e = entry(id).encounters.find((x) => x.body === body)!;
     let best = { jd: e.start, km: Infinity };
@@ -227,7 +231,7 @@ describe('Orbiter (M8.4)', () => {
   });
   it('Vorbeiflug-Daten unter den Orbitern: Venus 1998/1999 und Jupiter 2000 bei Cassini', () => {
     const c = entry('cassini').encounters;
-    expect(c.filter((x) => x.body === 'venus').map((x) => Math.floor(x.closestJd))).toEqual([2450930, 2451354]);
+    expect(c.filter((x) => x.body === 'venus').map((x) => Math.round(x.closestJd - jdOfDate('1998-04-26T13:45:00Z')))).toEqual([0, 424]);
     expect(c.some((x) => x.body === 'jupiter' && Math.abs(x.closestJd - jdOfDate('2000-12-30T00:00:00Z')) < 3)).toBe(true);
   });
   it('Datendichte: die ±60-d-Fenster enthalten höchstens 400 Stützpunkte (Lesbarkeit der Orbit-Spur)', () => {
