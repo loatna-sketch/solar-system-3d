@@ -94,8 +94,8 @@
 - `heliocentricState(orbit, jd, mu)` in `kepler.ts`: v = dr/dE · n/(1 − e cos E), n = √(μ/a³), μ = μ☉ + μ_p.
 - `src/sim/nbody.ts`: Körper sind Sonne, 8 Planeten (Erde = Erde-Mond-Baryzentrum) und 5 Zwergplaneten. Start heliozentrisch aus
   `heliocentricState`, dann baryzentrisch (Schwerpunkt-Ort und -Impuls abziehen). Kick-Drift-Kick-Leapfrog, Plummer-Glättung ε = 1e-3 AU,
-  keine Kollisionen oder Verschmelzungen.
-- `advance(state, targetJd)`: Δ = target − jd, n = ⌈|Δ| / 0,5 d⌉. Bei n ≤ 400 gilt h = Δ/n; sonst 400 Schritte à ±0,5 d (die Sim hinkt nach,
+  keine Kollisionen oder Verschmelzungen. **Schrittweite 0,1 d statt 0,5 d (User-Entscheidung M8.5):** Mit 0,5 d driftet Merkur durch den Leapfrog-Phasenfehler (∝ h²) nach 10 a um 5,6° gegen Kepler, mit 0,1 d um 0,6°.
+- `advance(state, targetJd)`: Δ = target − jd, n = ⌈|Δ| / 0,1 d⌉. Bei n ≤ 400 gilt h = Δ/n; sonst 400 Schritte à ±0,1 d (die Sim hinkt nach,
   der Aufrufer setzt die Uhr auf `state.jd`). Funktionen für Energie, Impuls und Drehimpuls dienen den Tests.
 
 ### Sandbox-Modus (M8.6)

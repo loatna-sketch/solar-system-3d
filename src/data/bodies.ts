@@ -78,6 +78,11 @@ export interface BodyData {
    * Elternkörper = Baryzentrum − μ/(1+μ)·r_Mond (sim/system.ts).
    */
   massRatio?: number;
+  /**
+   * GM des Systems (inkl. Monde) in km³/s² (JPL DE440 / SSD Planetary Physical Parameters), nur Sonne, Planeten und Zwergplaneten (ADR 0005, M8.5).
+   * Quelle: Planeten und Sonne DE440; Pluto-System, Ceres, Eris nach SSD; Haumea (267) und Makemake (207) sind unsicher (± einige %).
+   */
+  gm?: number;
   /** Heliozentrische Bahn (Monde: relativ zum Elternkörper); fehlt bei der Sonne */
   orbit?: OrbitalElements;
 }
