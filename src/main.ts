@@ -66,7 +66,7 @@ import { createPanels } from './ui/panels';
 import { createTimeControls } from './ui/timeControls';
 import { isFormControl } from './ui/dom';
 import { MASS_LEVELS, VISITOR_ID } from './sim/nbody';
-import { SANDBOX_IDS, createSandbox, createSandboxControls, massLabel } from './ui/sandbox';
+import { SANDBOX_IDS, createSandbox, isSelectableIn, createSandboxControls, massLabel } from './ui/sandbox';
 import { createTrails, keplerPeriodDays, type TrailSpec } from './scene/trails';
 
 /** Bahnelemente driften langsam; Bahnlinien werden nach so vielen Tagen Abweichung neu berechnet */
@@ -591,11 +591,14 @@ const cameraController = new CameraController(camera, controls.target, overviewR
 
 const sun = bodies.find((b) => b.type === 'star')!;
 const sunTarget = focusTargets.get(sun.id)!;
+/** Sandbox-Zustand (M8.6) vor der Körperliste: deren erstes render() fragt die Wählbarkeit ab */
+const sandbox = createSandbox();
 const bodyList = createBodyList(
   document.getElementById('body-list')!,
   allBodies,
   select,
   () => panels.openList(),
+  (id) => isSelectableIn(sandbox.active, id),
 );
 /** Begegnungs-Button (M8.3): Sprung zum Zeitpunkt, Geschwindigkeit „1 Stunde/s“ vorwärts; der Fokus bleibt */
 const infoPanel = createInfoPanel(document.getElementById('info-panel')!, (jd) => {
@@ -628,7 +631,7 @@ function showAsteroid(num: number): string | null {
 }
 
 function select(requested: string | null): void {
-  if (sandbox.active && requested && !SANDBOX_IDS.has(requested)) return; // Monde, Gürtel, Sonden: in der Sandbox aus
+  if (requested && !isSelectableIn(sandbox.active, requested)) return; // Monde, Gürtel, Sonden: in der Sandbox aus (Liste/Suche bieten sie dort nicht an)
   const num = requested ? parseAsteroidId(requested) : null;
   const id = num !== null ? showAsteroid(num) : requested;
   if ((num === null || id === null) && asteroid.num !== null) {
@@ -760,10 +763,10 @@ function setSandbox(on: boolean): void {
   sandboxControls.setActive(on);
   sandboxControls.setLagging(false);
   timeControls.setSandbox(on);
+  bodyList.refresh(); // Liste und Suchtreffer ohne/mit Monden, Asteroiden, Sonden
   applySandboxVisibility();
   updatePositions();
 }
-const sandbox = createSandbox();
 const sandboxControls = createSandboxControls(
   timeControlsRoot,
   () => setSandbox(!sandbox.active),

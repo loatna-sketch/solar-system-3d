@@ -10,6 +10,11 @@ import { formatFactor } from './format';
 /** Körper der Sandbox (Sonne, Planeten, Zwergplaneten mit GM); alles andere (Monde, Gürtel, Sonden) ist dort aus */
 export const SANDBOX_IDS: ReadonlySet<string> = new Set(bodies.filter((b) => b.gm !== undefined).map((b) => b.id));
 
+/** Wählbar (Liste, Suche, Fokus)? In der Sandbox nur SANDBOX_IDS – Monde, Asteroiden und Sonden existieren dort nicht */
+export function isSelectableIn(sandboxActive: boolean, id: string): boolean {
+  return !sandboxActive || SANDBOX_IDS.has(id);
+}
+
 /**
  * Zustand des Sandbox-Modus (ADR 0005, M8.6): reine Logik ohne DOM und Three.js.
  * Eintritt: N-Body-Zustand aus Kepler beim aktuellen jd. Verlassen: Kepler (der Aufrufer zeichnet wieder aus `heliocentricPositions`).

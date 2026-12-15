@@ -13,7 +13,9 @@ export function createBodyList(
   onSelect: (id: string | null) => void,
   /** wird vor dem Fokussieren der Suche (`/`) aufgerufen, z. B. um ein eingeklapptes Panel zu öffnen */
   beforeSearchFocus: () => void = () => {},
-): { setActive(id: string | null): void; setBelt(belt: BeltIndex): void; setSpacecraft(crafts: { id: string; name: string }[]): void } {
+  /** nur wählbare Körper/Treffer anbieten (Sandbox: ohne Monde, Asteroiden, Sonden); Änderung mit refresh() übernehmen */
+  isSelectable: (id: string) => boolean = () => true,
+): { setActive(id: string | null): void; setBelt(belt: BeltIndex): void; setSpacecraft(crafts: { id: string; name: string }[]): void; refresh(): void } {
   /** Körper plus (nach dem Laden) die Raumsonden; alle Funktionen unten arbeiten auf dieser Liste */
   let bodies: TreeBody[] = planetsAndMoons;
   const planets = bodies.filter((b) => b.type === 'planet');
@@ -40,6 +42,9 @@ export function createBodyList(
     return type === 'moon' ? ' (Tasten , und .)' : '';
   };
 
+  const listed = () => bodies.filter((b) => isSelectable(b.id));
+  const search = () => searchBodies(input.value, listed(), undefined, belt).filter((h) => isSelectable(h.id));
+
   const currentSystem = () => focusedSystemId(activeId ? bodies.find((b) => b.id === activeId) : undefined);
 
   const choose = (id: string) => {
@@ -51,7 +56,8 @@ export function createBodyList(
 
   const renderHits = () => {
     if (hits.length === 0) {
-      const none = el('div', { textContent: 'Keine Treffer' });
+      const restricted = listed().length < bodies.length;
+      const none = el('div', { textContent: restricted ? 'Keine Treffer – in der Sandbox nur Sonne, Planeten, Zwergplaneten' : 'Keine Treffer' });
       none.classList.add('no-hits');
       root.replaceChildren(none);
       return;
@@ -78,7 +84,7 @@ export function createBodyList(
     buttons.push(overview);
 
     const focusedCraft = bodies.find((b) => b.id === activeId && b.type === 'spacecraft')?.id ?? null;
-    for (const e of visibleEntries(bodies, system, dwarfsOpen, craftsOpen, focusedCraft)) {
+    for (const e of visibleEntries(listed(), system, dwarfsOpen, craftsOpen, focusedCraft)) {
       if (e.kind === 'group') {
         const g = el('button', { type: 'button', textContent: `${e.expanded ? '▾' : '▸'} ${e.name}` });
         g.classList.add('group');
@@ -104,7 +110,7 @@ export function createBodyList(
   };
 
   input.addEventListener('input', () => {
-    hits = searchBodies(input.value, bodies, undefined, belt);
+    hits = search();
     highlight = 0;
     render();
   });
@@ -139,7 +145,7 @@ export function createBodyList(
     else if (cmd.type === 'planet') {
       if (planets[cmd.index]) onSelect(planets[cmd.index].id);
     } else {
-      const next = stepMoon(bodies, currentSystem(), activeId, cmd.dir);
+      const next = stepMoon(listed(), currentSystem(), activeId, cmd.dir);
       if (next) onSelect(next);
     }
   });
@@ -153,14 +159,20 @@ export function createBodyList(
     /** Raumsonden sind geladen: Gruppe und Suchtreffer nachreichen */
     setSpacecraft(crafts) {
       bodies = [...planetsAndMoons, ...crafts.map((c): TreeBody => ({ id: c.id, name: c.name, type: 'spacecraft' }))];
-      if (input.value.trim()) hits = searchBodies(input.value, bodies, undefined, belt);
+      if (input.value.trim()) hits = search();
+      render();
+    },
+    /** Wählbarkeit hat sich geändert (Sandbox an/aus): Treffer und Liste neu aufbauen */
+    refresh() {
+      if (input.value.trim()) hits = search();
+      highlight = 0;
       render();
     },
     /** Gürtel ist geladen: Asteroiden-Treffer nachreichen, falls schon gesucht wird */
     setBelt(b) {
       belt = b;
       if (!input.value.trim()) return;
-      hits = searchBodies(input.value, bodies, undefined, belt);
+      hits = search();
       highlight = 0;
       render();
     },

@@ -5,7 +5,8 @@ import { heliocentricPosition } from '../sim/kepler';
 import { heliocentricPositions } from '../sim/system';
 import { dateToJd } from '../sim/time';
 import { COMPRESSED, toScene } from '../scale';
-import { SANDBOX_IDS, createSandbox, isSandboxKey, massLabel } from './sandbox';
+import { SANDBOX_IDS, createSandbox, isSandboxKey, isSelectableIn, massLabel } from './sandbox';
+import { asteroidId } from '../sim/belt';
 
 const JD0 = dateToJd(new Date('2000-01-01T12:00:00Z'));
 const key = (k: string, o: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; repeat: boolean }> = {}) => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, repeat: false, ...o });
@@ -202,5 +203,13 @@ describe('Besucherstern (M8.8)', () => {
 
   it('der Besucher gehört nicht zu SANDBOX_IDS (nicht wählbar)', () => {
     expect(SANDBOX_IDS.has('visitor')).toBe(false);
+  });
+});
+
+describe('Wählbarkeit in der Sandbox (Liste, Suche, Fokus)', () => {
+  it('außerhalb ist alles wählbar, in der Sandbox nur Sonne, Planeten, Zwergplaneten', () => {
+    for (const id of ['io', 'moon', asteroidId(4), 'voyager1', 'sun', 'mars']) expect(isSelectableIn(false, id)).toBe(true);
+    for (const id of ['sun', 'earth', 'mars', 'pluto']) expect(isSelectableIn(true, id)).toBe(true);
+    for (const id of ['io', 'moon', asteroidId(4), 'voyager1']) expect(isSelectableIn(true, id)).toBe(false);
   });
 });
