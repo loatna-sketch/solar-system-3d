@@ -1,6 +1,6 @@
 {
  "source": "JPL Horizons (ssd.jpl.nasa.gov), ecliptic J2000, AU, AU/d, TDB",
- "fetched": "2026-12-14",
+ "fetched": "2026-12-15",
  "spacecraft": [
   {
    "id": "voyager1",
@@ -156,6 +156,87 @@
      "end": 2457218.041667,
      "closestJd": 2457217.992789,
      "closestKm": 13676
+    }
+   ]
+  },
+  {
+   "id": "cassini",
+   "name": "Cassini",
+   "horizons": "-82",
+   "startJd": 2450736.916667,
+   "endJd": 2458011.958333,
+   "encounters": [
+    {
+     "body": "earth",
+     "start": 2450736.916667,
+     "end": 2450737.833333,
+     "closestJd": 2450736.916667,
+     "closestKm": 20808
+    },
+    {
+     "body": "venus",
+     "start": 2450929.791667,
+     "end": 2450930.375,
+     "closestJd": 2450930.073403,
+     "closestKm": 6319
+    },
+    {
+     "body": "venus",
+     "start": 2451354.166667,
+     "end": 2451354.541667,
+     "closestJd": 2451354.354873,
+     "closestKm": 6653
+    },
+    {
+     "body": "earth",
+     "start": 2451408.375,
+     "end": 2451408.916667,
+     "closestJd": 2451408.645475,
+     "closestKm": 7549
+    },
+    {
+     "body": "jupiter",
+     "start": 2451899.5,
+     "end": 2451918.333333,
+     "closestJd": 2451908.92044,
+     "closestKm": 9794457
+    },
+    {
+     "body": "saturn",
+     "start": 2453160.833333,
+     "end": 2458011.958333,
+     "closestJd": 2458011.958333,
+     "closestKm": 56828
+    }
+   ]
+  },
+  {
+   "id": "juno",
+   "name": "Juno",
+   "horizons": "-61",
+   "startJd": 2455779.25,
+   "endJd": 2462016.541667,
+   "encounters": [
+    {
+     "body": "earth",
+     "start": 2455779.25,
+     "end": 2455779.958333,
+     "closestJd": 2455779.25,
+     "closestKm": 25015
+    },
+    {
+     "body": "earth",
+     "start": 2456574.875,
+     "end": 2456575.708333,
+     "closestJd": 2456575.307361,
+     "closestKm": 6922
+    },
+    {
+     "body": "jupiter",
+     "start": 2457557.208333,
+     "end": 2462016.541667,
+     "closestJd": 2460835.355532,
+     "closestKm": 71348
     }
    ]
   }
