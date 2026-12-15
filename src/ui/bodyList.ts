@@ -150,13 +150,13 @@ export function createBodyList(
       activeId = id;
       render();
     },
-    /** Gürtel ist geladen: Asteroiden-Treffer nachreichen, falls schon gesucht wird */
     /** Raumsonden sind geladen: Gruppe und Suchtreffer nachreichen */
     setSpacecraft(crafts) {
       bodies = [...planetsAndMoons, ...crafts.map((c): TreeBody => ({ id: c.id, name: c.name, type: 'spacecraft' }))];
       if (input.value.trim()) hits = searchBodies(input.value, bodies, undefined, belt);
       render();
     },
+    /** Gürtel ist geladen: Asteroiden-Treffer nachreichen, falls schon gesucht wird */
     setBelt(b) {
       belt = b;
       if (!input.value.trim()) return;

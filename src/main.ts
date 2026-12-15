@@ -780,6 +780,9 @@ renderer.setAnimationLoop((timeMs: number) => {
   else if (needsReanchor(orbitAnchor, controls.target.toArray(targetTuple), anchorReferenceRadius())) reanchorOrbitLines();
   updatePositions();
   belt?.update(clock.jd, scaleCfg, scaleStamp);
+  // Marker vor der Kamera: sonst hinge sie der Sonde einen Frame nach (bei „1 Stunde/s“ mehrere Kameraabstände)
+  updateCraftSystem();
+  updateSpacecraft();
   updateOrientations(dt);
 
   // Reihenfolge: erst Positionen, dann Kamera mitführen, dann Nutzereingaben (OrbitControls)
@@ -795,9 +798,7 @@ renderer.setAnimationLoop((timeMs: number) => {
 
   timeControls.update();
   updateInfoPanel();
-  updateCraftSystem();
   updateMoons();
-  updateSpacecraft();
   updateLabelVisibility();
   postProcessing.render();
   labelRenderer.render(scene, camera);
