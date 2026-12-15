@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { sceneMoonOffset, toScene, type ScaleConfig } from '../scale';
 import type { Vec3 } from '../sim/kepler';
-import { hermite, sampleTrack, spacecraftPosition, trackCoverage, type PlanetPosition, type SpacecraftTrack, type TrackSection } from '../sim/spacecraft';
+import { clampToCoverage, hermite, sampleTrack, spacecraftPosition, trackCoverage, type PlanetPosition, type SpacecraftTrack, type TrackSection } from '../sim/spacecraft';
 import { anchorPoints } from './orbitAnchor';
 
 /** Spur und Marker (ADR 0005, M8.2) */
@@ -21,6 +21,8 @@ export interface SpacecraftEncounter {
   start: number;
   end: number;
   closestJd: number;
+  /** Orbiter: Periapsis der Einschussbahn (erstes lokales Minimum); Vorbeiflug: = closestJd (M8.9) */
+  arrivalJd: number;
   closestKm: number;
 }
 
@@ -51,6 +53,11 @@ export function craftFocusSystem(track: SpacecraftTrack, jd: number): string | n
 /** Begegnungen für die Anzeige: ohne den Start bei der Erde (beginnt mit der Abdeckung, M8.2) */
 export function displayEncounters(entry: SpacecraftIndexEntry): SpacecraftEncounter[] {
   return entry.encounters.filter((e) => e.start > entry.startJd);
+}
+
+/** Sprungziel des Begegnungs-Buttons: 2 d vor der Ankunft (Orbiter: Einschuss-Periapsis, Vorbeiflug: größte Annäherung), in der Abdeckung */
+export function encounterJumpJd(e: SpacecraftEncounter, coverage: readonly [number, number]): number {
+  return clampToCoverage(coverage, e.arrivalJd - 2);
 }
 
 /** Hermite-unterteilte Zeiten und Positionen (im Rahmen des Abschnitts, AU) eines Abschnitts, inklusive beider Enden */
