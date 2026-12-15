@@ -63,6 +63,9 @@ import { createScaleToggle } from './ui/scaleToggle';
 import { createInfoPanel, encounterLabel, type CraftInfo } from './ui/infoPanel';
 import { createPanels } from './ui/panels';
 import { createTimeControls } from './ui/timeControls';
+import { isFormControl } from './ui/dom';
+import { SANDBOX_IDS, createSandbox, createSandboxControls } from './ui/sandbox';
+import { createTrails, keplerPeriodDays } from './scene/trails';
 
 /** Bahnelemente driften langsam; Bahnlinien werden nach so vielen Tagen Abweichung neu berechnet */
 const ORBIT_REBUILD_DAYS = 50 * 365.25;
@@ -353,7 +356,7 @@ function updateLabelVisibility(): void {
   labelEntries.forEach(({ root, label, others, ringsOthers, moon, data, craft }, i) => {
     // Direkt aus Position und Skalierung (matrixWorld wird erst beim Rendern aktualisiert); root rotiert nicht
     labelAnchor.copy(label.position).multiply(root.scale).add(root.position);
-    const visible = (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && (!craft || craft.active) && !isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers);
+    const visible = (!sandbox.active || SANDBOX_IDS.has(data.id)) && (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && (!craft || craft.active) && !isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers);
     const rect = labelRects[i];
     rect.visible = visible;
     label.visible = visible;
@@ -382,6 +385,12 @@ function anchorReferenceRadius(): number {
 
 const moonRel: Vec3 = [0, 0, 0];
 function updatePositions(): void {
+  if (sandbox.active) {
+    // Sandbox (M8.6): heliozentrisch zur Sandbox-Sonne; Monde, Gürtel und Sonden sind aus
+    for (const id of SANDBOX_IDS) positions.set(id, sandbox.position(id));
+    for (const { id, root } of orbiting) if (SANDBOX_IDS.has(id)) root.position.set(...toScene(positions.get(id)!, scaleCfg));
+    return;
+  }
   heliocentricPositions(allBodies, clock.jd, positions); // Map und Vektoren werden wiederverwendet
   // Fokus-Asteroid: Position in double (Float32-Punkte wären im realen Maßstab ≈ 27 km daneben), gleiche Kette wie die Planeten
   if (belt && asteroid.num !== null) positions.set(asteroid.data.id, beltPosition(belt.data, asteroidIndex, clock.jd));
@@ -401,7 +410,7 @@ function updatePositions(): void {
 /** Detailstufe (Label + Bahnlinie) und Linienaufbau der sichtbaren Mondbahnen; nach der Kamerabewegung aufrufen */
 function updateMoons(): void {
   for (const m of moons) {
-    m.visible = isMoonDetailVisible(camera.position.distanceTo(m.parentRoot.position), m.detailRadius, m.parent.id === focusedSystem);
+    m.visible = !sandbox.active && isMoonDetailVisible(camera.position.distanceTo(m.parentRoot.position), m.detailRadius, m.parent.id === focusedSystem);
     m.line.visible = m.visible;
     if (!m.visible) continue;
     if (moonLineStale(clock.jd, m.epochJd, m.rebuildDays)) {
@@ -522,6 +531,7 @@ void loadSpacecraft().then((data) => {
     addLabelEntry({ root: craft.root, label: craft.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: craft.id, type: 'spacecraft', radiusKm: 1000 }, craft });
   });
   spacecraft = craftScene;
+  applySandboxVisibility();
   craftScene.crafts.forEach((obj, i) => {
     const entry = data.entries[i];
     const track = data.tracks[i];
@@ -587,6 +597,7 @@ function showAsteroid(num: number): string | null {
 }
 
 function select(requested: string | null): void {
+  if (sandbox.active && requested && !SANDBOX_IDS.has(requested)) return; // Monde, Gürtel, Sonden: in der Sandbox aus
   const num = requested ? parseAsteroidId(requested) : null;
   const id = num !== null ? showAsteroid(num) : requested;
   if ((num === null || id === null) && asteroid.num !== null) {
@@ -628,6 +639,10 @@ function updateCraftSystem(): void {
 }
 
 function onTimeJump(): void {
+  if (sandbox.active) {
+    sandbox.restart(clock.jd); // Datumssprung = Neustart ab diesem Datum
+    trails.clear();
+  }
   rebuildOrbits();
   updatePositions();
 }
@@ -677,6 +692,53 @@ const scaleToggle = createScaleToggle(timeControlsRoot, () => {
   scaleToggle.setReal(scaleTransition.target === 1); // zeigt das Ziel, auch während des Übergangs
 });
 scaleToggle.setReal(false);
+
+// --- Sandbox (ADR 0005, M8.6) --------------------------------------------------------------------
+const trails = createTrails(
+  allBodies
+    .filter((b) => SANDBOX_IDS.has(b.id) && b.orbit) // die Sonne ruht im Ursprung der Anzeige
+    .map((b) => ({ id: b.id, color: b.color, periodDays: keplerPeriodDays(b.orbit!.a[0]) })),
+);
+scene.add(trails.group);
+
+/** Sichtbarkeit der Objekte, die in der Sandbox aus sind (Monde, Gürtel, Sonden, Bahnellipsen); Labels regelt `updateLabelVisibility` */
+function applySandboxVisibility(): void {
+  const on = sandbox.active;
+  for (const { data, root } of sceneBodies) if (root !== asteroid.root) root.visible = !on || SANDBOX_IDS.has(data.id);
+  for (const o of orbiting) if (o.line !== asteroid.line) o.line.visible = !on;
+  if (belt) belt.points.visible = !on;
+  if (spacecraft) spacecraft.group.visible = !on;
+  trails.setVisible(on);
+}
+
+function setSandbox(on: boolean): void {
+  if (on === sandbox.active) return;
+  if (on) {
+    const focusId = cameraController.focused?.id;
+    if (focusId && !SANDBOX_IDS.has(focusId)) select(null); // Mond, Asteroid oder Sonde im Fokus: zurück zur Übersicht
+    sandbox.enter(clock.jd);
+    trails.clear();
+  } else {
+    sandbox.exit();
+    onTimeJump(); // Verlassen = Kepler beim aktuellen jd
+  }
+  sandboxControls.setActive(on);
+  sandboxControls.setLagging(false);
+  timeControls.setSandbox(on);
+  applySandboxVisibility();
+  updatePositions();
+}
+const sandbox = createSandbox();
+const sandboxControls = createSandboxControls(
+  timeControlsRoot,
+  () => setSandbox(!sandbox.active),
+  () => {
+    clock.jd = sandbox.reset();
+    trails.clear();
+    updatePositions();
+  },
+  isFormControl,
+);
 
 /**
  * Maßstab auf den aktuellen Überblendwert setzen (pro Frame während des Übergangs).
@@ -775,14 +837,20 @@ renderer.setAnimationLoop((timeMs: number) => {
   if (quality.level !== level) applyQuality();
 
   tick(clock, dt);
+  // Sandbox: die Sim läuft bis clock.jd; hinkt sie (Schrittdeckel), folgt die Uhr ihr – nichts wird übersprungen
+  if (sandbox.active) sandboxControls.setLagging(sandbox.step(clock));
   if (stepTransition(scaleTransition, dt)) applyScale();
-  else if (rebuildStaleOrbits()) { /* Linien wurden neu verankert */ }
+  else if (!sandbox.active && rebuildStaleOrbits()) { /* Linien wurden neu verankert */ }
   else if (needsReanchor(orbitAnchor, controls.target.toArray(targetTuple), anchorReferenceRadius())) reanchorOrbitLines();
   updatePositions();
-  belt?.update(clock.jd, scaleCfg, scaleStamp);
-  // Marker vor der Kamera: sonst hinge sie der Sonde einen Frame nach (bei „1 Stunde/s“ mehrere Kameraabstände)
-  updateCraftSystem();
-  updateSpacecraft();
+  if (sandbox.active) {
+    trails.update(clock.jd, positions, scaleCfg, scaleStamp, orbitAnchor);
+  } else {
+    belt?.update(clock.jd, scaleCfg, scaleStamp);
+    // Marker vor der Kamera: sonst hinge sie der Sonde einen Frame nach (bei „1 Stunde/s“ mehrere Kameraabstände)
+    updateCraftSystem();
+    updateSpacecraft();
+  }
   updateOrientations(dt);
 
   // Reihenfolge: erst Positionen, dann Kamera mitführen, dann Nutzereingaben (OrbitControls)
@@ -797,7 +865,8 @@ renderer.setAnimationLoop((timeMs: number) => {
   else camera.lookAt(controls.target);
 
   timeControls.update();
-  updateInfoPanel();
+  if (sandbox.active) infoPanel.update(null, positions, allBodies); // Info-Panel ist in der Sandbox aus (bis M8.7)
+  else updateInfoPanel();
   updateMoons();
   updateLabelVisibility();
   postProcessing.render();

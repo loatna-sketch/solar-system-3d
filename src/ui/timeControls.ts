@@ -20,7 +20,7 @@ const VALID_TO = dateToJd(new Date('2051-01-01T00:00:00Z'));
  * Zeitsteuerung als HTML-Overlay. Schreibt direkt in die Clock;
  * onJump wird nach Datumssprüngen aufgerufen (z. B. um Bahnlinien neu zu berechnen).
  */
-export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () => void): { update(): void; setSpeed(daysPerSecond: number): void } {
+export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () => void): { update(): void; setSpeed(daysPerSecond: number): void; setSandbox(active: boolean): void } {
   const date = el('div', { className: 'tc-date' });
   const warning = el('div', { className: 'tc-warning', textContent: 'Außerhalb 1800–2050: Genauigkeit reduziert' });
 
@@ -63,7 +63,12 @@ export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () =
   });
 
   let lastText = '';
+  let sandbox = false;
   return {
+    /** Sandbox: Die Gültigkeitswarnung 1800–2050 gilt für die Kepler-Elemente, nicht für die Sim */
+    setSandbox(active) {
+      sandbox = active;
+    },
     /** Geschwindigkeit auf ein Preset setzen (nächstliegendes) und die Auswahl nachführen, z. B. „1 Stunde/s“ für Begegnungen */
     setSpeed(daysPerSecond) {
       const i = SPEEDS.reduce((best, s, k) => (Math.abs(Math.log(s.daysPerSecond / daysPerSecond)) < Math.abs(Math.log(SPEEDS[best].daysPerSecond / daysPerSecond)) ? k : best), 0);
@@ -77,7 +82,7 @@ export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () =
       }
       play.textContent = clock.paused ? '▶' : '⏸';
       dir.textContent = clock.direction === 1 ? '⏩' : '⏪';
-      warning.hidden = clock.jd >= VALID_FROM && clock.jd < VALID_TO;
+      warning.hidden = sandbox || (clock.jd >= VALID_FROM && clock.jd < VALID_TO);
       // Datumsfeld folgt der Uhr (außer während der Eingabe), damit jede Auswahl ein change-Event auslöst
       if (document.activeElement !== dateInput) {
         const value = toDateInputValue(clock.jd);

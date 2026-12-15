@@ -108,6 +108,7 @@
 - **Spuren** (`scene/trails.ts`): Ringpuffer je Körper mit 1024 Punkten (heliozentrisch zur Sandbox-Sonne, AU). Ein neuer Punkt kommt hinzu, wenn
   seit dem letzten ≥ P/256 vergangen ist (P = Kepler-Umlaufzeit beim Eintritt; Sonne und Besucher 30 d). Farbe = Körperfarbe, Deckkraft 0,6;
   realer Maßstab über `anchorPoints`.
+- **Umsetzung (M8.6):** Die Sonne hat keine Spur (in der Anzeige ruht sie im Ursprung); die 30 d gelten als Abstand für Körper ohne Umlaufzeit (Besucher, M8.8). Pro Frame höchstens ein Punkt je Körper. Die Erde der Sandbox ist das Erde-Mond-Baryzentrum (bis 4700 km neben der Kepler-Erde, unter einem Erdradius). Hinkt die Sim (Deckel 400 Schritte), folgt die Uhr ihr und das Banner meldet „Zeit gedrosselt“. Klicks auf ausgeblendete Körper (Monde, Gürtel, Sonden) werden ignoriert.
 
 ### Eingriffe (M8.7, M8.8)
 - **Masse (M8.7):** Stufen ×0, ×0,1, ×1, ×10, ×100, ×1000 für den Fokus-Körper (Buttons −/+ im Sandbox-Bereich des Zeitpanels, Anzeige
