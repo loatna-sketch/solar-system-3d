@@ -567,7 +567,7 @@ void loadSpacecraft().then((data) => {
     const track = data.tracks[i];
     const coverage = trackCoverage(track);
     const encounters = displayEncounters(entry).map((e) => ({
-      label: encounterLabel(allBodies.find((b) => b.id === e.body)?.name ?? e.body, e.closestJd, e.closestKm),
+      label: encounterLabel(allBodies.find((b) => b.id === e.body)?.name ?? e.body, e.arrivalJd, e.closestKm),
       jd: encounterJumpJd(e, coverage),
     }));
     crafts.set(entry.id, { entry, track, coverage, encounters });

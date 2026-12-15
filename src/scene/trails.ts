@@ -85,6 +85,10 @@ interface Trail {
   start: number;
   /** Anzahl der im Vertex-Puffer gecachten Punkte */
   n: number;
+  /** Maßstab/Anker wechselte, während für diese Spur keine Position vorlag: beim nächsten Update neu abbilden */
+  stale: boolean;
+  /** wiederverwendetes Update-Range-Objekt (keine Allokation pro Frame) */
+  range: { start: number; count: number };
 }
 
 export interface TrailSet {
@@ -109,7 +113,7 @@ export function createTrails(specs: TrailSpec[]): TrailSet {
     const line = new THREE.Line(geometry, material);
     line.frustumCulled = false; // Begrenzungskugel wird nicht nachgeführt
     group.add(line);
-    return { spec, spacing: trailSpacingDays(spec.periodDays), buffer: new TrailBuffer(), line, attr, start: 0, n: 0 };
+    return { spec, spacing: trailSpacingDays(spec.periodDays), buffer: new TrailBuffer(), line, attr, start: 0, n: 0, stale: false, range: { start: 0, count: 0 } };
   });
 
   let stamp = -1;
@@ -144,13 +148,17 @@ export function createTrails(specs: TrailSpec[]): TrailSet {
       anchorZ = anchor[2];
       for (const t of trails) {
         const p = positions.get(t.spec.id);
-        if (!p) continue;
+        if (!p) {
+          if (moved) t.stale = true;
+          continue;
+        }
         const arr = t.attr.array as Float32Array;
         t.attr.clearUpdateRanges();
         const pushed = t.buffer.offer(jd, p, t.spacing);
         // `first` = erster zu übertragender Vertex; bei Neuaufbau und Verschieben des Fensters der ganze Puffer
         let first = -1;
-        if (moved || t.buffer.count < t.n) {
+        if (moved || t.stale || t.buffer.count < t.n) {
+          t.stale = false;
           // Maßstab/Anker geändert (oder Spur zwischenzeitlich geleert): alles neu abbilden
           rebuild(t, cfg, anchor);
         } else if (pushed) {
@@ -169,7 +177,11 @@ export function createTrails(specs: TrailSpec[]): TrailSet {
         } else first = t.start + t.n; // nur der Live-Vertex
         const live = t.start + t.n;
         write(arr, live, p, cfg, anchor);
-        if (first >= 0) t.attr.addUpdateRange(3 * first, 3 * (live - first + 1));
+        if (first >= 0) {
+          t.range.start = 3 * first;
+          t.range.count = 3 * (live - first + 1);
+          t.attr.updateRanges.push(t.range);
+        }
         t.line.position.set(anchor[0], anchor[1], anchor[2]);
         t.line.geometry.setDrawRange(t.start, t.n + 1);
         t.attr.needsUpdate = true;

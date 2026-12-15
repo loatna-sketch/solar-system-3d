@@ -157,4 +157,21 @@ describe('createTrails: inkrementelles Schreiben (M8.9)', () => {
     expect(w.length).toBe(ref.length);
     for (let k = 0; k < ref.length; k++) expect(Math.abs(w[k] - ref[k])).toBeLessThan(1e-4 * Math.max(1, Math.abs(ref[k])));
   });
+
+  it('Ankerwechsel nach Kompaktierung bildet alle Punkte neu ab; fehlende Position im Wechselframe heilt später', () => {
+    const trails = createTrails([spec]);
+    const line = trails.group.children[0] as L;
+    const pts: Vec3[] = [];
+    for (let i = 0; i < 1200; i++) {
+      pts.push(pos(i));
+      trails.update(i * spacing, new Map([['earth', pos(i)]]), COMPRESSED, 0, [0, 0, 0]);
+    }
+    const anchor2: Vec3 = [1, 0.5, 0];
+    trails.update(1200 * spacing, new Map(), COMPRESSED, 0, anchor2); // keine Position im Wechselframe
+    trails.update(1199 * spacing + 0.01, new Map([['earth', pos(1199)]]), COMPRESSED, 0, anchor2);
+    const ref = reference(pts, pos(1199), anchor2);
+    const w = window(line);
+    expect(w.length).toBe(ref.length);
+    for (let k = 0; k < ref.length; k++) expect(Math.abs(w[k] - ref[k])).toBeLessThan(1e-6);
+  });
 });
