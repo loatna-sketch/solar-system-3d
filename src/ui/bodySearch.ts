@@ -43,6 +43,16 @@ export function searchBodies(query: string, bodies: TreeBody[], limit = MAX_HITS
   return belt && hits.length < limit ? [...hits, ...searchBelt(q, belt, limit - hits.length)] : hits;
 }
 
+/**
+ * Suche nur über wählbare Körper (Sandbox, M8.6): nicht wählbare Körper und Treffer fallen weg.
+ * Ist etwas eingeschränkt, bleibt der Gürtel ungesucht – Asteroiden sind dann nie wählbar (spart den Scan pro Taste).
+ */
+export function searchSelectable(query: string, bodies: TreeBody[], belt: BeltIndex | null, isSelectable: (id: string) => boolean): SearchHit[] {
+  const listed = bodies.filter((b) => isSelectable(b.id));
+  const restricted = listed.length < bodies.length;
+  return searchBodies(query, listed, MAX_HITS, restricted ? null : belt).filter((h) => isSelectable(h.id));
+}
+
 function searchBelt(q: string, belt: BeltIndex, limit: number): SearchHit[] {
   const prefix: SearchHit[] = [];
   const partial: SearchHit[] = [];

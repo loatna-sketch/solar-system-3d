@@ -3,7 +3,8 @@ import beltJson from '../../public/data/belt.json';
 import { bodies } from '../data/bodies';
 import type { BeltData } from '../sim/belt';
 import { keyCommand, type TreeBody } from './bodyTree';
-import { MAX_HITS, moveHighlight, searchBodies, searchKey } from './bodySearch';
+import { MAX_HITS, moveHighlight, searchBodies, searchKey, searchSelectable } from './bodySearch';
+import { isSelectableIn } from './sandbox';
 
 const ids = (q: string) => searchBodies(q, bodies).map((h) => h.id);
 
@@ -136,5 +137,22 @@ describe('searchBodies mit Raumsonden (M8.3)', () => {
     const firstAst = mixed.findIndex((id) => id.startsWith('asteroid:'));
     expect(firstCraft).toBeGreaterThan(mixed.indexOf('mars'));
     expect(firstAst).toBeGreaterThan(mixed.indexOf('voyager2'));
+  });
+});
+
+describe('Suche nur über wählbare Körper (Sandbox)', () => {
+  const belt = beltJson as BeltData;
+  const all: TreeBody[] = [...bodies, { id: 'voyager1', name: 'Voyager 1', type: 'spacecraft' }];
+  const ids = (q: string, active: boolean) => searchSelectable(q, all, belt, (id) => isSelectableIn(active, id)).map((h) => h.id);
+
+  it('in der Sandbox ohne Monde, Asteroiden und Sonden', () => {
+    expect(ids('io', true)).not.toContain('io');
+    expect(ids('vesta', true)).toEqual([]);
+    expect(ids('voy', true)).toEqual([]);
+    expect(ids('ma', true)).toEqual(['mars', 'makemake']);
+  });
+
+  it('außerhalb wie searchBodies mit Gürtel', () => {
+    for (const q of ['io', 'vesta', 'voy', 'ma']) expect(ids(q, false)).toEqual(searchBodies(q, all, MAX_HITS, belt).map((h) => h.id));
   });
 });

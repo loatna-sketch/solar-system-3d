@@ -1,6 +1,6 @@
 import { focusedSystemId } from '../scene/moonSystem';
 import { el, isFormControl } from './dom';
-import { moveHighlight, searchBodies, searchKey, type BeltIndex, type SearchHit } from './bodySearch';
+import { moveHighlight, searchKey, searchSelectable, type BeltIndex, type SearchHit } from './bodySearch';
 import { keyCommand, SPACECRAFT_GROUP_ID, stepMoon, visibleEntries, type TreeBody } from './bodyTree';
 
 /**
@@ -43,7 +43,7 @@ export function createBodyList(
   };
 
   const listed = () => bodies.filter((b) => isSelectable(b.id));
-  const search = () => searchBodies(input.value, listed(), undefined, belt).filter((h) => isSelectable(h.id));
+  const search = () => searchSelectable(input.value, bodies, belt, isSelectable);
 
   const currentSystem = () => focusedSystemId(activeId ? bodies.find((b) => b.id === activeId) : undefined);
 
