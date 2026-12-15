@@ -16,14 +16,41 @@ export const SUBDIVISIONS = 8;
 /** Zeitfenster der planetenlokalen Spur um jd (Tage) */
 export const LOCAL_WINDOW_DAYS = 60;
 
+export interface SpacecraftEncounter {
+  body: string;
+  start: number;
+  end: number;
+  closestJd: number;
+  closestKm: number;
+}
+
 export interface SpacecraftIndexEntry {
   id: string;
   name: string;
+  startJd: number;
+  endJd: number;
+  encounters: SpacecraftEncounter[];
 }
+
+type CraftName = Pick<SpacecraftIndexEntry, 'id' | 'name'>;
+
+/** Pseudo-Radius einer Sonde für Zoomgrenze und Flugabstand (km, ADR 0005, M8.3) */
+export const CRAFT_FOCUS_RADIUS_KM = 1000;
 
 /** Eine Begegnung, die als solche dargestellt wird. Der erste Abschnitt einer Datei ist der Start bei der Erde (Start < Z_Erde) und zählt nicht. */
 export function isDisplayEncounter(track: SpacecraftTrack, sectionIndex: number): boolean {
   return sectionIndex > 0 && track.sections[sectionIndex].frame !== 'sun';
+}
+
+/** `focusedSystemId` einer fokussierten Sonde (M8.3): der Begegnungskörper, wenn jd in einer dargestellten Begegnung liegt, sonst `null` */
+export function craftFocusSystem(track: SpacecraftTrack, jd: number): string | null {
+  const s = sampleTrack(track, jd);
+  return s && isDisplayEncounter(track, s.section) ? s.frame : null;
+}
+
+/** Begegnungen für die Anzeige: ohne den Start bei der Erde (beginnt mit der Abdeckung, M8.2) */
+export function displayEncounters(entry: SpacecraftIndexEntry): SpacecraftEncounter[] {
+  return entry.encounters.filter((e) => e.start > entry.startJd);
 }
 
 /** Hermite-unterteilte Zeiten und Positionen (im Rahmen des Abschnitts, AU) eines Abschnitts, inklusive beider Enden */
@@ -230,7 +257,7 @@ function buildIndex(craft: Craft): void {
   craft.future.geometry.setIndex(index);
 }
 
-function createCraft(entry: SpacecraftIndexEntry, track: SpacecraftTrack, planetAt: PlanetPosition, group: THREE.Group): Craft {
+function createCraft(entry: CraftName, track: SpacecraftTrack, planetAt: PlanetPosition, group: THREE.Group): Craft {
   const times: number[] = [];
   const au: Vec3[] = [];
   const sections: Craft['sections'] = [];
@@ -379,7 +406,7 @@ function updateCraft(craft: Craft, ctx: SpacecraftContext): void {
 }
 
 export function createSpacecraftScene(
-  entries: readonly SpacecraftIndexEntry[],
+  entries: readonly CraftName[],
   tracks: readonly SpacecraftTrack[],
   planetAt: PlanetPosition,
 ): SpacecraftScene {

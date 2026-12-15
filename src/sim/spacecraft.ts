@@ -80,6 +80,17 @@ export function trackCoverage(track: SpacecraftTrack): [number, number] {
 }
 
 /**
+ * Auswahl außerhalb der Abdeckung (M8.3): jd springt auf das nächste abgedeckte Datum (Beginn + `marginDays` bzw. Ende − `marginDays`,
+ * damit die Spur noch Intervalle auf beiden Seiten hat); innerhalb bleibt jd unverändert.
+ */
+export function clampToCoverage(coverage: readonly [number, number], jd: number, marginDays = 1): number {
+  const [start, end] = coverage;
+  if (jd < start) return Math.min(start + marginDays, end);
+  if (jd > end) return Math.max(end - marginDays, start);
+  return jd;
+}
+
+/**
  * Rohwert der Bahn bei jd im Rahmen des Abschnitts (ohne Kepler-Anschluss); `null` vor Beginn und nach Ende.
  * Eine Abschnittsgrenze gehört zum späteren Abschnitt.
  */

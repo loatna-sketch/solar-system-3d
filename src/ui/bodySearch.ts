@@ -22,6 +22,7 @@ export function normalize(s: string): string {
 /**
  * Treffer über `name` und `id`: Präfix-Treffer vor Teilstring-Treffern, darin die Reihenfolge von `bodies`.
  * Leere Eingabe (auch nur Leerzeichen) ergibt keine Treffer. Höchstens `limit` (Standard 8).
+ * Raumsonden (`type: 'spacecraft'`, „Voyager 1 · Raumsonde“) stehen nach allen übrigen Körpern (M8.3).
  * Mit `belt` folgen nach allen Körpern die Asteroiden (Name, Nummer oder „Nummer Name“; Präfix vor Teilstring, Nummernfolge); die Obergrenze gilt gemeinsam.
  */
 export function searchBodies(query: string, bodies: TreeBody[], limit = MAX_HITS, belt?: BeltIndex | null): SearchHit[] {
@@ -29,13 +30,16 @@ export function searchBodies(query: string, bodies: TreeBody[], limit = MAX_HITS
   if (!q) return [];
   const prefix: SearchHit[] = [];
   const partial: SearchHit[] = [];
+  const craftPrefix: SearchHit[] = [];
+  const craftPartial: SearchHit[] = [];
   for (const b of bodies) {
     const keys = [normalize(b.name), normalize(b.id)];
     const hit: SearchHit = { id: b.id, label: hitLabel(b, bodies) };
-    if (keys.some((k) => k.startsWith(q))) prefix.push(hit);
-    else if (keys.some((k) => k.includes(q))) partial.push(hit);
+    const craft = b.type === 'spacecraft';
+    if (keys.some((k) => k.startsWith(q))) (craft ? craftPrefix : prefix).push(hit);
+    else if (keys.some((k) => k.includes(q))) (craft ? craftPartial : partial).push(hit);
   }
-  const hits = [...prefix, ...partial].slice(0, limit);
+  const hits = [...prefix, ...partial, ...craftPrefix, ...craftPartial].slice(0, limit);
   return belt && hits.length < limit ? [...hits, ...searchBelt(q, belt, limit - hits.length)] : hits;
 }
 
@@ -53,6 +57,7 @@ function searchBelt(q: string, belt: BeltIndex, limit: number): SearchHit[] {
 }
 
 function hitLabel(b: TreeBody, bodies: TreeBody[]): string {
+  if (b.type === 'spacecraft') return `${b.name} · Raumsonde`;
   const parent = b.parent ? bodies.find((p) => p.id === b.parent) : undefined;
   return parent ? `${b.name} · ${parent.name}` : b.name;
 }
