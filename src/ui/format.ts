@@ -29,3 +29,6 @@ export function parseDateInput(value: string): number | null {
   const jd = dateToJd(new Date(`${value}T00:00:00Z`));
   return Number.isFinite(jd) ? jd : null;
 }
+
+/** Massefaktor mit deutschem Komma: 0,1 → „0,1“, 10 → „10“ */
+export const formatFactor = (k: number): string => String(k).replace('.', ',');

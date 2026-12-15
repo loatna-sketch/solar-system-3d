@@ -187,10 +187,14 @@ describe('Massefaktor (M8.7)', () => {
     expect(n.max).toBeLessThan(5.5);
   }, 60_000);
 
-  it('Sonne ×0: ein Planet fliegt geradlinig, ohne Wechselwirkung bleibt μ=0 stabil (keine NaN)', () => {
+  it('Sonne ×0: Neptun fliegt (fast) geradlinig, alles bleibt endlich', () => {
     const s = createState(JD_J2000);
     setMassFactor(s, 'sun', 0);
+    const i = s.ids.indexOf('neptune');
+    const r0 = [0, 1, 2].map((k) => s.r[3 * i + k]), v0 = [0, 1, 2].map((k) => s.v[3 * i + k]);
     run(s, JD_J2000 + 100);
     expect(Array.from(s.r).every(Number.isFinite)).toBe(true);
+    // ohne Sonne wirken nur die kleinen Planeten: Abweichung von der Geraden < 1e-3 AU nach 100 d
+    for (let k = 0; k < 3; k++) expect(Math.abs(s.r[3 * i + k] - (r0[k] + v0[k] * 100))).toBeLessThan(1e-3);
   });
 });

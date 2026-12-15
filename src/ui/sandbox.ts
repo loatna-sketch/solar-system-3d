@@ -5,6 +5,7 @@ import {
   advance, createState, heliocentricOf, heliocentricVelocityOf, massFactorOf, setMassFactor, stepMassLevel, type NBodyState,
 } from '../sim/nbody';
 import { el } from './dom';
+import { formatFactor } from './format';
 
 /** Körper der Sandbox (Sonne, Planeten, Zwergplaneten mit GM); alles andere (Monde, Gürtel, Sonden) ist dort aus */
 export const SANDBOX_IDS: ReadonlySet<string> = new Set(bodies.filter((b) => b.gm !== undefined).map((b) => b.id));
@@ -41,7 +42,7 @@ export interface Sandbox {
 
 /** Anzeige „Jupiter ×10“ (Faktor mit deutschem Komma) */
 export function massLabel(name: string, k: number): string {
-  return `${name} ×${String(k).replace('.', ',')}`;
+  return `${name} ×${formatFactor(k)}`;
 }
 
 export function createSandbox(): Sandbox {

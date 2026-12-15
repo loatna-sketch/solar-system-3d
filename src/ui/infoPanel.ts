@@ -3,6 +3,7 @@ import type { Vec3 } from '../sim/kepler';
 import { AU_KM } from '../scale';
 import { jdToDate } from '../sim/time';
 import { el } from './dom';
+import { formatFactor } from './format';
 
 export interface InfoRow {
   /** Stabiler Schlüssel (`sun` = Entfernung zur Sonne, für die Handy-Leiste) */
@@ -90,7 +91,7 @@ export function sandboxRows(body: BodyData, s: SandboxInfo): InfoRow[] {
   const rows: InfoRow[] = [
     { key: 'type', label: 'Typ', value: TYPE_LABEL[body.type] },
     { key: 'radius', label: 'Radius', value: `${formatSig(body.radiusKm, 4)} km` },
-    { key: 'mass', label: 'Masse', value: `×${String(s.massFactor).replace('.', ',')}` },
+    { key: 'mass', label: 'Masse', value: `×${formatFactor(s.massFactor)}` },
   ];
   if (body.type === 'star') return rows;
   rows.push(

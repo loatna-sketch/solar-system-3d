@@ -127,7 +127,7 @@ export function momentum(state: NBodyState): [number, number, number] {
   return p;
 }
 
-/** Gesamtdrehimpuls (Σ μ·r × v) um den Ursprung (= Schwerpunkt) */
+/** Gesamtdrehimpuls (Σ μ·r × v) um den Ursprung (= Schwerpunkt beim Start; nach einer Massenänderung in der Sandbox driftet der Schwerpunkt, Σμv ≠ 0) */
 export function angularMomentum(state: NBodyState): [number, number, number] {
   const L: [number, number, number] = [0, 0, 0];
   const { r, v } = state;
