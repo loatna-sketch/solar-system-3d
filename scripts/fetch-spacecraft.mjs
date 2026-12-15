@@ -1,4 +1,5 @@
 // Einmalig ausführen: node scripts/fetch-spacecraft.mjs [id ...]   (ADR 0005, M8.1)
+// Mit Sonden-IDs als Argument werden nur diese neu geladen und in index.json / Fixture eingemischt (M8.4).
 // (hinter einem HTTP-Proxy: NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=<ca-bundle> voranstellen; HORIZONS_CACHE=<dir> cacht die Antworten)
 // Lädt Raumsondenbahnen aus JPL Horizons (VECTORS, VEC_TABLE=2: Position + Geschwindigkeit, ekliptikal J2000, AU, AU/d, TDB):
 //  - Kreuzflug heliozentrisch (CENTER 500@10), Begegnungen (Abstand < Z_p) planetozentrisch (500@<Körper>),
@@ -23,6 +24,8 @@ const SPACECRAFT = [
   { id: 'pioneer10', name: 'Pioneer 10', horizons: '-23' },
   { id: 'pioneer11', name: 'Pioneer 11', horizons: '-24' },
   { id: 'newhorizons', name: 'New Horizons', horizons: '-98' },
+  { id: 'cassini', name: 'Cassini', horizons: '-82' }, // Orbiter (M8.4)
+  { id: 'juno', name: 'Juno', horizons: '-61' }, // Orbiter (M8.4)
 ];
 /** Horizons-Körperzentren; Pluto = Körper 999 (nicht das Systembaryzentrum) */
 const BODY_CENTER = {
@@ -164,7 +167,7 @@ const toRows = (rows) => rows.map((p) => ({ t: jdOf(p.m), r: p.r, v: p.v }));
 const wanted = process.argv.slice(2);
 const list = SPACECRAFT.filter((s) => !wanted.length || wanted.includes(s.id));
 const cov = new Map();
-for (const s of SPACECRAFT) cov.set(s.id, await coverage(s.horizons));
+for (const s of list) cov.set(s.id, await coverage(s.horizons));
 const gridStart = Math.min(...[...cov.values()].map((c) => c.startMin));
 const gridEnd = Math.max(...[...cov.values()].map((c) => c.endMin));
 const dayGrid = (m) => Math.ceil(m / MIN_PER_DAY) * MIN_PER_DAY;
@@ -311,11 +314,16 @@ for (const sc of list) {
 }
 
 const dir = new URL('../public/data/spacecraft/', import.meta.url);
-if (!wanted.length) {
-  writeFileSync(
-    new URL('index.json', dir),
-    JSON.stringify({ source: 'JPL Horizons (ssd.jpl.nasa.gov), ecliptic J2000, AU, AU/d, TDB', fetched: new Date().toISOString().slice(0, 10), spacecraft: index }, null, 1) + '\n',
-  );
-  writeFileSync(new URL('../src/sim/__fixtures__/horizons-spacecraft.json', import.meta.url), `{"source": ${JSON.stringify(fixture.source)},\n"samples": [\n${fixture.samples.map((x) => JSON.stringify(x)).join(',\n')}\n]}\n`);
-}
+const fixtureUrl = new URL('../src/sim/__fixtures__/horizons-spacecraft.json', import.meta.url);
+// Teilläufe mischen sich in die vorhandenen Dateien ein (Reihenfolge wie in SPACECRAFT)
+const old = wanted.length ? JSON.parse(readFileSync(new URL('index.json', dir), 'utf8')) : { spacecraft: [] };
+const oldSamples = wanted.length ? JSON.parse(readFileSync(fixtureUrl, 'utf8')).samples : [];
+const order = (id) => SPACECRAFT.findIndex((s) => s.id === id);
+const allIndex = [...old.spacecraft.filter((s) => !list.some((l) => l.id === s.id)), ...index].sort((a, b) => order(a.id) - order(b.id));
+const allSamples = [...oldSamples.filter((x) => !list.some((l) => l.id === x.id)), ...fixture.samples].sort((a, b) => order(a.id) - order(b.id));
+writeFileSync(
+  new URL('index.json', dir),
+  JSON.stringify({ source: 'JPL Horizons (ssd.jpl.nasa.gov), ecliptic J2000, AU, AU/d, TDB', fetched: new Date().toISOString().slice(0, 10), spacecraft: allIndex }, null, 1) + '\n',
+);
+writeFileSync(fixtureUrl, `{"source": ${JSON.stringify(fixture.source)},\n"samples": [\n${allSamples.map((x) => JSON.stringify(x)).join(',\n')}\n]}\n`);
 console.log('Größen (Bytes):', Object.fromEntries(sizes), 'Summe', sizes.reduce((s, [, n]) => s + n, 0));
