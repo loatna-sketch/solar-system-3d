@@ -1,4 +1,4 @@
-import type { Vec3 } from './sim/kepler';
+import { AU_KM, type Vec3 } from './sim/kepler';
 
 /**
  * Abbildung physikalischer Größen (km, AU) auf Szenen-Einheiten.
@@ -25,8 +25,7 @@ export const COMPRESSED: ScaleConfig = {
   moonRadiusExponent: 0.5,
 };
 
-/** Astronomische Einheit in km (IAU 2012) */
-export const AU_KM = 149_597_870.7;
+export { AU_KM };
 
 /**
  * Realer Maßstab: linear, Radien und Abstände in derselben Einheit.

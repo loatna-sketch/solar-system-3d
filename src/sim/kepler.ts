@@ -16,6 +16,9 @@ export interface ElementsAtEpoch {
   M: number;
 }
 
+/** Astronomische Einheit in km (IAU 2012) */
+export const AU_KM = 149_597_870.7;
+
 const DEG = Math.PI / 180;
 
 function normalizeAngle(rad: number): number {
@@ -55,12 +58,8 @@ export function solveKepler(M: number, e: number, tolerance = 1e-6 * DEG): numbe
   return E;
 }
 
-/** Position aus Elementen bei gegebener exzentrischer Anomalie E */
-function positionFromE(el: ElementsAtEpoch, E: number): Vec3 {
-  // Koordinaten in der Bahnebene, x' zeigt zum Perihel
-  const xp = el.a * (Math.cos(E) - el.e);
-  const yp = el.a * Math.sqrt(1 - el.e * el.e) * Math.sin(E);
-
+/** Dreht einen Vektor aus der Bahnebene (x' zum Perihel) in die Ekliptik */
+function rotateToEcliptic(el: ElementsAtEpoch, xp: number, yp: number): Vec3 {
   const cw = Math.cos(el.argPeri), sw = Math.sin(el.argPeri);
   const cO = Math.cos(el.longNode), sO = Math.sin(el.longNode);
   const cI = Math.cos(el.I), sI = Math.sin(el.I);
@@ -72,6 +71,11 @@ function positionFromE(el: ElementsAtEpoch, E: number): Vec3 {
   ];
 }
 
+/** Position aus Elementen bei gegebener exzentrischer Anomalie E */
+function positionFromE(el: ElementsAtEpoch, E: number): Vec3 {
+  return rotateToEcliptic(el, el.a * (Math.cos(E) - el.e), el.a * Math.sqrt(1 - el.e * el.e) * Math.sin(E));
+}
+
 export function heliocentricPosition(orbit: OrbitalElements, jd: number): Vec3 {
   const el = elementsAt(orbit, jd);
   return positionFromE(el, solveKepler(el.M, el.e));
@@ -81,4 +85,20 @@ export function heliocentricPosition(orbit: OrbitalElements, jd: number): Vec3 {
 export function orbitPoints(orbit: OrbitalElements, jd: number, segments = 256): Vec3[] {
   const el = elementsAt(orbit, jd);
   return Array.from({ length: segments }, (_, i) => positionFromE(el, (i / segments) * 2 * Math.PI));
+}
+
+/**
+ * Heliozentrischer Zustand (Position AU, Geschwindigkeit AU/d) aus den Elementen: v = dr/dE · n/(1 − e cos E) mit n = √(μ/a³).
+ * `mu` = GM in AU³/d² (Sonne + Körper); ADR 0005.
+ */
+export function heliocentricState(orbit: OrbitalElements, jd: number, mu: number): { r: Vec3; v: Vec3 } {
+  const el = elementsAt(orbit, jd);
+  const E = solveKepler(el.M, el.e);
+  const cE = Math.cos(E), sE = Math.sin(E);
+  const b = el.a * Math.sqrt(1 - el.e * el.e);
+  const dEdt = Math.sqrt(mu / (el.a * el.a * el.a)) / (1 - el.e * cE);
+  return {
+    r: rotateToEcliptic(el, el.a * (cE - el.e), b * sE),
+    v: rotateToEcliptic(el, -el.a * sE * dEdt, b * cE * dEdt),
+  };
 }

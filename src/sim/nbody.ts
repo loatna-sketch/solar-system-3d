@@ -1,0 +1,145 @@
+import { bodies } from '../data/bodies';
+import { AU_KM, heliocentricState } from './kepler';
+
+/**
+ * N-Body-Sim (ADR 0005, M8.5): Sonne, 8 Planeten (Erde = Erde-Mond-Baryzentrum) und 5 Zwergplaneten.
+ * Einheiten AU und Tage, Massen als GM (AU³/d²). Baryzentrischer Start, Kick-Drift-Kick-Leapfrog, Plummer-Glättung.
+ */
+export interface NBodyState {
+  jd: number;
+  ids: string[];
+  /** GM in AU³/d² */
+  mu: number[];
+  /** Position (AU) und Geschwindigkeit (AU/d), je Körper 3 Werte, baryzentrisch */
+  r: Float64Array;
+  v: Float64Array;
+}
+
+/** Plummer-Glättung in AU; gedacht für Körper-Körper-Paare (150 000 km), nicht für nahe Vorbeiflüge von Testkörpern */
+export const SOFTENING = 1e-3;
+/** Maximale Schrittweite in Tagen und maximale Schrittzahl je `advance` */
+export const MAX_STEP_DAYS = 0.1;
+export const MAX_STEPS = 400;
+
+const SEC_PER_DAY = 86400;
+const gmToMu = (gm: number) => (gm * SEC_PER_DAY * SEC_PER_DAY) / AU_KM ** 3;
+
+/** μ☉ in AU³/d² (2,9591220828e-4) */
+export const MU_SUN = gmToMu(bodies.find((b) => b.id === 'sun')!.gm!);
+
+/** Startzustand beim Datum jd: heliozentrisch aus den Kepler-Elementen, dann Schwerpunkt-Ort und -Impuls abgezogen. */
+export function createState(jd: number): NBodyState {
+  const list = bodies.filter((b) => b.gm !== undefined && (b.id === 'sun' || b.orbit));
+  const n = list.length;
+  const mu = list.map((b) => gmToMu(b.gm!));
+  const r = new Float64Array(3 * n);
+  const v = new Float64Array(3 * n);
+  list.forEach((b, i) => {
+    if (!b.orbit) return; // Sonne: heliozentrisch im Ursprung
+    const s = heliocentricState(b.orbit, jd, MU_SUN + mu[i]);
+    for (let k = 0; k < 3; k++) {
+      r[3 * i + k] = s.r[k];
+      v[3 * i + k] = s.v[k];
+    }
+  });
+  const total = mu.reduce((a, b) => a + b, 0);
+  for (let k = 0; k < 3; k++) {
+    let cr = 0, cv = 0;
+    for (let i = 0; i < n; i++) {
+      cr += mu[i] * r[3 * i + k];
+      cv += mu[i] * v[3 * i + k];
+    }
+    for (let i = 0; i < n; i++) {
+      r[3 * i + k] -= cr / total;
+      v[3 * i + k] -= cv / total;
+    }
+  }
+  return { jd, ids: list.map((b) => b.id), mu, r, v };
+}
+
+function accelerations(mu: number[], r: Float64Array, a: Float64Array): void {
+  const n = mu.length;
+  a.fill(0);
+  const eps2 = SOFTENING * SOFTENING;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const dx = r[3 * j] - r[3 * i], dy = r[3 * j + 1] - r[3 * i + 1], dz = r[3 * j + 2] - r[3 * i + 2];
+      const d2 = dx * dx + dy * dy + dz * dz + eps2;
+      const inv3 = 1 / (d2 * Math.sqrt(d2));
+      const fi = mu[j] * inv3, fj = mu[i] * inv3;
+      a[3 * i] += fi * dx; a[3 * i + 1] += fi * dy; a[3 * i + 2] += fi * dz;
+      a[3 * j] -= fj * dx; a[3 * j + 1] -= fj * dy; a[3 * j + 2] -= fj * dz;
+    }
+  }
+}
+
+let scratch = new Float64Array(0);
+
+/**
+ * Schreitet bis `targetJd` fort (auch rückwärts). n = ⌈|Δ|/0,1 d⌉ Schritte mit h = Δ/n; ab n > 400 genau 400 Schritte à ±0,1 d:
+ * Die Sim hinkt dann nach, der Aufrufer setzt die Uhr auf `state.jd`. Verändert `state` und gibt es zurück.
+ */
+export function advance(state: NBodyState, targetJd: number): NBodyState {
+  const delta = targetJd - state.jd;
+  if (delta === 0) return state;
+  const n = Math.ceil(Math.abs(delta) / MAX_STEP_DAYS);
+  const steps = Math.min(n, MAX_STEPS);
+  const h = n <= MAX_STEPS ? delta / n : Math.sign(delta) * MAX_STEP_DAYS;
+  const { mu, r, v } = state;
+  if (scratch.length !== r.length) scratch = new Float64Array(r.length);
+  const a = scratch;
+  accelerations(mu, r, a);
+  for (let s = 0; s < steps; s++) {
+    for (let i = 0; i < r.length; i++) {
+      v[i] += 0.5 * h * a[i];
+      r[i] += h * v[i];
+    }
+    accelerations(mu, r, a);
+    for (let i = 0; i < v.length; i++) v[i] += 0.5 * h * a[i];
+  }
+  state.jd = n <= MAX_STEPS ? targetJd : state.jd + steps * h;
+  return state;
+}
+
+/** Gesamtenergie (μ statt Masse, AU²/d²) mit dem geglätteten Potential, zu dem der Leapfrog gehört */
+export function energy(state: NBodyState): number {
+  const { mu, r, v } = state;
+  const eps2 = SOFTENING * SOFTENING;
+  let e = 0;
+  for (let i = 0; i < mu.length; i++) {
+    e += 0.5 * mu[i] * (v[3 * i] ** 2 + v[3 * i + 1] ** 2 + v[3 * i + 2] ** 2);
+    for (let j = i + 1; j < mu.length; j++) {
+      const d2 = (r[3 * j] - r[3 * i]) ** 2 + (r[3 * j + 1] - r[3 * i + 1]) ** 2 + (r[3 * j + 2] - r[3 * i + 2]) ** 2;
+      e -= (mu[i] * mu[j]) / Math.sqrt(d2 + eps2);
+    }
+  }
+  return e;
+}
+
+/** Gesamtimpuls (Σ μ·v) */
+export function momentum(state: NBodyState): [number, number, number] {
+  const p: [number, number, number] = [0, 0, 0];
+  state.mu.forEach((m, i) => { for (let k = 0; k < 3; k++) p[k] += m * state.v[3 * i + k]; });
+  return p;
+}
+
+/** Gesamtdrehimpuls (Σ μ·r × v) um den Ursprung (= Schwerpunkt) */
+export function angularMomentum(state: NBodyState): [number, number, number] {
+  const L: [number, number, number] = [0, 0, 0];
+  const { r, v } = state;
+  state.mu.forEach((m, i) => {
+    const x = r[3 * i], y = r[3 * i + 1], z = r[3 * i + 2];
+    const vx = v[3 * i], vy = v[3 * i + 1], vz = v[3 * i + 2];
+    L[0] += m * (y * vz - z * vy);
+    L[1] += m * (z * vx - x * vz);
+    L[2] += m * (x * vy - y * vx);
+  });
+  return L;
+}
+
+/** Position von Körper `id` relativ zur Sonne (AU) */
+export function heliocentricOf(state: NBodyState, id: string): [number, number, number] {
+  const i = state.ids.indexOf(id), s = state.ids.indexOf('sun');
+  if (i < 0) throw new Error(`unbekannter Körper: ${id}`);
+  return [0, 1, 2].map((k) => state.r[3 * i + k] - state.r[3 * s + k]) as [number, number, number];
+}
