@@ -48,9 +48,9 @@ export interface GhostOrbits {
  * `earthLabel` steht in Richtung `earthDir` (Systemrahmen, ekliptikale Achsen) auf Höhe der Übersicht.
  */
 export function createGhostOrbits(scene: THREE.Scene, defs: readonly GhostOrbitDef[], earthDir: Vec3, earthLabel: string, cfg: ScaleConfig, overviewRadius: number): GhostOrbits {
-  const material = new THREE.LineDashedMaterial({ color: '#8899aa', transparent: true, opacity: 0.35, dashSize: 1, gapSize: 1 });
+  const newMaterial = () => new THREE.LineDashedMaterial({ color: '#8899aa', transparent: true, opacity: 0.35, dashSize: 1, gapSize: 1 });
   const lines = defs.map((def) => {
-    const line = new THREE.LineLoop(new THREE.BufferGeometry(), material.clone());
+    const line = new THREE.Line(new THREE.BufferGeometry(), newMaterial());
     line.name = `ghost-${def.id}`;
     line.raycast = () => {}; // nicht wählbar
     line.frustumCulled = false;
@@ -67,7 +67,7 @@ export function createGhostOrbits(scene: THREE.Scene, defs: readonly GhostOrbitD
     for (const { def, line, label } of lines) {
       const pts = ghostOrbitPoints(def.aAu, def.e, c);
       line.geometry.dispose();
-      line.geometry = new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(...p)));
+      line.geometry = new THREE.BufferGeometry().setFromPoints([...pts, pts[0]].map((p) => new THREE.Vector3(...p)));
       line.computeLineDistances();
       const m = line.material as THREE.LineDashedMaterial;
       const len = 2 * Math.PI * sceneDistance(def.aAu, c);
@@ -80,6 +80,6 @@ export function createGhostOrbits(scene: THREE.Scene, defs: readonly GhostOrbitD
   update(cfg, overviewRadius);
   return {
     update,
-    extent: (c) => Math.max(0, ...defs.map((d) => ghostOrbitExtent(d, c))),
+    extent: (c) => defs.reduce((m, d) => Math.max(m, ghostOrbitExtent(d, c)), 0),
   };
 }

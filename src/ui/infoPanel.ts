@@ -219,6 +219,7 @@ export function exoRows(body: BodyData, system: ExoSystem, positions: ReadonlyMa
   add('sun', 'Entfernung Stern', formatDistance(pos ? Math.hypot(pos[0], pos[1], pos[2]) : p.aAu));
   add('a', 'Halbachse a', `${formatDistance(p.aAu)} · ${formatSig((100 * p.aAu) / MERCURY_A_AU)} % der Merkurbahn`);
   if (p.e > 0 || p.estimated.includes('e')) add('e', 'Exzentrizität e', `${formatSig(p.e)}${guess('e')}`);
+  if (p.e > 0) add('omega', 'Periastron ω', `${formatSig(p.omegaDeg, 4)}°${guess('omegaDeg')}`);
   add('insolation', 'Einstrahlung', `${formatSig(insolationEarth(starLuminositySun(star), p.aAu))} × Erde`);
   add('teq', 'T_eq', `${formatSig(equilibriumTempK(star.teffK, star.radiusSun, p.aAu))} K · Erde ${EARTH_TEQ_K} K`);
   add('i', 'i zur Sichtlinie', `${formatSig(p.inclinationDeg, 5)}°${guess('inclinationDeg')}`);

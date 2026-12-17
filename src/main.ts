@@ -969,6 +969,12 @@ renderer.setAnimationLoop((timeMs: number) => {
   // Exosystem: Zoomgrenze 4 × Fit von max(Übersicht, Erdbahn), damit Merkur- und Erdbahn im Bild Platz haben
   const zoomRadius = ghosts ? Math.max(overviewRadius, ghosts.extent(scaleCfg)) : overviewRadius;
   controls.maxDistance = MAX_ZOOM_FACTOR * fitDistance(zoomRadius, camera.fov, camera.aspect);
+  // Far-Plane folgt der Zoomgrenze (reale Erdbahn im Exosystem liegt weit hinter 1e4)
+  const far = Math.max(CAMERA_FAR, 2 * (controls.maxDistance + zoomRadius));
+  if (far !== camera.far) {
+    camera.far = far;
+    camera.updateProjectionMatrix();
+  }
   // Während des Flugs nicht: update() würde auf minDistance klemmen und Rest-Damping anwenden
   if (!cameraController.isFlying) controls.update();
   else camera.lookAt(controls.target);
