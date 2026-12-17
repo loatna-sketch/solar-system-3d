@@ -1,5 +1,6 @@
 import type { BodyData } from '../data/bodies';
 import type { ExoPlanet, ExoSystem } from '../data/exoplanets';
+import { AU_KM } from './kepler';
 
 const DEG = Math.PI / 180;
 const J2000 = 2451545.0;
@@ -126,7 +127,7 @@ export function toBodyData(system: ExoSystem): BodyData[] {
     name: system.name,
     type: 'star',
     radiusKm: system.star.radiusSun * SUN_RADIUS_KM,
-    color: '#ffa24c',
+    color: blackbodyHex(system.star.teffK),
     texture: '2k_sun.jpg',
     pole: ECLIPTIC_POLE,
     rotation: { w0: 0, rate: 0 },
@@ -145,4 +146,45 @@ export function toBodyData(system: ExoSystem): BodyData[] {
     }),
   );
   return [star, ...planets];
+}
+
+const SUN_TEFF_K = 5772;
+
+/** Leuchtkraft (L☉): Katalogwert, sonst R★² · (T_eff/5772)⁴ */
+export function starLuminositySun(star: ExoSystem['star']): number {
+  return star.luminositySun ?? star.radiusSun ** 2 * (star.teffK / SUN_TEFF_K) ** 4;
+}
+
+/** Schwarzkörperfarbe → sRGB-Hex nach der Näherung von Tanner Helland (ADR 0006) */
+export function blackbodyHex(teffK: number): string {
+  const t = teffK / 100;
+  const clamp = (v: number) => Math.round(Math.min(255, Math.max(0, v)));
+  const r = t <= 66 ? 255 : 329.698727446 * (t - 60) ** -0.1332047592;
+  const g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * (t - 60) ** -0.0755148492;
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+  return '#' + [r, g, b].map((v) => clamp(v).toString(16).padStart(2, '0')).join('');
+}
+
+/** Gleichgewichtstemperatur (K), Albedo 0, Wärmeverteilung auf die ganze Kugel: T_eff · √(R★ / 2a) */
+export function equilibriumTempK(teffK: number, starRadiusSun: number, aAu: number): number {
+  return teffK * Math.sqrt((starRadiusSun * SUN_RADIUS_KM) / (2 * aAu * AU_KM));
+}
+
+export type PlanetType = 'rocky' | 'neptune' | 'giant';
+
+/** Typ nach Radius: Gestein < 1,6 R⊕, neptunartig < 6 R⊕, sonst Gasriese */
+export function planetType(radiusEarth: number): PlanetType {
+  if (radiusEarth < 1.6) return 'rocky';
+  if (radiusEarth < 6) return 'neptune';
+  return 'giant';
+}
+
+const HZ_INNER = [1.107, 1.332e-4, 1.58e-8, -8.308e-12, -1.931e-15];
+const HZ_OUTER = [0.356, 6.171e-5, 1.698e-9, -3.198e-12, -5.575e-16];
+
+/** Habitable Zone (AU) nach Kopparapu et al. 2014 (Runaway Greenhouse innen, Maximum Greenhouse außen; 1 M⊕) */
+export function habitableZoneAu(teffK: number, luminositySun: number): { inner: number; outer: number } {
+  const t = Math.min(7200, Math.max(2600, teffK)) - 5780;
+  const seff = (c: number[]) => c[0] + t * (c[1] + t * (c[2] + t * (c[3] + t * c[4])));
+  return { inner: Math.sqrt(luminositySun / seff(HZ_INNER)), outer: Math.sqrt(luminositySun / seff(HZ_OUTER)) };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exoSystems, type ExoSystem } from '../data/exoplanets';
 import { AU_KM, heliocentricPosition, elementsAt, type Vec3 } from './kepler';
-import { earthDirection, innerPeriodDays, keplerSemiMajorAxisAu, radiusFromMass, resolvePlanet, systemInclinationDeg, toBodyData } from './exoplanet';
+import { blackbodyHex, equilibriumTempK, habitableZoneAu, planetType, starLuminositySun, earthDirection, innerPeriodDays, keplerSemiMajorAxisAu, radiusFromMass, resolvePlanet, systemInclinationDeg, toBodyData } from './exoplanet';
 
 const trappist = exoSystems.find((s) => s.id === 'trappist-1')!;
 const bodies = toBodyData(trappist);
@@ -175,5 +175,45 @@ describe('Defaults', () => {
       const r = (0.2 * (1 - 0.09)) / (1 + 0.3 * Math.cos((50 * Math.PI) / 180));
       expect(norm(pos)).toBeCloseTo(r, 9);
     }
+  });
+});
+
+describe('Look: Farbe, T_eq, Typ, habitable Zone (M9.2)', () => {
+  const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const near = (h: string, ref: string) => hex(h).forEach((v, i) => expect(Math.abs(v - hex(ref)[i])).toBeLessThanOrEqual(2));
+
+  it('Helland-Stützwerte', () => {
+    near(blackbodyHex(2566), '#ffa24c');
+    near(blackbodyHex(5772), '#fff2e6');
+    near(blackbodyHex(10000), '#cadaff');
+  });
+
+  it('T_eq: TRAPPIST-1 b 398 K, e 250 K, Erde 278 K (± 3)', () => {
+    const teq = (id: string) => equilibriumTempK(trappist.star.teffK, trappist.star.radiusSun, resolvePlanet(trappist, trappist.planets.find((p) => p.id === id)!).aAu);
+    expect(Math.abs(teq('trappist-1b') - 398)).toBeLessThan(3);
+    expect(Math.abs(teq('trappist-1e') - 250)).toBeLessThan(3);
+    expect(Math.abs(equilibriumTempK(5772, 1, 1) - 278)).toBeLessThan(3);
+  });
+
+  it('Typ nach Radius an den Grenzen', () => {
+    expect([1.59, 1.6, 5.99, 6].map(planetType)).toEqual(['rocky', 'neptune', 'neptune', 'giant']);
+  });
+
+  it('HZ Sonne 0,950/1,676 AU (± 0,005)', () => {
+    const hz = habitableZoneAu(5772, 1);
+    expect(Math.abs(hz.inner - 0.95)).toBeLessThan(0.005);
+    expect(Math.abs(hz.outer - 1.676)).toBeLessThan(0.005);
+  });
+
+  it('HZ TRAPPIST-1 0,0246/0,0498 AU (± 0,001); e, f, g innen, d und h außen', () => {
+    const hz = habitableZoneAu(trappist.star.teffK, starLuminositySun(trappist.star));
+    expect(Math.abs(hz.inner - 0.0246)).toBeLessThan(0.001);
+    expect(Math.abs(hz.outer - 0.0498)).toBeLessThan(0.001);
+    const inside = (id: string) => {
+      const a = resolvePlanet(trappist, trappist.planets.find((p) => p.id === id)!).aAu;
+      return a >= hz.inner && a <= hz.outer;
+    };
+    expect(['e', 'f', 'g'].map((l) => inside(`trappist-1${l}`))).toEqual([true, true, true]);
+    expect(['d', 'h'].map((l) => inside(`trappist-1${l}`))).toEqual([false, false]);
   });
 });
