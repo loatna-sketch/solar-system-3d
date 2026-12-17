@@ -408,3 +408,9 @@ body {
   color: #c8d0e0;
   text-decoration: underline;
 }
+
+/* Geisterbahnen und „→ Erde“ im Exosystem: dezenter als Körper-Labels */
+.label-ghost {
+  color: #8899aa;
+  background: transparent;
+}

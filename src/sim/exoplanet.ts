@@ -188,3 +188,16 @@ export function habitableZoneAu(teffK: number, luminositySun: number): { inner: 
   const seff = (c: number[]) => c[0] + t * (c[1] + t * (c[2] + t * (c[3] + t * c[4])));
   return { inner: Math.sqrt(luminositySun / seff(HZ_INNER)), outer: Math.sqrt(luminositySun / seff(HZ_OUTER)) };
 }
+
+/** Lichtjahre je Parsec */
+export const LY_PER_PC = 3.26156;
+
+/** Entfernung in Lichtjahren (pc · 3,26156) */
+export function parsecToLightYears(pc: number): number {
+  return pc * LY_PER_PC;
+}
+
+/** Einstrahlung relativ zur Erde: S = L/a² (L in L☉, a in AU) */
+export function insolationEarth(luminositySun: number, aAu: number): number {
+  return luminositySun / (aAu * aAu);
+}

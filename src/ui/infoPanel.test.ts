@@ -5,7 +5,9 @@ import { JD_J2000 } from '../sim/time';
 import { asteroidRadiusKm } from '../sim/belt';
 import { readFileSync } from 'node:fs';
 import { lightTimeHours, spacecraftPosition, spacecraftSpeedKmS, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
-import { craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle, sandboxRows } from './infoPanel';
+import { exoSystems, type ExoSystem } from '../data/exoplanets';
+import { toBodyData } from '../sim/exoplanet';
+import { exoRows, formatLightYears, formatYear, craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle, sandboxRows } from './infoPanel';
 
 const positions = heliocentricPositions(bodies, JD_J2000);
 const byId = (id: string) => bodies.find((b) => b.id === id)!;
@@ -129,5 +131,49 @@ describe('Info-Zeilen in der Sandbox (M8.7)', () => {
   it('Masse ×0,1 mit Komma; Sonne nur Typ, Radius, Masse', () => {
     expect(sandboxRows(byId('earth'), { massFactor: 0.1, sunAu: 1, speedKmS: 29.8 }).find((x) => x.key === 'mass')!.value).toBe('×0,1');
     expect(sandboxRows(byId('sun'), { massFactor: 1, sunAu: 0, speedKmS: 0 }).map((x) => x.key)).toEqual(['type', 'radius', 'mass']);
+  });
+});
+
+describe('exoRows (M9.3)', () => {
+  const trappist = exoSystems.find((s) => s.id === 'trappist-1')!;
+  const exoBodies = toBodyData(trappist);
+  const exoPos = heliocentricPositions(exoBodies, JD_J2000);
+  const exo = (id: string, sys: ExoSystem = trappist, list = exoBodies) =>
+    Object.fromEntries(exoRows(list.find((b) => b.id === id)!, sys, heliocentricPositions(list, JD_J2000)).map((r) => [r.key, r.value]));
+
+  it('TRAPPIST-1 b: Jahr, Einstrahlung, T_eq, Typ, Halbachse in % der Merkurbahn', () => {
+    const r = exo('trappist-1b');
+    expect(r.type).toBe('Gesteinsplanet');
+    expect(r.period).toBe('1,51 Tage');
+    expect(r.insolation).toBe('4,15 × Erde');
+    expect(r.teq).toBe('398 K · Erde 278 K');
+    expect(r.radius).toBe('1,12 R⊕');
+    expect(r.mass).toBe('1,37 M⊕');
+    expect(r.a).toBe('0,0115 AU · 2,98 % der Merkurbahn');
+    expect(r.i).toBe('89,728°');
+    expect(r.pos).toBeUndefined();
+    expect(exoRows(exoBodies[1], trappist, exoPos).find((x) => x.key === 'sun')!.label).toBe('Entfernung Stern');
+  });
+  it('Stern: Typ, Radius, Masse, T_eff, Leuchtkraft, 12,47 pc → 40,7 Lj', () => {
+    const r = exo('trappist-1');
+    expect(r).toMatchObject({ type: 'Stern', radius: '0,119 R☉', mass: '0,0898 M☉', teff: `2${NB}566 K`, dist: '40,7 Lj' });
+    expect(r.lum).toBe('0,000553 L☉');
+    expect(formatLightYears(12.47)).toBe('40,7 Lj');
+  });
+  it('Default-Felder tragen „(geschätzt)“, fehlendes t0 „Bahnposition geschätzt“', () => {
+    const sys: ExoSystem = {
+      ...trappist,
+      planets: [{ id: 'x-b', name: 'X b', periodDays: 3, massEarth: 8 }, { id: 'x-c', name: 'X c', periodDays: 9, radiusEarth: 2, massEarth: 5, inclinationDeg: 88 }],
+    };
+    const r = exo('x-b', sys, toBodyData(sys));
+    expect(r.radius).toContain('(geschätzt)');
+    expect(r.i).toContain('(geschätzt)');
+    expect(r.e).toBe('0 (geschätzt)');
+    expect(r.pos).toBe('Bahnposition geschätzt');
+    expect(exo('x-c', sys, toBodyData(sys)).radius).not.toContain('geschätzt');
+  });
+  it('Jahr: unter 2 a in Tagen, darüber in Jahren', () => {
+    expect(formatYear(88)).toBe('88,0 Tage');
+    expect(formatYear(4332.6)).toBe('11,9 Jahre');
   });
 });

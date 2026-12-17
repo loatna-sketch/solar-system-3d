@@ -1,6 +1,9 @@
 import type { BodyData } from '../data/bodies';
 import type { Vec3 } from '../sim/kepler';
 import { AU_KM } from '../scale';
+import type { ExoSystem } from '../data/exoplanets';
+import { bodies as solarBodies } from '../data/bodies';
+import { equilibriumTempK, insolationEarth, parsecToLightYears, planetType, resolvePlanets, starLuminositySun, type PlanetType } from '../sim/exoplanet';
 import { jdToDate } from '../sim/time';
 import { el } from './dom';
 import { formatFactor } from './format';
@@ -171,9 +174,61 @@ export function infoRows(
   return rows;
 }
 
+const EXO_TYPE_LABEL: Record<PlanetType, string> = { rocky: 'Gesteinsplanet', neptune: 'neptunartig', giant: 'Gasriese' };
+/** Gleichgewichtstemperatur der Erde (K, Albedo 0) als Vergleich */
+const EARTH_TEQ_K = 278;
+/** Große Halbachse der Merkurbahn (AU, J2000) als Größenvergleich */
+const MERCURY_A_AU = solarBodies.find((b) => b.id === 'mercury')!.orbit!.a[0];
+const GUESS = ' (geschätzt)';
+
+/** „Ein Jahr = 1,51 Tage“; ab 2 Jahren in Jahren */
+export function formatYear(days: number): string {
+  return days >= 730.5 ? `${formatSig(days / 365.25)} Jahre` : `${formatSig(days)} Tage`;
+}
+
+/** Entfernung in Lichtjahren: „40,7 Lj“ */
+export function formatLightYears(pc: number): string {
+  return `${formatSig(parsecToLightYears(pc))} Lj`;
+}
+
+/**
+ * Zeilen des Info-Panels im Exosystem (ADR 0006, M9.3). Stern: Typ, Radius, Masse, T_eff, Leuchtkraft, Entfernung.
+ * Planet: Typ, Radius, Masse, Jahr, Entfernung Stern, Halbachse (+ % der Merkurbahn), Einstrahlung, T_eq, i; Defaults „(geschätzt)“.
+ */
+export function exoRows(body: BodyData, system: ExoSystem, positions: ReadonlyMap<string, Vec3>): InfoRow[] {
+  const rows: InfoRow[] = [];
+  const add = (key: string, label: string, value: string) => rows.push({ key, label, value });
+  const star = system.star;
+  if (body.type === 'star') {
+    add('type', 'Typ', 'Stern');
+    add('radius', 'Radius', `${formatSig(star.radiusSun)} R☉`);
+    add('mass', 'Masse', `${formatSig(star.massSun)} M☉`);
+    add('teff', 'T_eff', `${formatSig(star.teffK, 4)} K`);
+    add('lum', 'Leuchtkraft', `${formatSig(starLuminositySun(star))} L☉`);
+    if (system.distancePc != null) add('dist', 'Entfernung', formatLightYears(system.distancePc));
+    return rows;
+  }
+  const p = resolvePlanets(system).find((r) => r.id === body.id);
+  if (!p) return infoRows(body, positions, [body]);
+  const guess = (field: string) => (p.estimated.includes(field) ? GUESS : '');
+  add('type', 'Typ', EXO_TYPE_LABEL[planetType(p.radiusEarth)]);
+  add('radius', 'Radius', `${formatSig(p.radiusEarth)} R⊕${guess('radiusEarth')}`);
+  if (p.massEarth !== null) add('mass', 'Masse', `${formatSig(p.massEarth)} M⊕`);
+  add('period', 'Ein Jahr', `${formatYear(p.periodDays)}`);
+  const pos = positions.get(body.id);
+  add('sun', 'Entfernung Stern', formatDistance(pos ? Math.hypot(pos[0], pos[1], pos[2]) : p.aAu));
+  add('a', 'Halbachse a', `${formatDistance(p.aAu)} · ${formatSig((100 * p.aAu) / MERCURY_A_AU)} % der Merkurbahn`);
+  if (p.e > 0 || p.estimated.includes('e')) add('e', 'Exzentrizität e', `${formatSig(p.e)}${guess('e')}`);
+  add('insolation', 'Einstrahlung', `${formatSig(insolationEarth(starLuminositySun(star), p.aAu))} × Erde`);
+  add('teq', 'T_eq', `${formatSig(equilibriumTempK(star.teffK, star.radiusSun, p.aAu))} K · Erde ${EARTH_TEQ_K} K`);
+  add('i', 'i zur Sichtlinie', `${formatSig(p.inclinationDeg, 5)}°${guess('inclinationDeg')}`);
+  if (p.positionEstimated) add('pos', 'Hinweis', 'Bahnposition geschätzt');
+  return rows;
+}
+
 export interface InfoPanel {
   /** Fokus-Körper (`null` = Übersicht, Panel verborgen) */
-  update(body: BodyData | null, positions: ReadonlyMap<string, Vec3>, bodies: readonly BodyData[], asteroid?: AsteroidInfo): void;
+  update(body: BodyData | null, positions: ReadonlyMap<string, Vec3>, bodies: readonly BodyData[], asteroid?: AsteroidInfo, exo?: ExoSystem | null): void;
   /** Fokus-Körper in der Sandbox (statt `update`); `null` verbirgt das Panel */
   updateSandbox(body: BodyData | null, info: SandboxInfo | null): void;
   /** Fokus-Raumsonde (statt `update`); `null` verbirgt das Panel */
@@ -240,9 +295,10 @@ export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => 
     return true;
   };
   return {
-    update(body, positions, bodies, asteroid) {
+    update(body, positions, bodies, asteroid, exo) {
       const id = body ? (asteroid ? `asteroid:${asteroid.num}` : body.id) : null;
-      show(id, body ? infoTitle(body, asteroid) : '', body ? infoRows(body, positions, bodies, asteroid) : []);
+      const rows = !body ? [] : exo ? exoRows(body, exo, positions) : infoRows(body, positions, bodies, asteroid);
+      show(id, body ? infoTitle(body, asteroid) : '', rows);
     },
     updateSandbox(body, info) {
       show(body && info ? `sandbox:${body.id}` : null, body?.name ?? '', body && info ? sandboxRows(body, info) : []);
