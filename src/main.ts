@@ -57,16 +57,17 @@ import { beltPosition, parseAsteroidId } from './sim/belt';
 import { orbitPoints, type Vec3 } from './sim/kepler';
 import { displayedMeridianDeg, orientationAtMeridian, primeMeridianDeg } from './sim/rotation';
 import { heliocentricPositions } from './sim/system';
-import { habitableZoneAu, innerPeriodDays, starLuminositySun, toBodyData } from './sim/exoplanet';
+import { earthDirection, habitableZoneAu, innerPeriodDays, starLuminositySun, toBodyData } from './sim/exoplanet';
 import { styleExoBodies } from './scene/exoColors';
 import { createHabitableZone, updateHabitableZone } from './scene/habitableZone';
+import { createGhostOrbits } from './scene/ghostOrbits';
 import { exoSystems } from './data/exoplanets';
 import { dateToJd } from './sim/time';
 import { createBodyList } from './ui/bodyList';
 import { createScaleTransition, stepTransition, toggleTarget, transitionValue } from './scaleTransition';
 import { createScaleToggle } from './ui/scaleToggle';
 import { createSystemSwitch, systemFromSearch } from './ui/systemSwitch';
-import { createInfoPanel, encounterLabel, type CraftInfo } from './ui/infoPanel';
+import { createInfoPanel, encounterLabel, formatLightYears, type CraftInfo } from './ui/infoPanel';
 import { createPanels } from './ui/panels';
 import { createTimeControls } from './ui/timeControls';
 import { isFormControl } from './ui/dom';
@@ -230,6 +231,18 @@ const habitable = exo
     })()
   : null;
 
+/** Größenvergleich (ADR 0006, M9.3): Merkur- und Erdbahn als Geisterlinien, Label „→ Erde“ in Richtung d */
+const ghosts = exo
+  ? (() => {
+      const orbitOf = (id: string, name: string) => {
+        const o = solarBodies.find((b) => b.id === id)!.orbit!;
+        return { id, name, aAu: o.a[0], e: o.e[0] };
+      };
+      const earthLabel = exo.distancePc != null ? `→ Erde (${formatLightYears(exo.distancePc)})` : '→ Erde';
+      return createGhostOrbits(scene, [orbitOf('mercury', 'Merkurbahn'), orbitOf('earth', 'Erdbahn')], earthDirection(exo), earthLabel, scaleCfg, 0);
+    })()
+  : null;
+
 /** Nachlade-Funktionen der Mond-/Zwergplanetentexturen (ADR 0004) */
 const lazyLoaders = new Map<string, () => void>();
 const lazyLoaded = new Set<string>();
@@ -315,6 +328,7 @@ let asteroidIndex = -1;
 function applyRadii(): void {
   scaleStamp++;
   overviewRadius = overviewRadiusOf(bodies, scaleCfg);
+  ghosts?.update(scaleCfg, overviewRadius);
   for (const { data, root, rings, target } of sceneBodies) {
     const moon = moonById.get(data.id);
     target.radius = moon ? sceneMoonRadius(data.radiusKm, moon.parent.radiusKm, scaleCfg) : sceneRadius(data.radiusKm, scaleCfg);
@@ -900,7 +914,7 @@ function updateInfoPanel(): void {
   if (id && id === asteroid.data.id && belt && asteroid.num !== null) {
     infoPanel.update(asteroid.data, positions, allBodies, { num: asteroid.num, name: asteroid.data.name, H: belt.data.H[asteroidIndex] });
   } else {
-    infoPanel.update(id ? (allBodies.find((b) => b.id === id) ?? null) : null, positions, allBodies);
+    infoPanel.update(id ? (allBodies.find((b) => b.id === id) ?? null) : null, positions, allBodies, undefined, exo);
   }
 }
 
@@ -952,7 +966,15 @@ renderer.setAnimationLoop((timeMs: number) => {
   const focused = cameraController.focused;
   // Fokus: Ringe einbeziehen; Übersicht: knapp außerhalb der Sonne
   controls.minDistance = minZoomDistance(focused ? (focused.extent ?? focused.radius) : sunTarget.radius);
-  controls.maxDistance = MAX_ZOOM_FACTOR * fitDistance(overviewRadius, camera.fov, camera.aspect);
+  // Exosystem: Zoomgrenze 4 × Fit von max(Übersicht, Erdbahn), damit Merkur- und Erdbahn im Bild Platz haben
+  const zoomRadius = ghosts ? Math.max(overviewRadius, ghosts.extent(scaleCfg)) : overviewRadius;
+  controls.maxDistance = MAX_ZOOM_FACTOR * fitDistance(zoomRadius, camera.fov, camera.aspect);
+  // Far-Plane folgt der Zoomgrenze (reale Erdbahn im Exosystem liegt weit hinter 1e4)
+  const far = Math.max(CAMERA_FAR, 2 * (controls.maxDistance + zoomRadius));
+  if (far !== camera.far) {
+    camera.far = far;
+    camera.updateProjectionMatrix();
+  }
   // Während des Flugs nicht: update() würde auf minDistance klemmen und Rest-Damping anwenden
   if (!cameraController.isFlying) controls.update();
   else camera.lookAt(controls.target);
