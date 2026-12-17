@@ -12,7 +12,7 @@ import {
   overviewRadius,
   REAL,
   sceneDistance,
-  systemLambda,
+  systemLambdaOf,
   systemScales,
   sceneExtent,
   sceneMoonDistance,
@@ -223,7 +223,7 @@ describe('systemScales (ADR 0006)', () => {
 
   it('TRAPPIST-1: λ = 0,002058, Stern komprimiert 0,93, Übersicht gegen Sonnensystem ± 1,5 % (komprimiert, real; Neptuns Aphel e = 0,009 ist beim Exosystem e = 0 nicht dabei)', () => {
     const exo = toBodyData(exoSystems.find((s) => s.id === 'trappist-1')!);
-    const lambda = systemLambda(Math.max(...exo.map((b) => b.orbit?.a[0] ?? 0)));
+    const lambda = systemLambdaOf(exo);
     expect(lambda).toBeCloseTo(0.002058, 6);
     const { compressed, real } = systemScales(lambda);
     expect(sceneRadius(exo[0].radiusKm, compressed)).toBeCloseTo(0.93, 2);

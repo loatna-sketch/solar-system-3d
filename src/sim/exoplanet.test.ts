@@ -44,6 +44,16 @@ describe('toBodyData TRAPPIST-1', () => {
     }
   });
 
+  it('Bahnnormale und Erdrichtung schließen den Winkel i des Planeten ein (< 1e-9 rad)', () => {
+    for (const p of planets) {
+      const I = (p.orbit!.I[0] * Math.PI) / 180;
+      const O = (p.orbit!.longNode[0] * Math.PI) / 180;
+      const n: Vec3 = [Math.sin(O) * Math.sin(I), -Math.cos(O) * Math.sin(I), Math.cos(I)];
+      const i = trappist.planets.find((q) => q.id === p.id)!.inclinationDeg!;
+      expect(Math.abs(angle(n, d) - (i * Math.PI) / 180)).toBeLessThan(1e-9);
+    }
+  });
+
   it('bei T0 + P/2 hinter dem Stern (alle 7)', () => {
     for (const p of planets) {
       const pos = heliocentricPosition(p.orbit!, t0(p.id) + period(p.id) / 2);
@@ -147,5 +157,23 @@ describe('Defaults', () => {
     expect(elementsAt(noT0.orbit!, 2451545).M).toBeCloseTo(0, 9); // e = 0, ω = 90°: M_tr = 0
     const peri = toBodyData({ ...sys, planets: [{ ...sys.planets[0], tPeriBjd: 2457000, e: 0.3, omegaDeg: 40 }] })[1];
     expect(elementsAt(peri.orbit!, 2457000).M).toBeCloseTo(0, 9);
+  });
+
+  it('exzentrisch (e = 0,3, ω = 40°, i über und unter i_sys): bei t0 in der projizierten Erdrichtung, r nach der Bahngleichung', () => {
+    const t0Bjd = 2457000.5;
+    const mk = (id: string, i: number) => ({ id, name: id, periodDays: 30, t0Bjd, aAu: 0.2, e: 0.3, omegaDeg: 40, inclinationDeg: i, radiusEarth: 1 });
+    const ecc: ExoSystem = { ...sys, planets: [mk('lo', 88), mk('mid', 89), mk('hi', 90)] };
+    const dd = earthDirection(ecc);
+    for (const b of toBodyData(ecc).slice(1)) {
+      const I = (b.orbit!.I[0] * Math.PI) / 180;
+      const O = (b.orbit!.longNode[0] * Math.PI) / 180;
+      const n: Vec3 = [Math.sin(O) * Math.sin(I), -Math.cos(O) * Math.sin(I), Math.cos(I)];
+      const k = dot(dd, n);
+      const proj: Vec3 = [dd[0] - k * n[0], dd[1] - k * n[1], dd[2] - k * n[2]];
+      const pos = heliocentricPosition(b.orbit!, t0Bjd);
+      expect(angle(pos, proj)).toBeLessThan(1e-6);
+      const r = (0.2 * (1 - 0.09)) / (1 + 0.3 * Math.cos((50 * Math.PI) / 180));
+      expect(norm(pos)).toBeCloseTo(r, 9);
+    }
   });
 });

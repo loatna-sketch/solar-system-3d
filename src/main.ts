@@ -5,7 +5,7 @@ import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer
 import { bodies as solarBodies, type BodyData, type BodyType, type OrbitalElements } from './data/bodies';
 import {
   blendScale,
-  systemLambda,
+  systemLambdaOf,
   systemScales,
   overviewRadius as overviewRadiusOf,
   ringRadiusInBodyRadii,
@@ -121,7 +121,7 @@ scene.add(new THREE.AmbientLight(0xffffff, 0.06));
 const exo = systemFromSearch(window.location.search, exoSystems);
 const allBodies: BodyData[] = exo ? toBodyData(exo) : solarBodies;
 /** Maßstabspaar des Systems (Sonnensystem: λ = 1 = COMPRESSED/REAL) */
-const scales = systemScales(exo ? systemLambda(Math.max(...allBodies.map((b) => b.orbit?.a[0] ?? 0))) : 1);
+const scales = systemScales(exo ? systemLambdaOf(allBodies) : 1);
 if (exo) document.title = `${exo.name} – Sonnensystem 3D`;
 
 // Startgeschwindigkeit: Exosystem P_innen/20 pro Sekunde (→ nächstes Preset), Sonnensystem „1 Woche/s“
@@ -214,7 +214,8 @@ const detailRadii = new Map<string, number>();
 const bodies = allBodies.filter((b) => !b.parent);
 if (exo) {
   const hud = document.getElementById('hud');
-  if (hud) hud.textContent = (hud.textContent ?? '').replace('1–8', `1–${bodies.filter((b) => b.type === 'planet').length}`);
+  const n = bodies.filter((b) => b.type === 'planet').length;
+  if (hud) hud.textContent = `Klick/1–${n}: Planet fokussieren · Esc: Übersicht · Ziehen: drehen · Rad: zoomen · M: Maßstab`;
 }
 
 /** Nachlade-Funktionen der Mond-/Zwergplanetentexturen (ADR 0004) */

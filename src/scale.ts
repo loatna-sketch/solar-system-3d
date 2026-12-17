@@ -48,6 +48,11 @@ export function systemLambda(outerAu: number): number {
   return outerAu / NEPTUNE_AU;
 }
 
+/** λ aus den Körpern eines Exosystems (äußerste große Halbachse) */
+export function systemLambdaOf(bodies: readonly { orbit?: { a: [number, number] } }[]): number {
+  return systemLambda(Math.max(...bodies.map((b) => b.orbit?.a[0] ?? 0)));
+}
+
 /**
  * Maßstabspaar eines Systems mit Längeneinheit λ (ADR 0006): komprimiert distanceFactor 8·λ^−0,5 (Radien unverändert),
  * real distanceFactor 8/λ und radiusFactor 8/(λ·AU_KM). Für λ = 1 exakt `COMPRESSED`/`REAL`.
