@@ -84,6 +84,7 @@ Details, Plan-Status und automatische Läufe: [docs/ROADMAP.md](docs/ROADMAP.md)
 - [x] M6 Monde, Zwergplaneten, Asteroidengürtel
 - [x] M7 Info-Panel, Touch, Performance; Label-Verdeckung durch Ringe, Ring-Picking nur bei geladener Textur
 - [x] M8 Raumsonden (Voyager, Pioneer, New Horizons, Cassini, Juno) und N-Body-Sandbox (ADR 0005; VSOP87 und WebXR gestrichen)
+- [ ] M9 Exoplanetensysteme: TRAPPIST-1 und weitere Systeme ohne Texturen, habitable Zone, Größenvergleich (ADR 0006)
 
 ## Lizenz der Texturen
 
