@@ -65,6 +65,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 | Qualität fest auf niedrigste Stufe (zum Messen; sonst automatisch abwärts bei < ca. 45 fps, ohne Bedienelement) | URL-Parameter `?quality=low` |
 | Zeit Start/Pause | Leertaste |
 | Maßstab komprimiert ↔ real (animiert, ~2 s) | `M` · Button im Panel |
+| Planetensystem wechseln (Sonnensystem, TRAPPIST-1; lädt die Seite neu, Kamera und Datum starten neu; ohne Monde, Gürtel, Sonden, Sandbox) | Auswahlfeld oben im Körper-Panel · URL `?system=trappist-1` |
 | Sandbox-Modus (N-Body statt Kepler: Sonne, Planeten, Zwergplaneten; Spuren, Zeit rückwärts reversibel; Datumssprung oder „Zurücksetzen“ = Neustart; Monde, Gürtel, Sonden und Bahnellipsen aus; Banner „Sandbox – fiktive Bahnen“; Verlassen = Kepler) | `N` · Button „Sandbox“ im Panel, „Zurücksetzen“ |
 | Sandbox: Masse des Fokus-Körpers ändern (×0 / 0,1 / 1 / 10 / 100 / 1000, Anzeige „Jupiter ×10“; Geschwindigkeit bleibt); Info-Panel zeigt Typ, Radius, Masse, Entfernung Sonne, Geschwindigkeit | Buttons − / + im Sandbox-Bereich des Zeitpanels |
 | Sandbox: Besucherstern (1 M☉, Sonnenmaterial, `#ffd27f`) aus (−200, 15, 0) AU mit 20 km/s hinzufügen; erneuter Klick ersetzt ihn, „Zurücksetzen“ entfernt ihn (nicht wählbar, Label „Besucherstern“) | Button „Besucherstern“ im Sandbox-Bereich des Zeitpanels |

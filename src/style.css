@@ -124,6 +124,7 @@ body {
   gap: 4px;
 }
 
+#system-switch,
 #body-search {
   font: inherit;
   font-size: 13px;
@@ -133,6 +134,15 @@ body {
   border-radius: 4px;
   padding: 3px 10px;
   width: 150px;
+}
+
+#system-switch {
+  padding: 3px 6px;
+  width: 172px;
+}
+
+#system-switch option {
+  color: #222;
 }
 
 #body-search:focus {

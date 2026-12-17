@@ -143,7 +143,10 @@ export function createSandboxControls(
   isForm: (target: EventTarget | null) => boolean,
   onMass: (dir: 1 | -1) => void = () => {},
   onVisitor: () => void = () => {},
+  /** false (Exosysteme, ADR 0006): keine Bedienelemente, keine Taste N */
+  enabled = true,
 ): SandboxControls {
+  if (!enabled) return { setActive() {}, setLagging() {}, setMass() {} };
   const toggle = el('button', { type: 'button', textContent: 'Sandbox', title: 'Sandbox-Modus (Taste N)' });
   const reset = el('button', { type: 'button', textContent: 'Zurücksetzen', title: 'Sandbox neu starten ab Eintrittsdatum', hidden: true });
   const visitor = el('button', { type: 'button', textContent: 'Besucherstern', title: 'Stern (1 M☉) aus 200 AU Entfernung einfliegen lassen; erneuter Klick ersetzt ihn', hidden: true });

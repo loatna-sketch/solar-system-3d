@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bodies as allBodies } from './data/bodies';
+import { exoSystems } from './data/exoplanets';
+import { toBodyData } from './sim/exoplanet';
 
 // Monde haben ein eigenes Gesetz (ADR 0003, M6.3); hier nur Körper um die Sonne
 const bodies = allBodies.filter((b) => !b.parent);
@@ -10,6 +12,8 @@ import {
   overviewRadius,
   REAL,
   sceneDistance,
+  systemLambdaOf,
+  systemScales,
   sceneExtent,
   sceneMoonDistance,
   sceneMoonOffset,
@@ -207,5 +211,29 @@ describe('overviewRadius', () => {
     const expected = sceneDistance(aphelion, cfg) + sceneRadius(neptune.radiusKm, cfg);
     expect(overviewRadius(bodies, cfg)).toBeCloseTo(expected, 9);
     expect(overviewRadius(bodies.filter((b) => b.type !== 'dwarf'), cfg)).toBe(overviewRadius(bodies, cfg));
+  });
+});
+
+describe('systemScales (ADR 0006)', () => {
+  it('λ = 1 ist exakt COMPRESSED/REAL', () => {
+    const s = systemScales(1);
+    expect(s.compressed).toEqual(COMPRESSED);
+    expect(s.real).toEqual(REAL);
+  });
+
+  it('TRAPPIST-1: λ = 0,002058, Stern komprimiert 0,93, Übersicht gegen Sonnensystem ± 1,5 % (komprimiert, real; Neptuns Aphel e = 0,009 ist beim Exosystem e = 0 nicht dabei)', () => {
+    const exo = toBodyData(exoSystems.find((s) => s.id === 'trappist-1')!);
+    const lambda = systemLambdaOf(exo);
+    expect(lambda).toBeCloseTo(0.002058, 6);
+    const { compressed, real } = systemScales(lambda);
+    expect(sceneRadius(exo[0].radiusKm, compressed)).toBeCloseTo(0.93, 2);
+    for (const [exoCfg, solarCfg] of [[compressed, COMPRESSED], [real, REAL]] as const) {
+      const ratio = overviewRadius(exo, exoCfg) / overviewRadius(bodies, solarCfg);
+      expect(Math.abs(ratio - 1)).toBeLessThan(0.015);
+    }
+    // b liegt außerhalb des Sterns: Abstand > 10 R★,Szene
+    for (const cfg of [compressed, real]) {
+      expect(sceneDistance(exo[1].orbit!.a[0], cfg)).toBeGreaterThan(10 * sceneRadius(exo[0].radiusKm, cfg));
+    }
   });
 });

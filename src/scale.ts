@@ -40,6 +40,30 @@ export const REAL: ScaleConfig = {
   moonRadiusExponent: 1,
 };
 
+/** a von Neptun (AU): Der äußerste Planet eines Exosystems liegt im Szenenmaßstab dort, wo im Sonnensystem Neptun liegt (ADR 0006) */
+export const NEPTUNE_AU = 30.069923;
+
+/** Längeneinheit λ eines Systems: a_außen / a_Neptun (Sonnensystem: 1) */
+export function systemLambda(outerAu: number): number {
+  return outerAu / NEPTUNE_AU;
+}
+
+/** λ aus den Körpern eines Exosystems (äußerste große Halbachse) */
+export function systemLambdaOf(bodies: readonly { orbit?: { a: [number, number] } }[]): number {
+  return systemLambda(Math.max(...bodies.map((b) => b.orbit?.a[0] ?? 0)));
+}
+
+/**
+ * Maßstabspaar eines Systems mit Längeneinheit λ (ADR 0006): komprimiert distanceFactor 8·λ^−0,5 (Radien unverändert),
+ * real distanceFactor 8/λ und radiusFactor 8/(λ·AU_KM). Für λ = 1 exakt `COMPRESSED`/`REAL`.
+ */
+export function systemScales(lambda: number): { compressed: ScaleConfig; real: ScaleConfig } {
+  return {
+    compressed: { ...COMPRESSED, distanceFactor: COMPRESSED.distanceFactor * lambda ** -0.5 },
+    real: { ...REAL, distanceFactor: COMPRESSED.distanceFactor / lambda, radiusFactor: COMPRESSED.distanceFactor / (lambda * AU_KM) },
+  };
+}
+
 /**
  * Überblendung zweier Maßstäbe im Log-Raum: Faktor geometrisch, Exponent linear.
  * Ergebnis ist wieder ein Potenzgesetz; t = 0 → a, t = 1 → b (exakt).
