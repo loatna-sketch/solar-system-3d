@@ -127,7 +127,7 @@ export function toBodyData(system: ExoSystem): BodyData[] {
     name: system.name,
     type: 'star',
     radiusKm: system.star.radiusSun * SUN_RADIUS_KM,
-    color: '#ffa24c',
+    color: blackbodyHex(system.star.teffK),
     texture: '2k_sun.jpg',
     pole: ECLIPTIC_POLE,
     rotation: { w0: 0, rate: 0 },

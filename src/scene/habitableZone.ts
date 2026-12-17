@@ -11,6 +11,7 @@ export function createHabitableZone(innerAu: number, outerAu: number, cfg: Scale
   const material = new THREE.MeshBasicMaterial({ color: '#3fa36b', transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'habitable-zone';
+  mesh.renderOrder = -1; // vor den transparenten Bahnlinien zeichnen
   mesh.raycast = () => {};
   updateHabitableZone(mesh, innerAu, outerAu, cfg);
   return mesh;
