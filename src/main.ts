@@ -57,7 +57,9 @@ import { beltPosition, parseAsteroidId } from './sim/belt';
 import { orbitPoints, type Vec3 } from './sim/kepler';
 import { displayedMeridianDeg, orientationAtMeridian, primeMeridianDeg } from './sim/rotation';
 import { heliocentricPositions } from './sim/system';
-import { innerPeriodDays, toBodyData } from './sim/exoplanet';
+import { habitableZoneAu, innerPeriodDays, starLuminositySun, toBodyData } from './sim/exoplanet';
+import { styleExoBodies } from './scene/exoColors';
+import { createHabitableZone, updateHabitableZone } from './scene/habitableZone';
 import { exoSystems } from './data/exoplanets';
 import { dateToJd } from './sim/time';
 import { createBodyList } from './ui/bodyList';
@@ -119,7 +121,7 @@ scene.add(new THREE.AmbientLight(0xffffff, 0.06));
 
 /** Gewähltes Exosystem (`?system=`, ADR 0006); `null` = Sonnensystem. Ein Wechsel lädt die Seite neu */
 const exo = systemFromSearch(window.location.search, exoSystems);
-const allBodies: BodyData[] = exo ? toBodyData(exo) : solarBodies;
+const allBodies: BodyData[] = exo ? styleExoBodies(exo, toBodyData(exo)) : solarBodies;
 /** Maßstabspaar des Systems (Sonnensystem: λ = 1 = COMPRESSED/REAL) */
 const scales = systemScales(exo ? systemLambdaOf(allBodies) : 1);
 if (exo) document.title = `${exo.name} – Sonnensystem 3D`;
@@ -217,6 +219,16 @@ if (exo) {
   const n = bodies.filter((b) => b.type === 'planet').length;
   if (hud) hud.textContent = `Klick/1–${n}: Planet fokussieren · Esc: Übersicht · Ziehen: drehen · Rad: zoomen · M: Maßstab`;
 }
+
+/** Habitable Zone (nur Exosysteme, ADR 0006): Ring in der Bezugsebene, folgt dem Maßstab */
+const habitable = exo
+  ? (() => {
+      const { inner, outer } = habitableZoneAu(exo.star.teffK, starLuminositySun(exo.star));
+      const mesh = createHabitableZone(inner, outer, scaleCfg);
+      scene.add(mesh);
+      return { mesh, inner, outer };
+    })()
+  : null;
 
 /** Nachlade-Funktionen der Mond-/Zwergplanetentexturen (ADR 0004) */
 const lazyLoaders = new Map<string, () => void>();
@@ -815,6 +827,7 @@ function applyScale(): void {
   scaleCfg = blendScale(scales.compressed, scales.real, transitionValue(scaleTransition));
   applyRadii();
   rebuildOrbitLines();
+  if (habitable) updateHabitableZone(habitable.mesh, habitable.inner, habitable.outer, scaleCfg);
   cameraController.rescale(overviewRadius, focused ? focused.radius / oldRadius : 1);
 }
 
