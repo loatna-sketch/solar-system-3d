@@ -2,11 +2,11 @@ import './style.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { bodies as allBodies, type BodyData, type BodyType, type OrbitalElements } from './data/bodies';
+import { bodies as solarBodies, type BodyData, type BodyType, type OrbitalElements } from './data/bodies';
 import {
   blendScale,
-  COMPRESSED,
-  REAL,
+  systemLambda,
+  systemScales,
   overviewRadius as overviewRadiusOf,
   ringRadiusInBodyRadii,
   sceneMoonOffset,
@@ -57,10 +57,13 @@ import { beltPosition, parseAsteroidId } from './sim/belt';
 import { orbitPoints, type Vec3 } from './sim/kepler';
 import { displayedMeridianDeg, orientationAtMeridian, primeMeridianDeg } from './sim/rotation';
 import { heliocentricPositions } from './sim/system';
+import { innerPeriodDays, toBodyData } from './sim/exoplanet';
+import { exoSystems } from './data/exoplanets';
 import { dateToJd } from './sim/time';
 import { createBodyList } from './ui/bodyList';
 import { createScaleTransition, stepTransition, toggleTarget, transitionValue } from './scaleTransition';
 import { createScaleToggle } from './ui/scaleToggle';
+import { createSystemSwitch, systemFromSearch } from './ui/systemSwitch';
 import { createInfoPanel, encounterLabel, type CraftInfo } from './ui/infoPanel';
 import { createPanels } from './ui/panels';
 import { createTimeControls } from './ui/timeControls';
@@ -114,7 +117,15 @@ controls.enableDamping = true;
 scene.add(new THREE.PointLight(0xffffff, 3, 0, 0));
 scene.add(new THREE.AmbientLight(0xffffff, 0.06));
 
-const clock = createClock(dateToJd(new Date()), 7);
+/** Gewähltes Exosystem (`?system=`, ADR 0006); `null` = Sonnensystem. Ein Wechsel lädt die Seite neu */
+const exo = systemFromSearch(window.location.search, exoSystems);
+const allBodies: BodyData[] = exo ? toBodyData(exo) : solarBodies;
+/** Maßstabspaar des Systems (Sonnensystem: λ = 1 = COMPRESSED/REAL) */
+const scales = systemScales(exo ? systemLambda(Math.max(...allBodies.map((b) => b.orbit?.a[0] ?? 0))) : 1);
+if (exo) document.title = `${exo.name} – Sonnensystem 3D`;
+
+// Startgeschwindigkeit: Exosystem P_innen/20 pro Sekunde (→ nächstes Preset), Sonnensystem „1 Woche/s“
+const clock = createClock(dateToJd(new Date()), exo ? innerPeriodDays(exo) / 20 : 7);
 
 interface SceneBody {
   data: BodyData;
@@ -165,7 +176,7 @@ interface SpinningBody {
   meridianDeg: number;
 }
 
-let scaleCfg: ScaleConfig = COMPRESSED;
+let scaleCfg: ScaleConfig = scales.compressed;
 const sceneBodies: SceneBody[] = [];
 const moons: MoonBody[] = [];
 const moonById = new Map<string, MoonBody>();
@@ -201,6 +212,10 @@ const detailRadii = new Map<string, number>();
 
 // Planeten, Zwergplaneten, Sonne; Monde (`parent`) folgen dem Mondgesetz relativ zum Elternkörper (ADR 0003)
 const bodies = allBodies.filter((b) => !b.parent);
+if (exo) {
+  const hud = document.getElementById('hud');
+  if (hud) hud.textContent = (hud.textContent ?? '').replace('1–8', `1–${bodies.filter((b) => b.type === 'planet').length}`);
+}
 
 /** Nachlade-Funktionen der Mond-/Zwergplanetentexturen (ADR 0004) */
 const lazyLoaders = new Map<string, () => void>();
@@ -270,7 +285,7 @@ const asteroid = createAsteroidFocus(textures);
   sceneBodies.push({ data: asteroid.data, root: asteroid.root, target });
 }
 // Besucherstern (ADR 0005, M8.8): Sonnenmaterial, Radius der Sonne, nur in der Sandbox sichtbar; nicht wählbar (nicht in focusTargets/pickTargets)
-const sunData = allBodies.find((b) => b.id === 'sun')!;
+const sunData = solarBodies.find((b) => b.id === 'sun')!;
 const VISITOR_DATA: BodyData = { ...sunData, id: VISITOR_ID, name: 'Besucherstern', color: '#ffd27f' };
 const visitor = createBody(VISITOR_DATA, textures);
 visitor.root.visible = false;
@@ -547,7 +562,7 @@ function planetFrame(id: string): PlanetFrame | undefined {
   return frame;
 }
 
-void loadSpacecraft().then((data) => {
+if (!exo) void loadSpacecraft().then((data) => {
   if (!data) return;
   const craftScene = createSpacecraftScene(data.entries, data.tracks, planetAt);
   scene.add(craftScene.group);
@@ -577,7 +592,7 @@ void loadSpacecraft().then((data) => {
   bodyList.setSpacecraft(data.entries);
 });
 
-void loadBelt().then((data) => {
+if (!exo) void loadBelt().then((data) => {
   if (!data) return;
   belt = createBeltPoints(data);
   scene.add(belt.points);
@@ -608,6 +623,7 @@ const infoPanel = createInfoPanel(document.getElementById('info-panel')!, (jd) =
   timeControls.setSpeed(1 / 24);
   onTimeJump();
 });
+createSystemSwitch(document.getElementById('body-panel')!, exo, exoSystems);
 const panels = createPanels(document.getElementById('body-panel')!, document.getElementById('time-controls')!);
 
 /** Asteroid aus der Suche: Fokusobjekt umstellen (Kugel, Label, Bahnlinie wiederverwendet), Bahn in double neu bauen */
@@ -785,6 +801,7 @@ const sandboxControls = createSandboxControls(
     trails.clear(VISITOR_ID);
     updatePositions();
   },
+  !exo,
 );
 
 /**
@@ -794,7 +811,7 @@ const sandboxControls = createSandboxControls(
 function applyScale(): void {
   const focused = cameraController.focused;
   const oldRadius = focused?.radius ?? 1;
-  scaleCfg = blendScale(COMPRESSED, REAL, transitionValue(scaleTransition));
+  scaleCfg = blendScale(scales.compressed, scales.real, transitionValue(scaleTransition));
   applyRadii();
   rebuildOrbitLines();
   cameraController.rescale(overviewRadius, focused ? focused.radius / oldRadius : 1);

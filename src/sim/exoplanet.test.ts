@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import { exoSystems, type ExoSystem } from '../data/exoplanets';
+import { AU_KM, heliocentricPosition, elementsAt, type Vec3 } from './kepler';
+import { earthDirection, innerPeriodDays, keplerSemiMajorAxisAu, radiusFromMass, resolvePlanet, systemInclinationDeg, toBodyData } from './exoplanet';
+
+const trappist = exoSystems.find((s) => s.id === 'trappist-1')!;
+const bodies = toBodyData(trappist);
+const star = bodies[0];
+const planets = bodies.slice(1);
+const d = earthDirection(trappist);
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = (a: Vec3) => Math.hypot(...a);
+const angle = (a: Vec3, b: Vec3) => Math.acos(Math.min(1, dot(a, b) / (norm(a) * norm(b))));
+const t0 = (id: string) => trappist.planets.find((p) => p.id === id)!.t0Bjd!;
+const period = (id: string) => trappist.planets.find((p) => p.id === id)!.periodDays;
+
+/** Projektion von d auf die Bahnebene des Planeten (Normale aus I, Ω) */
+function projectedEarthDirection(body: (typeof planets)[number]): Vec3 {
+  const I = (body.orbit!.I[0] * Math.PI) / 180;
+  const O = (body.orbit!.longNode[0] * Math.PI) / 180;
+  const n: Vec3 = [Math.sin(O) * Math.sin(I), -Math.cos(O) * Math.sin(I), Math.cos(I)];
+  const k = dot(d, n);
+  return [d[0] - k * n[0], d[1] - k * n[1], d[2] - k * n[2]];
+}
+
+describe('toBodyData TRAPPIST-1', () => {
+  it('Stern zuerst, 7 Planeten nach P sortiert', () => {
+    expect(star.type).toBe('star');
+    expect(planets.map((p) => p.id)).toEqual(['b', 'c', 'd', 'e', 'f', 'g', 'h'].map((l) => `trappist-1${l}`));
+    expect(star.radiusKm).toBeCloseTo(0.1192 * 695_700, 3);
+  });
+
+  it('i_sys = Median = 89,778°', () => {
+    expect(systemInclinationDeg(trappist.planets)).toBeCloseTo(89.778, 12);
+  });
+
+  it('Planet steht bei T0 + n·P (n = 0, ±1000) in der Bahnebene-Projektion der Erdrichtung (< 1e-6 rad)', () => {
+    for (const p of planets) {
+      const target = projectedEarthDirection(p);
+      for (const n of [0, 1000, -1000]) {
+        const pos = heliocentricPosition(p.orbit!, t0(p.id) + n * period(p.id));
+        expect(angle(pos, target)).toBeLessThan(1e-6);
+      }
+    }
+  });
+
+  it('bei T0 + P/2 hinter dem Stern (alle 7)', () => {
+    for (const p of planets) {
+      const pos = heliocentricPosition(p.orbit!, t0(p.id) + period(p.id) / 2);
+      expect(dot(pos, d)).toBeLessThan(0);
+    }
+  });
+
+  it('Transit sichtbar: a · cos i < R★ + R_p (alle 7)', () => {
+    for (const src of trappist.planets) {
+      const body = planets.find((p) => p.id === src.id)!;
+      const aKm = src.aAu! * AU_KM;
+      expect(aKm * Math.cos((src.inclinationDeg! * Math.PI) / 180)).toBeLessThan(star.radiusKm + body.radiusKm);
+    }
+  });
+
+  it('Kepler III: a³/P² gegen M★ < 2 %', () => {
+    for (const p of trappist.planets) {
+      const k = p.aAu! ** 3 / (p.periodDays / 365.25) ** 2;
+      expect(Math.abs(k / trappist.star.massSun - 1)).toBeLessThan(0.02);
+    }
+  });
+
+  it('Umlaufzeit aus der L-Rate = P (rel. < 1e-9)', () => {
+    for (const p of planets) {
+      const rate = p.orbit!.L[1] / 36525; // °/d
+      expect(Math.abs(360 / rate / period(p.id) - 1)).toBeLessThan(1e-9);
+    }
+  });
+
+  it('Bahn ist eine feste Ellipse; Neigung zum Systemrahmen ≤ 0,12°; L0 normiert', () => {
+    for (const p of planets) {
+      const o = p.orbit!;
+      expect(o.a[1] + o.e[1] + o.I[1] + o.longPeri[1] + o.longNode[1]).toBe(0);
+      expect(o.I[0]).toBeLessThanOrEqual(0.12);
+      expect(o.L[0]).toBeGreaterThanOrEqual(0);
+      expect(o.L[0]).toBeLessThan(360);
+      expect(o.longNode[0] === 0 || o.longNode[0] === 180).toBe(true);
+    }
+  });
+
+  it('gebunden rotierend, Pol = Ekliptik-Nordpol', () => {
+    for (const p of planets) {
+      expect(p.synchronous).toBe(true);
+      expect(p.pole).toEqual({ ra: 270, dec: 66.5607 });
+      expect(p.rotation.rate).toBeCloseTo(360 / period(p.id), 12);
+    }
+  });
+
+  it('startet mit P_innen', () => {
+    expect(innerPeriodDays(trappist)).toBe(1.510826);
+  });
+});
+
+describe('Defaults', () => {
+  const sys: ExoSystem = {
+    id: 'x',
+    name: 'X',
+    source: 'test',
+    star: { radiusSun: 1, massSun: 1, teffK: 5772 },
+    planets: [
+      { id: 'x1', name: 'X 1', periodDays: 365.25, massEarth: 1, inclinationDeg: 88 },
+      { id: 'x2', name: 'X 2', periodDays: 4 * 365.25, radiusEarth: 3, inclinationDeg: 90 },
+      { id: 'x3', name: 'X 3', periodDays: 10 * 365.25, massEarth: 317.8 },
+    ],
+  };
+
+  it('e fehlt → 0 und estimated; a fehlt → Kepler III; R aus Masse', () => {
+    const p = resolvePlanet(sys, sys.planets[0]);
+    expect(p.e).toBe(0);
+    expect(p.estimated).toContain('e');
+    expect(p.estimated).toContain('radiusEarth');
+    expect(p.aAu).toBeCloseTo(1, 12);
+    expect(p.radiusEarth).toBeCloseTo(1, 12);
+    expect(p.positionEstimated).toBe(true);
+  });
+
+  it('i fehlt → i_sys (Median 89), geschätzt', () => {
+    const p = resolvePlanet(sys, sys.planets[2]);
+    expect(p.inclinationDeg).toBe(89);
+    expect(p.estimated).toContain('inclinationDeg');
+    expect(resolvePlanet(sys, sys.planets[1]).estimated).not.toContain('inclinationDeg');
+  });
+
+  it('Chen & Kipping: 1 M⊕ → 1 R⊕, 317,8 M⊕ → 11,2 R⊕, stetig bei 2,04 M⊕', () => {
+    expect(radiusFromMass(1)).toBeCloseTo(1, 12);
+    expect(radiusFromMass(317.8)).toBe(11.2);
+    expect(Math.abs(radiusFromMass(2.04 + 1e-9) - radiusFromMass(2.04))).toBeLessThan(1e-3);
+  });
+
+  it('ohne Systemrahmen-i → 90°; Kepler III für 1 AU', () => {
+    expect(systemInclinationDeg([{ id: 'a', name: 'a', periodDays: 1, massEarth: 1 }])).toBe(90);
+    expect(keplerSemiMajorAxisAu(365.25, 1)).toBeCloseTo(1, 12);
+  });
+
+  it('weder Radius noch Masse → Fehler', () => {
+    expect(() => resolvePlanet(sys, { id: 'z', name: 'z', periodDays: 1 })).toThrow();
+  });
+
+  it('Phase ohne t0: Konjunktion bei J2000; mit Periastron: M = 0', () => {
+    const noT0 = toBodyData({ ...sys, planets: [sys.planets[0]] })[1];
+    expect(elementsAt(noT0.orbit!, 2451545).M).toBeCloseTo(0, 9); // e = 0, ω = 90°: M_tr = 0
+    const peri = toBodyData({ ...sys, planets: [{ ...sys.planets[0], tPeriBjd: 2457000, e: 0.3, omegaDeg: 40 }] })[1];
+    expect(elementsAt(peri.orbit!, 2457000).M).toBeCloseTo(0, 9);
+  });
+});

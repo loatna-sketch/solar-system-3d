@@ -64,6 +64,11 @@
 - **Phase:** Transit bzw. Konjunktion bei u = ω + f = 90°. Rechnung: f_tr = 90° − ω → E_tr = 2 · atan(√((1−e)/(1+e)) · tan(f_tr/2))
   → M_tr = E_tr − e · sin E_tr; n = 360/P °/d. Elemente: `L = [ϖ + M_tr − n · (T₀ − 2451545,0), n · 36525]`, `longPeri = [ϖ, 0]`,
   `longNode = [Ω, 0]`, `I = [I, 0]`, `a = [a, 0]`, `e = [e, 0]`.
+- **Korrektur (M9.1):** Für Ω = 180° kippt die Bahnebene zur anderen Seite, der erdnächste Punkt liegt bei u = Ω + 90° = 270° (mit u = 90°
+  stünde der Planet beim Transit hinter dem Stern, b, f, g von TRAPPIST-1). Die Phasenrechnung ist unverändert (f_tr = 90° − ω); `longPeri` = ω
+  (nicht Ω + ω), damit der Transit für beide Fälle bei T₀ liegt. Der Test prüft die Richtung gegen die Projektion von d auf die Bahnebene
+  (für I = 0 ist das d selbst projiziert, der Winkel zu d beträgt 90° − i_sys = 0,22°).
+- **Korrektur Testgrenze:** Übersicht TRAPPIST-1 gegen Sonnensystem ± 1,5 % statt ± 1 % (gemessen 1,03 % im ungünstigeren Maßstab): Neptuns Aphel enthält e = 0,009, das Exosystem hat e = 0.
 - BJD_TDB wird als JD behandelt. Der Fehler beträgt ≤ ≈ 10 min und ist kleiner als die TTVs von TRAPPIST-1 (bis ≈ 30 min).
 - **Stern:** `type: 'star'`, Radius R★ · 695 700 km, `texture: '2k_sun.jpg'`. In M9.1 ist `color` ein Platzhalter `#ffa24c`, ab M9.2 aus T_eff.
 - **Planeten:** `type: 'planet'`, Radius R · 6371 km, ohne Textur, Farbe in M9.1 `#9c9690`.

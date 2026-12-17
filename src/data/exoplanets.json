@@ -1,0 +1,19 @@
+[
+  {
+    "id": "trappist-1",
+    "name": "TRAPPIST-1",
+    "distancePc": 12.47,
+    "source": "Agol et al. 2021, PSJ 2:1, doi 10.3847/PSJ/abd022",
+    "note": "Kuratiert aus den Tabellen von Agol et al. 2021 (aus der Cloud nicht erreichbar, nicht gegen die Tabelle geprüft, ADR 0006). Die Unsicherheiten der Einzelwerte sind hier nicht erfasst; angezeigt wird nicht mehr Genauigkeit, als die Zahlen tragen. M9.4 gleicht gegen das NASA Exoplanet Archive ab.",
+    "star": { "radiusSun": 0.1192, "massSun": 0.0898, "teffK": 2566, "luminositySun": 5.53e-4 },
+    "planets": [
+      { "id": "trappist-1b", "name": "TRAPPIST-1 b", "periodDays": 1.510826, "t0Bjd": 2457257.55044, "aAu": 0.01154, "radiusEarth": 1.116, "massEarth": 1.374, "inclinationDeg": 89.728, "e": 0 },
+      { "id": "trappist-1c", "name": "TRAPPIST-1 c", "periodDays": 2.421937, "t0Bjd": 2457258.58728, "aAu": 0.0158, "radiusEarth": 1.097, "massEarth": 1.308, "inclinationDeg": 89.778, "e": 0 },
+      { "id": "trappist-1d", "name": "TRAPPIST-1 d", "periodDays": 4.049219, "t0Bjd": 2457257.06768, "aAu": 0.02227, "radiusEarth": 0.788, "massEarth": 0.388, "inclinationDeg": 89.896, "e": 0 },
+      { "id": "trappist-1e", "name": "TRAPPIST-1 e", "periodDays": 6.101013, "t0Bjd": 2457257.82771, "aAu": 0.02925, "radiusEarth": 0.92, "massEarth": 0.692, "inclinationDeg": 89.793, "e": 0 },
+      { "id": "trappist-1f", "name": "TRAPPIST-1 f", "periodDays": 9.20754, "t0Bjd": 2457257.07426, "aAu": 0.03849, "radiusEarth": 1.045, "massEarth": 1.039, "inclinationDeg": 89.74, "e": 0 },
+      { "id": "trappist-1g", "name": "TRAPPIST-1 g", "periodDays": 12.352446, "t0Bjd": 2457257.71462, "aAu": 0.04683, "radiusEarth": 1.129, "massEarth": 1.321, "inclinationDeg": 89.742, "e": 0 },
+      { "id": "trappist-1h", "name": "TRAPPIST-1 h", "periodDays": 18.772866, "t0Bjd": 2457249.60676, "aAu": 0.06189, "radiusEarth": 0.755, "massEarth": 0.326, "inclinationDeg": 89.805, "e": 0 }
+    ]
+  }
+]
