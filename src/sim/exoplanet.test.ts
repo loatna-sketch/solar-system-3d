@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exoSystems, type ExoSystem } from '../data/exoplanets';
 import { AU_KM, heliocentricPosition, elementsAt, type Vec3 } from './kepler';
-import { blackbodyHex, equilibriumTempK, habitableZoneAu, planetType, starLuminositySun, earthDirection, innerPeriodDays, keplerSemiMajorAxisAu, radiusFromMass, resolvePlanet, systemInclinationDeg, toBodyData } from './exoplanet';
+import { refText, rowToPlanet, rowsToSystem, resolvePlanets, type ArchiveRow, blackbodyHex, equilibriumTempK, habitableZoneAu, planetType, starLuminositySun, earthDirection, innerPeriodDays, keplerSemiMajorAxisAu, radiusFromMass, resolvePlanet, systemInclinationDeg, toBodyData } from './exoplanet';
 
 const trappist = exoSystems.find((s) => s.id === 'trappist-1')!;
 const bodies = toBodyData(trappist);
@@ -215,5 +215,101 @@ describe('Look: Farbe, T_eq, Typ, habitable Zone (M9.2)', () => {
     };
     expect(['e', 'f', 'g'].map((l) => inside(`trappist-1${l}`))).toEqual([true, true, true]);
     expect(['d', 'h'].map((l) => inside(`trappist-1${l}`))).toEqual([false, false]);
+  });
+});
+
+describe('Weitere Systeme aus dem Archiv (M9.4)', () => {
+  const row: ArchiveRow = {
+    hostname: 'KOI-351', pl_name: 'KOI-351 d', pl_letter: 'd', pl_orbper: 59.73667, pl_orbsmax: 0.32, pl_orbeccen: null, pl_orblper: null,
+    pl_orbincl: 89.71, pl_tranmid: 2454991.9656, pl_orbtper: null, pl_rade: 2.87, pl_bmasse: null, st_teff: 6080, st_rad: 1.2, st_mass: 1.2,
+    st_lum: null, sy_dist: 848.254, pl_refname: '<a refstr=X href=https://x target=ref>Cabrera &amp; Co. 2014 </a>',
+  };
+
+  it('rowToPlanet: Fixture-Zeile, Anzeigename, Quelle; Lücken bleiben null (Defaults erst in resolvePlanet)', () => {
+    const p = rowToPlanet(row, 'Kepler-90')!;
+    expect(p).toMatchObject({ id: 'kepler-90-d', name: 'Kepler-90 d', periodDays: 59.73667, aAu: 0.32, inclinationDeg: 89.71, t0Bjd: 2454991.9656, radiusEarth: 2.87, source: 'Cabrera & Co. 2014' });
+    expect(p.e).toBeNull();
+    const sys: ExoSystem = { id: 'k', name: 'K', source: '', star: { radiusSun: 1.2, massSun: 1.2, teffK: 6080 }, planets: [p] };
+    const r = resolvePlanet(sys, p);
+    expect(r.estimated).toEqual(['e', 'omegaDeg']);
+    expect(r.positionEstimated).toBe(false);
+  });
+
+  it('refText: Entities und Link-Markup', () => {
+    expect(refText('<a href=x>Su&aacute;rez Mascare&ntilde;o &amp; Co. 2025</a>')).toBe('Suárez Mascareño & Co. 2025');
+    expect(refText(null)).toBeUndefined();
+  });
+
+  it('rowToPlanet: ohne Umlaufzeit oder ohne Radius und Masse → null', () => {
+    expect(rowToPlanet({ ...row, pl_orbper: null })).toBeNull();
+    expect(rowToPlanet({ ...row, pl_rade: null, pl_bmasse: null })).toBeNull();
+    expect(rowToPlanet({ ...row, pl_rade: null, pl_bmasse: 10 })).not.toBeNull();
+  });
+
+  it('rowsToSystem: häufigster Sternwert, Radius aus L und T_eff, verworfene Planeten im Note', () => {
+    const rows: ArchiveRow[] = [
+      { ...row, st_rad: null, st_lum: 0.69197, st_teff: 7400 },
+      { ...row, pl_name: 'KOI-351 e', pl_orbper: null, st_rad: null, st_lum: 0.69197, st_teff: 7400 },
+      { ...row, pl_name: 'KOI-351 f', pl_orbper: 100, st_rad: null, st_lum: 0.69197, st_teff: 6000 },
+    ];
+    const { system, dropped } = rowsToSystem('x', 'X', rows)!;
+    expect(dropped).toEqual(['KOI-351 e']);
+    expect(system.star.teffK).toBe(7400);
+    expect(system.star.radiusSun).toBeCloseTo(Math.sqrt(10 ** 0.69197) * (5772 / 7400) ** 2, 12);
+    expect(system.note).toContain('KOI-351 e');
+    expect(system.planets.map((p) => p.name)).toEqual(['X d', 'X f']);
+    expect(rowsToSystem('x', 'X', [{ ...row, st_mass: null }])).toBeNull();
+  });
+
+  /** Archivwert weicht von Kepler III ab (a = 0,48 AU, Cabrera et al. 2014, gerundet; Kepler III gibt 0,52): −7,6 % gemessen */
+  const KEPLER_EXCEPTIONS: Record<string, number> = { 'kepler-90-f': 0.08 };
+  const added = exoSystems.filter((s) => s.id !== 'trappist-1');
+  it('Systeme: Proxima Cen, Kepler-90, 55 Cnc, HR 8799', () => {
+    expect(added.map((s) => s.id)).toEqual(['proxima-cen', 'kepler-90', '55-cnc', 'hr-8799']);
+  });
+
+  for (const sys of added) {
+    describe(sys.name, () => {
+      const resolved = resolvePlanets(sys);
+      it('Kepler III: a³/P² gegen M★ < 5 % (nur Planeten mit Archiv-a)', () => {
+        for (const p of sys.planets.filter((q) => q.aAu != null)) {
+          const aK = keplerSemiMajorAxisAu(p.periodDays, sys.star.massSun);
+          expect(Math.abs(p.aAu! / aK - 1), `${p.name}: a=${p.aAu} aK=${aK}`).toBeLessThan(KEPLER_EXCEPTIONS[p.id] ?? 0.05);
+        }
+      });
+      it('a wächst mit P (aufgelöst), keine NaN in den Elementen', () => {
+        for (let i = 1; i < resolved.length; i++) expect(resolved[i].aAu).toBeGreaterThan(resolved[i - 1].aAu);
+        for (const b of toBodyData(sys)) {
+          const o = b.orbit;
+          const values = [b.radiusKm, ...(o ? [...o.a, ...o.e, ...o.I, ...o.L, ...o.longPeri, ...o.longNode] : [])];
+          expect(values.every(Number.isFinite)).toBe(true);
+        }
+        const pos = heliocentricPosition(toBodyData(sys)[1].orbit!, 0.3);
+        expect(pos.every(Number.isFinite)).toBe(true);
+      });
+    });
+  }
+
+  it('Bahnposition geschätzt, wenn weder T0 noch Periastron mit bekanntem ω vorliegt (HR 8799; Proxima: Periastron ohne ω bei e = 0)', () => {
+    const flags = (id: string) => resolvePlanets(exoSystems.find((s) => s.id === id)!).map((p) => p.positionEstimated);
+    expect(flags('hr-8799')).toEqual([true, true, true]);
+    expect(flags('proxima-cen')).toEqual([true, true]);
+    expect(flags('kepler-90').every((f) => !f)).toBe(true);
+  });
+
+  it('TRAPPIST-1 kuratiert = Archiv (default_flag=1, 2026-12-18): P < 1e-4 d, R und M < 5 %', () => {
+    const archive: Record<string, [number, number, number, number, number]> = {
+      b: [1.510826, 1.116, 1.374, 0.01154, 89.728], c: [2.421937, 1.097, 1.308, 0.0158, 89.778], d: [4.049219, 0.788, 0.388, 0.02227, 89.896],
+      e: [6.101013, 0.92, 0.692, 0.02925, 89.793], f: [9.20754, 1.045, 1.039, 0.03849, 89.74], g: [12.352446, 1.129, 1.321, 0.04683, 89.742],
+      h: [18.772866, 0.755, 0.326, 0.06189, 89.805],
+    };
+    for (const [l, [P, R, M, a, i]] of Object.entries(archive)) {
+      const p = trappist.planets.find((q) => q.id === `trappist-1${l}`)!;
+      expect(Math.abs(p.periodDays - P)).toBeLessThan(1e-4);
+      expect(Math.abs(p.radiusEarth! / R - 1)).toBeLessThan(0.05);
+      expect(Math.abs(p.massEarth! / M - 1)).toBeLessThan(0.05);
+      expect(Math.abs(p.aAu! - a)).toBeLessThan(1e-9);
+      expect(Math.abs(p.inclinationDeg! - i)).toBeLessThan(1e-9);
+    }
   });
 });

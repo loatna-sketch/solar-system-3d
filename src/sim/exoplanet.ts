@@ -27,7 +27,7 @@ export interface ResolvedPlanet {
   massEarth: number | null;
   /** Felder mit Default: 'e' | 'omegaDeg' | 'inclinationDeg' | 'radiusEarth' */
   estimated: string[];
-  /** Weder t0Bjd noch tPeriBjd bekannt: die Bahnphase ist erfunden („Bahnposition geschätzt“) */
+  /** Weder t0Bjd noch ein verwertbares tPeriBjd (ω bekannt) vorhanden: die Bahnphase ist erfunden („Bahnposition geschätzt“) */
   positionEstimated: boolean;
 }
 
@@ -72,7 +72,8 @@ export function resolvePlanet(system: ExoSystem, p: ExoPlanet): ResolvedPlanet {
     radiusEarth,
     massEarth: p.massEarth ?? null,
     estimated,
-    positionEstimated: t0Bjd === null && tPeriBjd === null,
+    // Periastronepoche ohne bekanntes ω (Kreisbahn): als Phasenbezug undefiniert, die Lage hängt am Default ω
+    positionEstimated: t0Bjd === null && (tPeriBjd === null || estimated.includes('omegaDeg')),
   };
 }
 
@@ -200,4 +201,119 @@ export function parsecToLightYears(pc: number): number {
 /** Einstrahlung relativ zur Erde: S = L/a² (L in L☉, a in AU) */
 export function insolationEarth(luminositySun: number, aAu: number): number {
   return luminositySun / (aAu * aAu);
+}
+
+/** Zeile der Archivtabelle `ps` (TAP, `format=json`); alle Werte können `null` sein (M9.4) */
+export interface ArchiveRow {
+  hostname: string;
+  pl_name: string;
+  pl_letter?: string | null;
+  pl_orbper?: number | null;
+  pl_orbsmax?: number | null;
+  pl_orbeccen?: number | null;
+  pl_orblper?: number | null;
+  pl_orbincl?: number | null;
+  pl_tranmid?: number | null;
+  pl_orbtper?: number | null;
+  pl_rade?: number | null;
+  pl_bmasse?: number | null;
+  st_teff?: number | null;
+  st_rad?: number | null;
+  st_mass?: number | null;
+  /** log₁₀ L☉ */
+  st_lum?: number | null;
+  sy_dist?: number | null;
+  pl_refname?: string | null;
+}
+
+const num = (v: number | null | undefined): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** Text der Referenz aus dem HTML-Link von `pl_refname` („<a …>Bourrier et al. 2018</a>“) */
+export function refText(refname: string | null | undefined): string | undefined {
+  if (!refname) return undefined;
+  const marks: Record<string, string> = { acute: '\u0301', grave: '\u0300', tilde: '\u0303', uml: '\u0308', circ: '\u0302', cedil: '\u0327' };
+  const t = refname
+    .replace(/<[^>]*>/g, '')
+    .replace(/&([a-zA-Z])(acute|grave|tilde|uml|circ|cedil);/g, (_, c: string, m: string) => (c + marks[m]).normalize('NFC'))
+    .replace(/&amp;/g, '&')
+    .trim();
+  return t || undefined;
+}
+
+/** Archivzeile → Planet. Ohne Umlaufzeit oder ohne Radius und Masse: `null` (der Planet wird verworfen). Defaults setzt `resolvePlanet`. */
+export function rowToPlanet(row: ArchiveRow, hostName: string = row.hostname): ExoPlanet | null {
+  const periodDays = num(row.pl_orbper);
+  const radiusEarth = num(row.pl_rade);
+  const massEarth = num(row.pl_bmasse);
+  if (periodDays === null || periodDays <= 0 || (radiusEarth === null && massEarth === null)) return null;
+  const name = row.pl_name.startsWith(row.hostname) ? hostName + row.pl_name.slice(row.hostname.length) : row.pl_name;
+  return {
+    id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    name,
+    periodDays,
+    t0Bjd: num(row.pl_tranmid),
+    tPeriBjd: num(row.pl_orbtper),
+    aAu: num(row.pl_orbsmax),
+    e: num(row.pl_orbeccen),
+    omegaDeg: num(row.pl_orblper),
+    inclinationDeg: num(row.pl_orbincl),
+    radiusEarth,
+    massEarth,
+    source: refText(row.pl_refname),
+  };
+}
+
+/** Häufigster Wert (bei Gleichstand der erste): die Zeilen eines Systems tragen Sternwerte aus verschiedenen Referenzen */
+function modeOf(values: (number | null | undefined)[]): number | null {
+  const counts = new Map<number, number>();
+  for (const v of values) {
+    const n = num(v);
+    if (n !== null) counts.set(n, (counts.get(n) ?? 0) + 1);
+  }
+  let best: number | null = null;
+  let bestCount = 0;
+  for (const [v, c] of counts) if (c > bestCount) [best, bestCount] = [v, c];
+  return best;
+}
+
+/**
+ * Archivzeilen eines Systems → `ExoSystem`. Sternwerte: je Feld der häufigste Wert über alle Zeilen. Fehlt der Radius, folgt er aus
+ * L und T_eff (R = √L · (5772/T)²) und steht im `note`. Fehlt Masse oder T_eff: `null`. Planeten ohne Pflichtfeld entfallen.
+ */
+export function rowsToSystem(id: string, name: string, rows: readonly ArchiveRow[]): { system: ExoSystem; dropped: string[] } | null {
+  const teffK = modeOf(rows.map((r) => r.st_teff));
+  const massSun = modeOf(rows.map((r) => r.st_mass));
+  const lumLog = modeOf(rows.map((r) => r.st_lum));
+  const luminositySun = lumLog === null ? null : 10 ** lumLog;
+  let radiusSun = modeOf(rows.map((r) => r.st_rad));
+  const notes: string[] = [];
+  if (teffK === null || massSun === null) return null;
+  if (radiusSun === null) {
+    if (luminositySun === null) return null;
+    radiusSun = Math.sqrt(luminositySun) * (SUN_TEFF_K / teffK) ** 2;
+    notes.push(`Sternradius fehlt im Archiv, berechnet aus L und T_eff (${radiusSun.toFixed(2)} R☉)`);
+  }
+  const planets: ExoPlanet[] = [];
+  const dropped: string[] = [];
+  for (const r of rows) {
+    const p = rowToPlanet(r, name);
+    if (p) planets.push(p);
+    else dropped.push(r.pl_name);
+  }
+  if (planets.length === 0) return null;
+  planets.sort((a, b) => a.periodDays - b.periodDays);
+  if (dropped.length) notes.push(`Ohne Umlaufzeit oder Radius/Masse verworfen: ${dropped.join(', ')}`);
+  const sources = [...new Set(planets.map((p) => p.source).filter((s): s is string => !!s))];
+  return {
+    system: {
+      id,
+      name,
+      distancePc: modeOf(rows.map((r) => r.sy_dist)),
+      source: `NASA Exoplanet Archive (ps, default_flag=1): ${sources.join('; ')}`,
+      ...(notes.length ? { note: notes.join('. ') + '.' } : {}),
+      star: { radiusSun, massSun, teffK, luminositySun },
+      planets,
+    },
+    dropped,
+  };
 }
