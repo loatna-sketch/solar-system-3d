@@ -65,7 +65,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 | Qualität fest auf niedrigste Stufe (zum Messen; sonst automatisch abwärts bei < ca. 45 fps, ohne Bedienelement) | URL-Parameter `?quality=low` |
 | Zeit Start/Pause | Leertaste |
 | Maßstab komprimiert ↔ real (animiert, ~2 s) | `M` · Button im Panel |
-| Planetensystem wechseln (Sonnensystem, TRAPPIST-1; lädt die Seite neu, Kamera und Datum starten neu; ohne Monde, Gürtel, Sonden, Sandbox) | Auswahlfeld oben im Körper-Panel · URL `?system=trappist-1` |
+| Planetensystem wechseln (Sonnensystem, TRAPPIST-1, Proxima Cen, Kepler-90, 55 Cnc, HR 8799; lädt die Seite neu, Kamera und Datum starten neu; ohne Monde, Gürtel, Sonden, Sandbox) | Auswahlfeld oben im Körper-Panel · URL `?system=trappist-1` (`proxima-cen`, `kepler-90`, `55-cnc`, `hr-8799`) |
 | Sandbox-Modus (N-Body statt Kepler: Sonne, Planeten, Zwergplaneten; Spuren, Zeit rückwärts reversibel; Datumssprung oder „Zurücksetzen“ = Neustart; Monde, Gürtel, Sonden und Bahnellipsen aus; Banner „Sandbox – fiktive Bahnen“; Verlassen = Kepler) | `N` · Button „Sandbox“ im Panel, „Zurücksetzen“ |
 | Sandbox: Masse des Fokus-Körpers ändern (×0 / 0,1 / 1 / 10 / 100 / 1000, Anzeige „Jupiter ×10“; Geschwindigkeit bleibt); Info-Panel zeigt Typ, Radius, Masse, Entfernung Sonne, Geschwindigkeit | Buttons − / + im Sandbox-Bereich des Zeitpanels |
 | Sandbox: Besucherstern (1 M☉, Sonnenmaterial, `#ffd27f`) aus (−200, 15, 0) AU mit 20 km/s hinzufügen; erneuter Klick ersetzt ihn, „Zurücksetzen“ entfernt ihn (nicht wählbar, Label „Besucherstern“) | Button „Besucherstern“ im Sandbox-Bereich des Zeitpanels |
@@ -85,10 +85,18 @@ Details, Plan-Status und automatische Läufe: [docs/ROADMAP.md](docs/ROADMAP.md)
 - [x] M6 Monde, Zwergplaneten, Asteroidengürtel
 - [x] M7 Info-Panel, Touch, Performance; Label-Verdeckung durch Ringe, Ring-Picking nur bei geladener Textur
 - [x] M8 Raumsonden (Voyager, Pioneer, New Horizons, Cassini, Juno) und N-Body-Sandbox (ADR 0005; VSOP87 und WebXR gestrichen)
-- [ ] M9 Exoplanetensysteme: TRAPPIST-1 und weitere Systeme ohne Texturen, habitable Zone, Größenvergleich (ADR 0006)
+- [x] M9 Exoplanetensysteme: TRAPPIST-1 und weitere Systeme ohne Texturen, habitable Zone, Größenvergleich (ADR 0006)
 
 ## Lizenz der Texturen
 
 Texturen von [Solar System Scope](https://www.solarsystemscope.com/textures/),
 lizenziert unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) – siehe `public/textures/ATTRIBUTION.md`.
 Mond-Texturen (`usgs_*.jpg`): gemeinfreie Globalmosaike des [USGS Astrogeology Science Center](https://planetarymaps.usgs.gov/) aus NASA/DLR-Missionsdaten.
+
+## Exoplanetendaten
+
+TRAPPIST-1: Agol et al. 2021 (PSJ 2:1), kuratiert und gegen das Archiv abgeglichen. Proxima Cen, Kepler-90, 55 Cnc und HR 8799:
+[NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) (Tabelle `ps`, `default_flag=1`), geholt mit `scripts/fetch-exoplanets.mjs`.
+Referenzen je Planet (Feld `source` in `src/data/exoplanets.json`): Proxima Cen – Suárez Mascareño et al. 2025; Kepler-90 – Cabrera et al. 2014,
+Shallue & Vanderburg 2018, Shaw et al. 2025; 55 Cnc – Bourrier et al. 2018, Moutou et al. 2026; HR 8799 – Marois et al. 2008.
+Fehlende Werte sind Defaults und als „geschätzt“ markiert (ADR 0006).

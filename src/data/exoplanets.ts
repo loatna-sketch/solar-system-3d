@@ -26,6 +26,8 @@ export interface ExoPlanet {
   inclinationDeg?: Opt<number>;
   radiusEarth?: Opt<number>;
   massEarth?: Opt<number>;
+  /** Quelle dieses Planeten (Archiv: `pl_refname`) */
+  source?: string;
 }
 
 export interface ExoSystem {

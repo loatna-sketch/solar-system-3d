@@ -4,16 +4,400 @@
     "name": "TRAPPIST-1",
     "distancePc": 12.47,
     "source": "Agol et al. 2021, PSJ 2:1, doi 10.3847/PSJ/abd022",
-    "note": "Kuratiert aus den Tabellen von Agol et al. 2021 (aus der Cloud nicht erreichbar, nicht gegen die Tabelle geprüft, ADR 0006). Die Unsicherheiten der Einzelwerte sind hier nicht erfasst; angezeigt wird nicht mehr Genauigkeit, als die Zahlen tragen. M9.4 gleicht gegen das NASA Exoplanet Archive ab.",
-    "star": { "radiusSun": 0.1192, "massSun": 0.0898, "teffK": 2566, "luminositySun": 5.53e-4 },
+    "note": "Kuratiert aus den Tabellen von Agol et al. 2021 (aus der Cloud nicht erreichbar, ADR 0006). Die Unsicherheiten der Einzelwerte sind hier nicht erfasst; angezeigt wird nicht mehr Genauigkeit, als die Zahlen tragen. M9.4: P, R, M, a und i stimmen mit den Standardzeilen des NASA Exoplanet Archive (ps, default_flag=1) überein (Abweichung 0).",
+    "star": {
+      "radiusSun": 0.1192,
+      "massSun": 0.0898,
+      "teffK": 2566,
+      "luminositySun": 0.000553
+    },
     "planets": [
-      { "id": "trappist-1b", "name": "TRAPPIST-1 b", "periodDays": 1.510826, "t0Bjd": 2457257.55044, "aAu": 0.01154, "radiusEarth": 1.116, "massEarth": 1.374, "inclinationDeg": 89.728, "e": 0 },
-      { "id": "trappist-1c", "name": "TRAPPIST-1 c", "periodDays": 2.421937, "t0Bjd": 2457258.58728, "aAu": 0.0158, "radiusEarth": 1.097, "massEarth": 1.308, "inclinationDeg": 89.778, "e": 0 },
-      { "id": "trappist-1d", "name": "TRAPPIST-1 d", "periodDays": 4.049219, "t0Bjd": 2457257.06768, "aAu": 0.02227, "radiusEarth": 0.788, "massEarth": 0.388, "inclinationDeg": 89.896, "e": 0 },
-      { "id": "trappist-1e", "name": "TRAPPIST-1 e", "periodDays": 6.101013, "t0Bjd": 2457257.82771, "aAu": 0.02925, "radiusEarth": 0.92, "massEarth": 0.692, "inclinationDeg": 89.793, "e": 0 },
-      { "id": "trappist-1f", "name": "TRAPPIST-1 f", "periodDays": 9.20754, "t0Bjd": 2457257.07426, "aAu": 0.03849, "radiusEarth": 1.045, "massEarth": 1.039, "inclinationDeg": 89.74, "e": 0 },
-      { "id": "trappist-1g", "name": "TRAPPIST-1 g", "periodDays": 12.352446, "t0Bjd": 2457257.71462, "aAu": 0.04683, "radiusEarth": 1.129, "massEarth": 1.321, "inclinationDeg": 89.742, "e": 0 },
-      { "id": "trappist-1h", "name": "TRAPPIST-1 h", "periodDays": 18.772866, "t0Bjd": 2457249.60676, "aAu": 0.06189, "radiusEarth": 0.755, "massEarth": 0.326, "inclinationDeg": 89.805, "e": 0 }
+      {
+        "id": "trappist-1b",
+        "name": "TRAPPIST-1 b",
+        "periodDays": 1.510826,
+        "t0Bjd": 2457257.55044,
+        "aAu": 0.01154,
+        "radiusEarth": 1.116,
+        "massEarth": 1.374,
+        "inclinationDeg": 89.728,
+        "e": 0
+      },
+      {
+        "id": "trappist-1c",
+        "name": "TRAPPIST-1 c",
+        "periodDays": 2.421937,
+        "t0Bjd": 2457258.58728,
+        "aAu": 0.0158,
+        "radiusEarth": 1.097,
+        "massEarth": 1.308,
+        "inclinationDeg": 89.778,
+        "e": 0
+      },
+      {
+        "id": "trappist-1d",
+        "name": "TRAPPIST-1 d",
+        "periodDays": 4.049219,
+        "t0Bjd": 2457257.06768,
+        "aAu": 0.02227,
+        "radiusEarth": 0.788,
+        "massEarth": 0.388,
+        "inclinationDeg": 89.896,
+        "e": 0
+      },
+      {
+        "id": "trappist-1e",
+        "name": "TRAPPIST-1 e",
+        "periodDays": 6.101013,
+        "t0Bjd": 2457257.82771,
+        "aAu": 0.02925,
+        "radiusEarth": 0.92,
+        "massEarth": 0.692,
+        "inclinationDeg": 89.793,
+        "e": 0
+      },
+      {
+        "id": "trappist-1f",
+        "name": "TRAPPIST-1 f",
+        "periodDays": 9.20754,
+        "t0Bjd": 2457257.07426,
+        "aAu": 0.03849,
+        "radiusEarth": 1.045,
+        "massEarth": 1.039,
+        "inclinationDeg": 89.74,
+        "e": 0
+      },
+      {
+        "id": "trappist-1g",
+        "name": "TRAPPIST-1 g",
+        "periodDays": 12.352446,
+        "t0Bjd": 2457257.71462,
+        "aAu": 0.04683,
+        "radiusEarth": 1.129,
+        "massEarth": 1.321,
+        "inclinationDeg": 89.742,
+        "e": 0
+      },
+      {
+        "id": "trappist-1h",
+        "name": "TRAPPIST-1 h",
+        "periodDays": 18.772866,
+        "t0Bjd": 2457249.60676,
+        "aAu": 0.06189,
+        "radiusEarth": 0.755,
+        "massEarth": 0.326,
+        "inclinationDeg": 89.805,
+        "e": 0
+      }
+    ]
+  },
+  {
+    "id": "proxima-cen",
+    "name": "Proxima Cen",
+    "distancePc": 1.30119,
+    "source": "NASA Exoplanet Archive (ps, default_flag=1): Suárez Mascareño et al. 2025",
+    "star": {
+      "radiusSun": 0.141,
+      "massSun": 0.1221,
+      "teffK": 2900,
+      "luminositySun": 0.0015100106140043383
+    },
+    "planets": [
+      {
+        "id": "proxima-cen-d",
+        "name": "Proxima Cen d",
+        "periodDays": 5.12338,
+        "t0Bjd": null,
+        "tPeriBjd": 2460557.55,
+        "aAu": 0.02881,
+        "e": 0,
+        "omegaDeg": null,
+        "inclinationDeg": null,
+        "radiusEarth": null,
+        "massEarth": 0.26,
+        "source": "Suárez Mascareño et al. 2025"
+      },
+      {
+        "id": "proxima-cen-b",
+        "name": "Proxima Cen b",
+        "periodDays": 11.18465,
+        "t0Bjd": null,
+        "tPeriBjd": 2460548.59,
+        "aAu": 0.04848,
+        "e": 0,
+        "omegaDeg": null,
+        "inclinationDeg": null,
+        "radiusEarth": null,
+        "massEarth": 1.055,
+        "source": "Suárez Mascareño et al. 2025"
+      }
+    ]
+  },
+  {
+    "id": "kepler-90",
+    "name": "Kepler-90",
+    "distancePc": 848.254,
+    "source": "NASA Exoplanet Archive (ps, default_flag=1): Cabrera et al. 2014; Shallue & Vanderburg 2018; Shaw et al. 2025",
+    "star": {
+      "radiusSun": 1.2,
+      "massSun": 1.2,
+      "teffK": 6080,
+      "luminositySun": null
+    },
+    "planets": [
+      {
+        "id": "kepler-90-b",
+        "name": "Kepler-90 b",
+        "periodDays": 7.008151,
+        "t0Bjd": 2454970.6906,
+        "tPeriBjd": null,
+        "aAu": 0.074,
+        "e": null,
+        "omegaDeg": null,
+        "inclinationDeg": 89.4,
+        "radiusEarth": 1.31,
+        "massEarth": null,
+        "source": "Cabrera et al. 2014"
+      },
+      {
+        "id": "kepler-90-c",
+        "name": "Kepler-90 c",
+        "periodDays": 8.719375,
+        "t0Bjd": 2454972.5687,
+        "tPeriBjd": null,
+        "aAu": 0.089,
+        "e": null,
+        "omegaDeg": null,
+        "inclinationDeg": 89.68,
+        "radiusEarth": 1.19,
+        "massEarth": null,
+        "source": "Cabrera et al. 2014"
+      },
+      {
+        "id": "kepler-90-i",
+        "name": "Kepler-90 i",
+        "periodDays": 14.44912,
+        "t0Bjd": 2455644.3488,
+        "tPeriBjd": null,
+        "aAu": null,
+        "e": null,
+        "omegaDeg": null,
+        "inclinationDeg": 89.2,
+        "radiusEarth": 1.32,
+        "massEarth": null,
+        "source": "Shallue & Vanderburg 2018"
+      },
+      {
+        "id": "kepler-90-d",
+        "name": "Kepler-90 d",
+        "periodDays": 59.73667,
+        "t0Bjd": 2454991.9656,
+        "tPeriBjd": null,
+        "aAu": 0.32,
+        "e": null,
+        "omegaDeg": null,
+        "inclinationDeg": 89.71,
+        "radiusEarth": 2.87,
+        "massEarth": null,
+        "source": "Cabrera et al. 2014"
+      },
+      {
+        "id": "kepler-90-e",
+        "name": "Kepler-90 e",
+        "periodDays": 91.93913,
+        "t0Bjd": 2454967.3127,
+        "tPeriBjd": null,
+        "aAu": 0.42,
+        "e": null,
+        "omegaDeg": null,
+        "inclinationDeg": 89.79,
+        "radiusEarth": 2.66,
+        "massEarth": null,
+        "source": "Cabrera et al. 2014"
+      },
+      {
+        "id": "kepler-90-f",
+        "name": "Kepler-90 f",
+        "periodDays": 124.9144,
+        "t0Bjd": 2455087.704,
+        "tPeriBjd": null,
+        "aAu": 0.48,
+        "e": null,
+        "omegaDeg": null,
+        "inclinationDeg": 89.77,
+        "radiusEarth": 2.88,
+        "massEarth": null,
+        "source": "Cabrera et al. 2014"
+      },
+      {
+        "id": "kepler-90-g",
+        "name": "Kepler-90 g",
+        "periodDays": 210.73514,
+        "t0Bjd": 2454979.97608,
+        "tPeriBjd": null,
+        "aAu": null,
+        "e": 0.0292,
+        "omegaDeg": 114.6,
+        "inclinationDeg": null,
+        "radiusEarth": null,
+        "massEarth": 15,
+        "source": "Shaw et al. 2025"
+      },
+      {
+        "id": "kepler-90-h",
+        "name": "Kepler-90 h",
+        "periodDays": 331.60296,
+        "t0Bjd": 2454973.50056,
+        "tPeriBjd": null,
+        "aAu": null,
+        "e": 0.0276,
+        "omegaDeg": 119,
+        "inclinationDeg": null,
+        "radiusEarth": null,
+        "massEarth": 203,
+        "source": "Shaw et al. 2025"
+      }
+    ]
+  },
+  {
+    "id": "55-cnc",
+    "name": "55 Cnc",
+    "distancePc": 12.5855,
+    "source": "NASA Exoplanet Archive (ps, default_flag=1): Bourrier et al. 2018; Moutou et al. 2026",
+    "star": {
+      "radiusSun": 0.98,
+      "massSun": 1.015,
+      "teffK": 5198,
+      "luminositySun": null
+    },
+    "planets": [
+      {
+        "id": "55-cnc-e",
+        "name": "55 Cnc e",
+        "periodDays": 0.7365474,
+        "t0Bjd": 2457063.2096,
+        "tPeriBjd": null,
+        "aAu": 0.01544,
+        "e": 0.05,
+        "omegaDeg": 86,
+        "inclinationDeg": 83.59,
+        "radiusEarth": 1.875,
+        "massEarth": 7.99,
+        "source": "Bourrier et al. 2018"
+      },
+      {
+        "id": "55-cnc-b",
+        "name": "55 Cnc b",
+        "periodDays": 14.651552,
+        "t0Bjd": 2455495.595,
+        "tPeriBjd": null,
+        "aAu": 0.118,
+        "e": 0.0029,
+        "omegaDeg": 23,
+        "inclinationDeg": null,
+        "radiusEarth": null,
+        "massEarth": 276,
+        "source": "Moutou et al. 2026"
+      },
+      {
+        "id": "55-cnc-c",
+        "name": "55 Cnc c",
+        "periodDays": 44.3936,
+        "t0Bjd": 2455491.23,
+        "tPeriBjd": null,
+        "aAu": 0.247,
+        "e": 0.088,
+        "omegaDeg": 31,
+        "inclinationDeg": null,
+        "radiusEarth": null,
+        "massEarth": 56.6,
+        "source": "Moutou et al. 2026"
+      },
+      {
+        "id": "55-cnc-f",
+        "name": "55 Cnc f",
+        "periodDays": 260.58,
+        "t0Bjd": 2455236.4,
+        "tPeriBjd": null,
+        "aAu": 0.802,
+        "e": 0.063,
+        "omegaDeg": 100,
+        "inclinationDeg": null,
+        "radiusEarth": null,
+        "massEarth": 48.5,
+        "source": "Moutou et al. 2026"
+      },
+      {
+        "id": "55-cnc-d",
+        "name": "55 Cnc d",
+        "periodDays": 4799,
+        "t0Bjd": 2451517.8,
+        "tPeriBjd": null,
+        "aAu": 5.6,
+        "e": 0.0913,
+        "omegaDeg": -90,
+        "inclinationDeg": null,
+        "radiusEarth": null,
+        "massEarth": 1214.10451474,
+        "source": "Moutou et al. 2026"
+      }
+    ]
+  },
+  {
+    "id": "hr-8799",
+    "name": "HR 8799",
+    "distancePc": 41.2441,
+    "source": "NASA Exoplanet Archive (ps, default_flag=1): Marois et al. 2008",
+    "note": "Sternradius fehlt im Archiv, berechnet aus L und T_eff (1.35 R☉). Ohne Umlaufzeit oder Radius/Masse verworfen: HR 8799 e.",
+    "star": {
+      "radiusSun": 1.3495040907814784,
+      "massSun": 1.5,
+      "teffK": 7400,
+      "luminositySun": 4.920055479683577
+    },
+    "planets": [
+      {
+        "id": "hr-8799-d",
+        "name": "HR 8799 d",
+        "periodDays": 37000,
+        "t0Bjd": null,
+        "tPeriBjd": null,
+        "aAu": 24,
+        "e": null,
+        "omegaDeg": null,
+        "inclinationDeg": null,
+        "radiusEarth": 13,
+        "massEarth": 3000,
+        "source": "Marois et al. 2008"
+      },
+      {
+        "id": "hr-8799-c",
+        "name": "HR 8799 c",
+        "periodDays": 69000,
+        "t0Bjd": null,
+        "tPeriBjd": null,
+        "aAu": 38,
+        "e": null,
+        "omegaDeg": null,
+        "inclinationDeg": null,
+        "radiusEarth": 13,
+        "massEarth": 3000,
+        "source": "Marois et al. 2008"
+      },
+      {
+        "id": "hr-8799-b",
+        "name": "HR 8799 b",
+        "periodDays": 170000,
+        "t0Bjd": null,
+        "tPeriBjd": null,
+        "aAu": 68,
+        "e": null,
+        "omegaDeg": null,
+        "inclinationDeg": null,
+        "radiusEarth": 13,
+        "massEarth": 2000,
+        "source": "Marois et al. 2008"
+      }
     ]
   }
 ]
