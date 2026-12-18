@@ -27,7 +27,7 @@ export interface ResolvedPlanet {
   massEarth: number | null;
   /** Felder mit Default: 'e' | 'omegaDeg' | 'inclinationDeg' | 'radiusEarth' */
   estimated: string[];
-  /** Weder t0Bjd noch tPeriBjd bekannt: die Bahnphase ist erfunden („Bahnposition geschätzt“) */
+  /** Weder t0Bjd noch ein verwertbares tPeriBjd (ω bekannt) vorhanden: die Bahnphase ist erfunden („Bahnposition geschätzt“) */
   positionEstimated: boolean;
 }
 
@@ -72,7 +72,8 @@ export function resolvePlanet(system: ExoSystem, p: ExoPlanet): ResolvedPlanet {
     radiusEarth,
     massEarth: p.massEarth ?? null,
     estimated,
-    positionEstimated: t0Bjd === null && tPeriBjd === null,
+    // Periastronepoche ohne bekanntes ω (Kreisbahn): als Phasenbezug undefiniert, die Lage hängt am Default ω
+    positionEstimated: t0Bjd === null && (tPeriBjd === null || estimated.includes('omegaDeg')),
   };
 }
 

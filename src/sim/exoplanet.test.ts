@@ -290,23 +290,26 @@ describe('Weitere Systeme aus dem Archiv (M9.4)', () => {
     });
   }
 
-  it('Bahnposition geschätzt genau dann, wenn weder T0 noch Periastron bekannt (HR 8799); Proxima hat eine Periastronepoche', () => {
+  it('Bahnposition geschätzt, wenn weder T0 noch Periastron mit bekanntem ω vorliegt (HR 8799; Proxima: Periastron ohne ω bei e = 0)', () => {
     const flags = (id: string) => resolvePlanets(exoSystems.find((s) => s.id === id)!).map((p) => p.positionEstimated);
     expect(flags('hr-8799')).toEqual([true, true, true]);
-    expect(flags('proxima-cen')).toEqual([false, false]);
+    expect(flags('proxima-cen')).toEqual([true, true]);
     expect(flags('kepler-90').every((f) => !f)).toBe(true);
   });
 
   it('TRAPPIST-1 kuratiert = Archiv (default_flag=1, 2026-12-18): P < 1e-4 d, R und M < 5 %', () => {
-    const archive: Record<string, [number, number, number]> = {
-      b: [1.510826, 1.116, 1.374], c: [2.421937, 1.097, 1.308], d: [4.049219, 0.788, 0.388], e: [6.101013, 0.92, 0.692],
-      f: [9.20754, 1.045, 1.039], g: [12.352446, 1.129, 1.321], h: [18.772866, 0.755, 0.326],
+    const archive: Record<string, [number, number, number, number, number]> = {
+      b: [1.510826, 1.116, 1.374, 0.01154, 89.728], c: [2.421937, 1.097, 1.308, 0.0158, 89.778], d: [4.049219, 0.788, 0.388, 0.02227, 89.896],
+      e: [6.101013, 0.92, 0.692, 0.02925, 89.793], f: [9.20754, 1.045, 1.039, 0.03849, 89.74], g: [12.352446, 1.129, 1.321, 0.04683, 89.742],
+      h: [18.772866, 0.755, 0.326, 0.06189, 89.805],
     };
-    for (const [l, [P, R, M]] of Object.entries(archive)) {
+    for (const [l, [P, R, M, a, i]] of Object.entries(archive)) {
       const p = trappist.planets.find((q) => q.id === `trappist-1${l}`)!;
       expect(Math.abs(p.periodDays - P)).toBeLessThan(1e-4);
       expect(Math.abs(p.radiusEarth! / R - 1)).toBeLessThan(0.05);
       expect(Math.abs(p.massEarth! / M - 1)).toBeLessThan(0.05);
+      expect(Math.abs(p.aAu! - a)).toBeLessThan(1e-9);
+      expect(Math.abs(p.inclinationDeg! - i)).toBeLessThan(1e-9);
     }
   });
 });
