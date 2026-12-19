@@ -1,4 +1,4 @@
-// Einmalig ausführen: node scripts/fetch-horizons.mjs [bodies|moons]
+// Einmalig ausführen: node scripts/fetch-horizons.mjs [bodies|moons|moon-theory]
 // (hinter einem HTTP-Proxy: NODE_USE_ENV_PROXY=1 voranstellen)
 // bodies: heliozentrische Positionsvektoren (ekliptikal J2000, AU, TDB) aus JPL Horizons → horizons.json (src/sim/kepler.test.ts).
 // moon-theory: 120 geozentrische Mondvektoren 1950–2050 (Schritt 304,5 d, wechselnde Mondphase) → horizons-moon-theory.json (src/sim/moon.test.ts, M10.5).
