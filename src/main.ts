@@ -106,7 +106,7 @@ const postProcessing = createPostProcessing(renderer, scene, camera);
 const textures = createTextureSource(renderer);
 
 // Sternenhimmel: Ausrichtung kosmetisch (Koordinatensystem der Karte nicht dokumentiert)
-textures('2k_stars_milky_way.jpg')
+textures('2k_stars_milky_way.webp')
   .then((texture) => {
     texture.mapping = THREE.EquirectangularReflectionMapping;
     scene.background = texture;
@@ -1024,6 +1024,7 @@ function updateSandboxInfo(): void {
 
 let lastFrameMs: number | undefined;
 renderer.setAnimationLoop((timeMs: number) => {
+  if (lastFrameMs === undefined) performance.mark('first-frame'); // Messpunkt für scripts/measure-start.mjs (ADR 0007)
   const dt = lastFrameMs === undefined ? 0 : (timeMs - lastFrameMs) / 1000;
   lastFrameMs = timeMs;
   const level = quality.level;

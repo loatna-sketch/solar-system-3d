@@ -15,7 +15,7 @@ describe('lazyTextureIds', () => {
     expect(lazyTextureIds('pluto', bodies, new Set()).sort()).toEqual(['charon', 'pluto']);
   });
 
-  it('Erde: der Mond (2k_moon.jpg)', () => {
+  it('Erde: der Mond (2k_moon.webp)', () => {
     expect(lazyTextureIds('earth', bodies, new Set())).toEqual(['moon']);
   });
 

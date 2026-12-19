@@ -4,7 +4,13 @@ export default defineConfig({
   // Relative Pfade, damit der Build unter https://<user>.github.io/<repo>/ läuft
   base: './',
   build: {
-    // Three.js allein ist ~600 kB; Code-Splitting lohnt sich erst bei mehr App-Code (YAGNI)
     chunkSizeWarningLimit: 1000,
+    rolldownOptions: {
+      output: {
+        // Kein Code-Splitting (ADR 0007: gemessen ≈ 15 KB gzip), aber Three.js als eigener Vendor-Chunk:
+        // Sein Hash bleibt bei App-Änderungen stabil, ein Wiederholungsbesuch lädt nur den App-Chunk.
+        codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] },
+      },
+    },
   },
 });
