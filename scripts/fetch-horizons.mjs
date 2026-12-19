@@ -1,6 +1,7 @@
-// Einmalig ausführen: node scripts/fetch-horizons.mjs [bodies|moons]
+// Einmalig ausführen: node scripts/fetch-horizons.mjs [bodies|moons|moon-theory]
 // (hinter einem HTTP-Proxy: NODE_USE_ENV_PROXY=1 voranstellen)
 // bodies: heliozentrische Positionsvektoren (ekliptikal J2000, AU, TDB) aus JPL Horizons → horizons.json (src/sim/kepler.test.ts).
+// moon-theory: 120 geozentrische Mondvektoren 1950–2050 (Schritt 304,5 d, wechselnde Mondphase) → horizons-moon-theory.json (src/sim/moon.test.ts, M10.5).
 // moons: planetozentrische Vektoren der Monde (Zentrum 500@<Elternkörper>) sowie Erde (399) und Pluto (999) heliozentrisch
 //        → horizons-moons.json (src/sim/system.test.ts). Die CI nutzt nur die committeten Fixtures.
 import { writeFileSync } from 'node:fs';
@@ -54,6 +55,15 @@ if (mode === 'all' || mode === 'bodies') {
   for (const [id, command] of Object.entries(ALL)) out.samples.push(...(await fetchSamples(id, command, '500@10', JDS)));
   if (out.samples.length !== Object.keys(ALL).length * JDS.length) throw new Error('Unvollständige Daten');
   write('horizons.json', out);
+  console.log(`OK: ${out.samples.length} Samples`);
+}
+
+if (mode === 'moon-theory') {
+  const jds = Array.from({ length: 120 }, (_, k) => 2433282.5 + k * 304.5);
+  const out = { source: 'JPL Horizons, Mond (301) relativ zur Erde (500@399), ecliptic J2000, AU, TDB', samples: [] };
+  for (let i = 0; i < jds.length; i += 30) out.samples.push(...(await fetchSamples('moon', '301', '500@399', jds.slice(i, i + 30))));
+  if (out.samples.length !== jds.length) throw new Error('Unvollständige Daten');
+  write('horizons-moon-theory.json', out);
   console.log(`OK: ${out.samples.length} Samples`);
 }
 
