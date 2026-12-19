@@ -414,3 +414,7 @@ body {
   color: #8899aa;
   background: transparent;
 }
+
+#time-controls .tc-copy {
+  align-self: flex-start;
+}

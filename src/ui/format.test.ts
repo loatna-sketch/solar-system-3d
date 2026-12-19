@@ -38,3 +38,10 @@ describe('Datumsfeld', () => {
     expect(toDateInputValue(Number.NaN)).toBe('');
   });
 });
+
+describe('formatUtc Rundung', () => {
+  it('Gleitkomma-Rauschen unter der vollen Minute kippt nicht auf die Vorminute', () => {
+    const jd = dateToJd(new Date('2017-09-15T10:00:00Z')) - 1e-9;
+    expect(formatUtc(jd)).toBe('2017-09-15 10:00 UTC');
+  });
+});

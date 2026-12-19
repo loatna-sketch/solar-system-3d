@@ -2,15 +2,9 @@ import type { Clock } from '../sim/clock';
 import { dateToJd } from '../sim/time';
 import { el, isFormControl } from './dom';
 import { formatUtc, parseDateInput, toDateInputValue } from './format';
+import { SPEEDS } from './shareState';
 
-const SPEEDS: { label: string; daysPerSecond: number }[] = [
-  { label: 'Echtzeit', daysPerSecond: 1 / 86_400 },
-  { label: '1 Stunde/s', daysPerSecond: 1 / 24 },
-  { label: '1 Tag/s', daysPerSecond: 1 },
-  { label: '1 Woche/s', daysPerSecond: 7 },
-  { label: '1 Monat/s', daysPerSecond: 30.436875 },
-  { label: '1 Jahr/s', daysPerSecond: 365.2425 },
-];
+const COPY_LABEL = 'Link kopieren';
 
 /** Gültigkeitsbereich der JPL-Elemente (Tabelle 1) */
 const VALID_FROM = dateToJd(new Date('1800-01-01T00:00:00Z'));
@@ -20,7 +14,7 @@ const VALID_TO = dateToJd(new Date('2051-01-01T00:00:00Z'));
  * Zeitsteuerung als HTML-Overlay. Schreibt direkt in die Clock;
  * onJump wird nach Datumssprüngen aufgerufen (z. B. um Bahnlinien neu zu berechnen).
  */
-export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () => void): { update(): void; setSpeed(daysPerSecond: number): void; setSandbox(active: boolean): void } {
+export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () => void, getShareUrl: () => string): { update(): void; setSpeed(daysPerSecond: number): void; setSandbox(active: boolean): void } {
   const date = el('div', { className: 'tc-date' });
   const warning = el('div', { className: 'tc-warning', textContent: 'Außerhalb 1800–2050: Genauigkeit reduziert' });
 
@@ -35,11 +29,13 @@ export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () =
   const dateInput = el('input', { type: 'date', title: 'Zu Datum springen (UTC)', min: '0001-01-01', max: '9999-12-31' });
   const today = el('button', { type: 'button', textContent: 'Heute' });
 
+  const copy = el('button', { type: 'button', className: 'tc-copy', textContent: COPY_LABEL, title: 'Link zur aktuellen Ansicht kopieren' });
+
   const row = el('div', { className: 'tc-row' });
   row.append(play, dir, speed);
   const row2 = el('div', { className: 'tc-row' });
   row2.append(dateInput, today);
-  root.append(date, row, row2, warning);
+  root.append(date, row, row2, copy, warning);
 
   const jumpTo = (jd: number) => {
     clock.jd = jd;
@@ -54,6 +50,18 @@ export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () =
     if (jd !== null) jumpTo(jd);
   });
   today.addEventListener('click', () => jumpTo(dateToJd(new Date())));
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  copy.addEventListener('click', () => {
+    const url = getShareUrl();
+    const done = () => {
+      copy.textContent = 'Kopiert ✓';
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => (copy.textContent = COPY_LABEL), 1500);
+    };
+    // Ohne Clipboard-API (unsicherer Kontext) oder bei Ablehnung: Link zum Selbstkopieren anzeigen
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => window.prompt(COPY_LABEL, url));
+    else window.prompt(COPY_LABEL, url);
+  });
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' && !isFormControl(e.target)) {
       e.preventDefault();
