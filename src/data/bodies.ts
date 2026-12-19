@@ -1,4 +1,5 @@
 import raw from './bodies.json';
+import cometsRaw from './comets.json';
 
 export type BodyType = 'star' | 'planet' | 'dwarf' | 'moon';
 
@@ -88,3 +89,24 @@ export interface BodyData {
 }
 
 export const bodies = raw as BodyData[];
+
+/** Komet: oskulierende Ellipse zum Perihel einer Referenz-Erscheinung (ADR 0007, `scripts/fetch-comets.mjs`); Winkel in Grad, q in AU */
+export interface CometData {
+  id: string;
+  name: string;
+  designation: string;
+  q: number;
+  e: number;
+  i: number;
+  node: number;
+  peri: number;
+  tpJd: number;
+  epochJd: number;
+  radiusKm: number;
+  /** Schweiflänge bei 1 AU Sonnenabstand (AU) */
+  tailAu1: number;
+  source: string;
+}
+
+/** Noch nicht in der Szene (M10.4) */
+export const comets = cometsRaw as CometData[];
