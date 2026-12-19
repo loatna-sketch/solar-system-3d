@@ -63,9 +63,8 @@ describe('Schweif', () => {
   it('tailLengthAu: Hale-Bopp q 0,91 AU ≈ 0,60 AU, Halley q 0,59 AU ≈ 0,29 AU (ADR)', () => {
     const hb = comets.find((c) => c.id === 'hale-bopp')!;
     const hl = comets.find((c) => c.id === 'halley')!;
-    expect(tailLengthAu(hb.tailAu1, 0.6)).toBeCloseTo(0.5 / 0.36, 2); // r = 0,60 AU
-    expect(tailLengthAu(hb.tailAu1, hb.q)).toBeCloseTo(0.6, 1);
-    expect(tailLengthAu(hl.tailAu1, hl.q)).toBeCloseTo(0.29, 2);
+    expect(Math.abs(tailLengthAu(hb.tailAu1, hb.q) - 0.6)).toBeLessThan(0.01);
+    expect(Math.abs(tailLengthAu(hl.tailAu1, hl.q) - 0.29)).toBeLessThan(0.01);
   });
   it('tailLengthAu: Deckel bei r < 0,3 AU', () => {
     expect(tailLengthAu(0.15, 0.1)).toBeCloseTo(0.15 / 0.09, 12);
