@@ -146,7 +146,7 @@ export function infoRows(
   const parent = body.parent ? bodies.find((b) => b.id === body.parent) : undefined;
 
   add('type', 'Typ', asteroid ? 'Asteroid' : body.type === 'moon' && parent ? `Mond von ${parent.name}` : TYPE_LABEL[body.type]);
-  if (body.comet) add('radius', 'Kern', `≈ ${formatSig(body.radiusKm)} km`);
+  if (body.comet) add('radius', 'Kern', `≈ ${formatSig(body.radiusKm, 2)} km`);
   else add(
     'radius',
     'Radius',
@@ -169,7 +169,8 @@ export function infoRows(
   if (c && o && jd !== undefined) {
     const periodDays = (360 / Math.abs(o.L[1])) * 36525;
     const last = c.tpJd + Math.floor((jd - c.tpJd) / periodDays) * periodDays;
-    add('perihelionLast', 'Letztes Perihel', formatDate(last));
+    // vor dem Referenz-Perihel gibt die feste Ellipse kein sinnvolles „letztes“ Perihel
+    add('perihelionLast', 'Letztes Perihel', last < c.tpJd ? '–' : formatDate(last));
     add('perihelionNext', 'Nächstes Perihel', formatDate(last + periodDays));
   }
   if (c && self) {

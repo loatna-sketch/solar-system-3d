@@ -27,6 +27,11 @@ describe('tailPose', () => {
   it('komprimiert kürzer als real', () => {
     expect(tailPose(p, hb.tailAu1, COMPRESSED).length).toBeLessThan(tailPose(p, hb.tailAu1, REAL).length);
   });
+  it('r < 0,3 AU: Länge endlich (Klemmung)', () => {
+    const pose = tailPose([0.2, 0, 0], hb.tailAu1, COMPRESSED);
+    expect(pose.visible).toBe(true);
+    expect(Number.isFinite(pose.length)).toBe(true);
+  });
   it('r = 5,1 AU → unsichtbar; 4 AU → blass, aber sichtbar', () => {
     expect(tailPose([5.1, 0, 0], hb.tailAu1, COMPRESSED).visible).toBe(false);
     const far = tailPose([4, 0, 0], 10, COMPRESSED);
