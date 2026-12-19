@@ -1,4 +1,5 @@
 // Einmalig ausführen: node scripts/fetch-textures.mjs
+// Hinweis (M10.2): Quelle liefert JPG; danach `python3 scripts/convert-textures.py` (WebP, löscht die JPGs).
 // (hinter einem HTTP-Proxy: NODE_USE_ENV_PROXY=1 voranstellen)
 // Lädt die 2k-Texturen von Solar System Scope (CC BY 4.0, https://www.solarsystemscope.com/textures/)
 // nach public/textures/. Die Dateien werden committet; CI und Build brauchen kein Netz.

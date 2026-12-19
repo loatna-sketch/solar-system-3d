@@ -9,17 +9,18 @@ const textureFiles = new Set(
 );
 const textureExists = (file: string) => textureFiles.has(file);
 
-/** Breite × Höhe aus dem JPEG-Header (erster SOFn-Marker) */
-function jpegSize(file: string): [number, number] {
+/** Breite × Höhe aus dem WebP-Header (VP8 lossy, VP8L lossless oder VP8X extended) */
+function webpSize(file: string): [number, number] {
   const buf = readFileSync(new URL(`../../public/textures/${file}`, import.meta.url));
-  let i = 2;
-  while (i + 9 < buf.length) {
-    if (buf[i] !== 0xff) throw new Error(`${file}: kein JPEG-Marker bei ${i}`);
-    const marker = buf[i + 1];
-    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)];
-    i += 2 + buf.readUInt16BE(i + 2);
+  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP') throw new Error(`${file}: kein WebP`);
+  const fourcc = buf.toString('ascii', 12, 16);
+  if (fourcc === 'VP8 ') return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
+  if (fourcc === 'VP8X') return [1 + buf.readUIntLE(24, 3), 1 + buf.readUIntLE(27, 3)];
+  if (fourcc === 'VP8L') {
+    const bits = buf.readUInt32LE(21);
+    return [1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff)];
   }
-  throw new Error(`${file}: kein SOF-Marker`);
+  throw new Error(`${file}: unbekannter Chunk ${fourcc}`);
 }
 
 const ELEMENT_KEYS = ['a', 'e', 'I', 'L', 'longPeri', 'longNode'] as const;
@@ -42,9 +43,30 @@ describe('USGS-Texturen (M6.6)', () => {
     );
   });
 
-  it.each(usgs.map((b) => [b.id, b.texture!] as const))('%s: %s ist ein 2048×1024-JPEG unter 1 MB', (_id, file) => {
-    expect(jpegSize(file)).toEqual([2048, 1024]);
+  it.each(usgs.map((b) => [b.id, b.texture!] as const))('%s: %s ist ein 2048×1024-WebP unter 1 MB', (_id, file) => {
+    expect(webpSize(file)).toEqual([2048, 1024]);
     expect(readFileSync(new URL(`../../public/textures/${file}`, import.meta.url)).length).toBeLessThan(1024 * 1024);
+  });
+});
+
+describe('Texturformat und Startgröße (M10.2)', () => {
+  const dir = new URL('../../public/textures/', import.meta.url);
+  const sizeOf = (file: string) => readFileSync(new URL(file, dir)).length;
+
+  it('jede Textur in bodies.json endet auf .webp, das Ring-PNG ausgenommen', () => {
+    const files = bodies.flatMap((b) => [b.texture, b.rings?.texture]).filter((f): f is string => !!f);
+    expect(files.length).toBeGreaterThan(20);
+    for (const f of files) expect(f, f).toMatch(f === '2k_saturn_ring_alpha.png' ? /\.png$/ : /\.webp$/);
+  });
+
+  it('keine JPG-Dateien mehr in public/textures', () => {
+    expect([...textureFiles].filter((f) => f?.endsWith('.jpg'))).toEqual([]);
+  });
+
+  it('Start-Texturen (Sonne, acht Planeten, Saturnring, Sternhimmel) < 1,6 MB', () => {
+    const start = [...bodies.filter((b) => b.type === 'star' || b.type === 'planet').map((b) => b.texture!), '2k_saturn_ring_alpha.png', '2k_stars_milky_way.webp'];
+    const total = start.reduce((sum, f) => sum + sizeOf(f), 0);
+    expect(total).toBeLessThan(1.6 * 1024 * 1024);
   });
 });
 

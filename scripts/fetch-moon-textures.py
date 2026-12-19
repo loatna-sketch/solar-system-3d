@@ -4,7 +4,7 @@ Einmalig ausführen (Cloud: Host planetarymaps.usgs.gov -> asc-pds-services.s3.u
     SSL_CERT_FILE=/root/.ccr/ca-bundle.crt python3 scripts/fetch-moon-textures.py [id ...]
 
 Lädt gemeinfreie USGS-Astrogeology-Globalmosaike (ADR 0003, M6.6), bringt sie auf das Textur-Format der App
-(equirektangular, 2048x1024, JPG q85, Länge 0° in der Bildmitte, Osten nach rechts) und schreibt public/textures/usgs_<id>.jpg.
+(equirektangular, 2048x1024, JPG q85, Länge 0° in der Bildmitte, Osten nach rechts) und schreibt public/textures/usgs_<id>.jpg (danach scripts/convert-textures.py: WebP, M10.2).
 Die Längenkonvention jedes Mosaiks (PositiveEast/West, CenterLongitude, UpperLeftCornerX) kommt aus seiner .lbl-Datei.
 Die Ergebnisse werden committet; CI und Build brauchen kein Netz. Abhängigkeiten: Pillow, numpy.
 """
