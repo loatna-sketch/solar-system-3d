@@ -123,7 +123,7 @@ describe('Konjunktionen', () => {
     const e = near('2020-12-21', 'jupiter', 'saturn')!;
     console.log(`Jupiter–Saturn: ${new Date((e.jd - 2440587.5) * 864e5).toISOString()} ${e.sepDeg.toFixed(3)}°`);
     // Referenz: größte Annäherung 2020-12-21 ≈ 18:20 UT (Länge gleich ≈ 13:20 UT)
-    expect(Math.abs(e.jd - (jdOf('2020-12-21') + 0.76))).toBeLessThan(1);
+    expect(Math.abs(e.jd - (jdOf('2020-12-21') + 0.76))).toBeLessThan(0.5);
     expect(Math.abs(e.sepDeg - 0.1)).toBeLessThan(0.05);
   });
   it.each([

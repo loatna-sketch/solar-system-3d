@@ -182,9 +182,9 @@ function eclipses(ctx: Ctx, lo: number, hi: number, out: SkyEvent[]): void {
     const { sun, moon } = sunMoonKm(ctx, jd);
     return wrap(lonOf(moon) - lonOf(sun));
   };
-  let prevT = lo;
+  let prevT = lo - STEP_DAYS;
   let prev = elong(prevT);
-  for (let t = lo + STEP_DAYS; t <= hi + STEP_DAYS; t += STEP_DAYS) {
+  for (let t = lo; t <= hi + STEP_DAYS; t += STEP_DAYS) {
     const cur = elong(t);
     for (const solar of [true, false]) {
       // Neumond: Elongation 0° (− → +); Vollmond: ±180° (Sprung von +π nach −π, also Differenz zu π betrachten)

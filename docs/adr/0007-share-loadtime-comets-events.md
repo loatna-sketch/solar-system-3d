@@ -151,7 +151,7 @@ für sich geprüft werden soll.
   - **Sonne:** Δ = Abstand der Erdmitte von der Achse Sonne–Mond. Partiell, wenn Δ < R⊕ + Halbschattenradius am Erdort. Zentral, wenn Δ < R⊕.
     Zentral und Kernschattenkegel reicht bis zur Erdoberfläche (Scheitel jenseits von Δ_Oberfläche auf der Achse): total, sonst ringförmig.
     Hybrid zählt nach dem Wert im Maximum. Typen: `total`, `annular`, `partial`.
-  - **Mond:** Erdschatten am Mondabstand nach Kegelgeometrie mit +2 % Atmosphärenvergrößerung. d = Abstand Mondmitte–Schattenachse.
+  - **Mond:** Erdschatten am Mondabstand nach Kegelgeometrie mit +2 % Atmosphärenvergrößerung des Kernschattens (Halbschatten +1 %, gegen das Orakel kalibriert: 2 % liefert 3 zusätzliche Halbschattenfinsternisse). d = Abstand Mondmitte–Schattenachse.
     Total, wenn d + R☾ < r_Kern. Partiell, wenn d − R☾ < r_Kern. Halbschatten, wenn d − R☾ < r_Halb. Typen: `total`, `partial`, `penumbral`.
 - **Oppositionen:** Mars, Jupiter, Saturn, Uranus, Neptun. Ekliptikale Längendifferenz Planet − Sonne = 180° (Vorzeichenwechsel, Schritt 1 d,
   Bisektion auf 1 min).
@@ -159,8 +159,7 @@ für sich geprüft werden soll.
   von der Sonne ≥ 10° (sonst unsichtbar). Schritt 0,5 d, golden section auf 1 min.
 - **Bereich:** 1800–2050 (Kepler-Elemente). Außerhalb liefert `findEvents` eine leere Liste.
 - **Laufzeit:** Ein Fenster von 2 a dauert < 200 ms (Node).
-- **Genauigkeitsgrenzen** (Text im UI und README): Finsternis-Zeitpunkt ± 15 min (Startwert, der Lauf misst gegen das Orakel und trägt den Messwert
-  ein), Opposition ± 0,1 d, Konjunktion ± 0,5 d. Kein Sichtbarkeitsgebiet, keine Lichtlaufzeit, Erde als Kugel, Planeten nur 1800–2050.
+- **Genauigkeitsgrenzen** (Text im UI und README): Finsternis-Zeitpunkt ± 5 min (gemessen gegen das Orakel 1950–2050: max. 2,9 min), Opposition ± 0,2 d (gemessen max. 0,16 d), Konjunktion ± 0,5 d. Kein Sichtbarkeitsgebiet, keine Lichtlaufzeit, Erde als Kugel, Planeten nur 1800–2050.
 - **Orakel:** `astronomy-engine` (npm, MIT) als devDependency, nur in Tests (`SearchLunarEclipse`/`NextLunarEclipse`, `SearchGlobalSolarEclipse`/
   `NextGlobalSolarEclipse`, `SearchRelativeLongitude`). Lässt es sich nicht installieren, dient die Liste unten (Fallback 2015–2029) als Fixture.
   Das steht dann im PR.
