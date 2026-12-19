@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 async function threeChunkName(touch: boolean): Promise<string> {
   const result = (await build({
     logLevel: 'silent',
-    build: { write: false },
+    build: { write: false, minify: false },
     plugins: [
       {
         name: 'touch-main',

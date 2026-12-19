@@ -30,8 +30,14 @@ async function once(browser) {
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   const urls = new Map();
   const bytes = { 'js/css': 0, textures: 0, data: 0 };
-  cdp.on('Network.requestWillBeSent', (e) => urls.set(e.requestId, e.request.url));
+  let open = 0;
+  cdp.on('Network.requestWillBeSent', (e) => {
+    if (!urls.has(e.requestId)) open++;
+    urls.set(e.requestId, e.request.url);
+  });
+  cdp.on('Network.loadingFailed', () => open--);
   cdp.on('Network.loadingFinished', (e) => {
+    open--;
     const u = urls.get(e.requestId);
     if (u?.startsWith('http')) bytes[category(u)] += e.encodedDataLength;
   });
@@ -45,7 +51,7 @@ async function once(browser) {
   while (Date.now() - quietSince < QUIET_MS) {
     await page.waitForTimeout(100);
     const now = JSON.stringify(bytes);
-    if (now !== last) {
+    if (now !== last || open > 0) {
       last = now;
       quietSince = Date.now();
     }
