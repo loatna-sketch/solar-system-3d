@@ -5,6 +5,7 @@ import type { ExoSystem } from '../data/exoplanets';
 import { bodies as solarBodies } from '../data/bodies';
 import { equilibriumTempK, insolationEarth, parsecToLightYears, planetType, resolvePlanets, starLuminositySun, type PlanetType } from '../sim/exoplanet';
 import { jdToDate } from '../sim/time';
+import { TAIL_MAX_AU, tailLengthAu } from '../sim/comet';
 import { el } from './dom';
 import { formatFactor } from './format';
 
@@ -121,7 +122,7 @@ export function formatDuration(days: number): string {
   return days * 24 < 100 ? `${formatSig(days * 24, 4)} h` : `${formatSig(days, 4)} d`;
 }
 
-const TYPE_LABEL: Record<BodyData['type'], string> = { star: 'Stern', planet: 'Planet', dwarf: 'Zwergplanet', moon: 'Mond' };
+const TYPE_LABEL: Record<BodyData['type'], string> = { star: 'Stern', planet: 'Planet', dwarf: 'Zwergplanet', comet: 'Komet', moon: 'Mond' };
 
 /** Anzeigename; der Fokus-Asteroid trägt Nummer und (falls vorhanden) Namen */
 export function infoTitle(body: BodyData, asteroid?: AsteroidInfo): string {
@@ -131,20 +132,22 @@ export function infoTitle(body: BodyData, asteroid?: AsteroidInfo): string {
 /**
  * Zeilen des Info-Panels für den Fokus (ADR 0004, M7.7), nur aus vorhandenen Daten.
  * `positions`: heliozentrisch (AU, ekliptikal) aller Körper inkl. Fokus-Asteroid; `bodies` zum Auflösen des Elternkörpers.
- * Sonne: nur Typ und Radius.
+ * Sonne: nur Typ und Radius. Kometen (M10.4): „Kern“, Perihel letztes/nächstes und Schweif (mit `jd`), Hinweis zur genäherten Bahn.
  */
 export function infoRows(
   body: BodyData,
   positions: ReadonlyMap<string, Vec3>,
   bodies: readonly BodyData[],
   asteroid?: AsteroidInfo,
+  jd?: number,
 ): InfoRow[] {
   const rows: InfoRow[] = [];
   const add = (key: string, label: string, value: string) => rows.push({ key, label, value });
   const parent = body.parent ? bodies.find((b) => b.id === body.parent) : undefined;
 
   add('type', 'Typ', asteroid ? 'Asteroid' : body.type === 'moon' && parent ? `Mond von ${parent.name}` : TYPE_LABEL[body.type]);
-  add(
+  if (body.comet) add('radius', 'Kern', `≈ ${formatSig(body.radiusKm, 2)} km`);
+  else add(
     'radius',
     'Radius',
     asteroid ? `≈ ${formatSig(body.radiusKm)} km (geschätzt, H ${formatSig(asteroid.H)})` : `${formatSig(body.radiusKm, 4)} km`,
@@ -162,6 +165,18 @@ export function infoRows(
   if (o && o.L[1] !== 0) {
     add('period', 'Umlaufzeit', formatPeriod((360 / Math.abs(o.L[1])) * 36525));
   }
+  const c = body.comet;
+  if (c && o && jd !== undefined) {
+    const periodDays = (360 / Math.abs(o.L[1])) * 36525;
+    const last = c.tpJd + Math.floor((jd - c.tpJd) / periodDays) * periodDays;
+    // vor dem Referenz-Perihel gibt die feste Ellipse kein sinnvolles „letztes“ Perihel
+    add('perihelionLast', 'Letztes Perihel', last < c.tpJd ? '–' : formatDate(last));
+    add('perihelionNext', 'Nächstes Perihel', formatDate(last + periodDays));
+  }
+  if (c && self) {
+    const r = Math.hypot(self[0], self[1], self[2]);
+    add('tail', 'Schweif', r >= TAIL_MAX_AU ? 'kein Schweif' : `≈ ${formatSig(tailLengthAu(c.tailAu1, r))} AU`);
+  }
   const rate = body.rotation.rate;
   if (body.synchronous) add('day', 'Sterntag', 'gebunden');
   else if (rate !== 0) add('day', 'Sterntag', `${formatDuration(360 / Math.abs(rate))}${rate < 0 ? ', rückläufig' : ''}`);
@@ -170,6 +185,7 @@ export function infoRows(
     add('a', 'Halbachse a', parent ? `${formatSig(o.a[0] * AU_KM)} km` : `${formatSig(o.a[0])} AU`);
     add('e', 'Exzentrizität e', formatSig(o.e[0]));
     add('i', 'Inklination i', `${Math.abs(o.I[0]).toFixed(2).replace('.', ',')}°`);
+    if (c) add('orbit', 'Bahn', `Elemente zum Perihel ${jdToDate(c.tpJd).getUTCFullYear()} (genähert)`);
   }
   return rows;
 }
@@ -229,7 +245,7 @@ export function exoRows(body: BodyData, system: ExoSystem, positions: ReadonlyMa
 
 export interface InfoPanel {
   /** Fokus-Körper (`null` = Übersicht, Panel verborgen) */
-  update(body: BodyData | null, positions: ReadonlyMap<string, Vec3>, bodies: readonly BodyData[], asteroid?: AsteroidInfo, exo?: ExoSystem | null): void;
+  update(body: BodyData | null, positions: ReadonlyMap<string, Vec3>, bodies: readonly BodyData[], asteroid?: AsteroidInfo, exo?: ExoSystem | null, jd?: number): void;
   /** Fokus-Körper in der Sandbox (statt `update`); `null` verbirgt das Panel */
   updateSandbox(body: BodyData | null, info: SandboxInfo | null): void;
   /** Fokus-Raumsonde (statt `update`); `null` verbirgt das Panel */
@@ -296,9 +312,9 @@ export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => 
     return true;
   };
   return {
-    update(body, positions, bodies, asteroid, exo) {
+    update(body, positions, bodies, asteroid, exo, jd) {
       const id = body ? (asteroid ? `asteroid:${asteroid.num}` : body.id) : null;
-      const rows = !body ? [] : exo ? exoRows(body, exo, positions) : infoRows(body, positions, bodies, asteroid);
+      const rows = !body ? [] : exo ? exoRows(body, exo, positions) : infoRows(body, positions, bodies, asteroid, jd);
       show(id, body ? infoTitle(body, asteroid) : '', rows);
     },
     updateSandbox(body, info) {

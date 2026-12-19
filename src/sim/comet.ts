@@ -24,6 +24,9 @@ export function tailLengthAu(tailAu1: number, r: number): number {
   return tailAu1 / Math.max(r, 0.3) ** 2;
 }
 
+/** Ab diesem Sonnenabstand (AU) gibt es keinen Schweif mehr */
+export const TAIL_MAX_AU = 5;
+
 /** Deckkraftfaktor des Schweifs: 1 bis 3 AU, glatt auf 0 bei 5 AU */
 export function tailFade(r: number): number {
   const t = Math.min(1, Math.max(0, (r - 3) / 2));

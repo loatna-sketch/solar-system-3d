@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodies } from '../data/bodies';
+import { bodies, cometToBody, comets } from '../data/bodies';
 import { heliocentricPositions } from '../sim/system';
 import { JD_J2000 } from '../sim/time';
 import { asteroidRadiusKm } from '../sim/belt';
@@ -33,6 +33,31 @@ describe('Format', () => {
     expect(formatPeriod(4332.6)).toBe('11,86 a');
     expect(formatDuration(0.99727)).toBe('23,93 h');
     expect(formatDuration(243.02)).toBe('243,0 d');
+  });
+});
+
+describe('infoRows Komet (M10.4)', () => {
+  const cometBodies = comets.map(cometToBody);
+  const all = [...bodies, ...cometBodies];
+  const halley = cometBodies.find((b) => b.id === 'halley')!;
+  const at = (jd: number) => Object.fromEntries(infoRows(halley, heliocentricPositions(all, jd), all, undefined, jd).map((r) => [r.key, r.value]));
+
+  it('Halley: Typ, „Kern ≈ 5,5 km“, Perihel 09.02.1986, Schweif, genäherte Bahn, kein Sterntag', () => {
+    const r = at(2446470.96 + 100); // 100 Tage nach dem Perihel
+    expect(r.type).toBe('Komet');
+    expect(infoRows(halley, positions, all, undefined, 2446570).find((x) => x.key === 'radius')).toMatchObject({ label: 'Kern', value: '≈ 5,5 km' });
+    expect(r.perihelionLast).toBe('09.02.1986');
+    expect(r.perihelionNext).toBe('11.02.2062'); // P = a^1,5 = 76,1 a der festen Ellipse (genähert, real 28.07.2061)
+    expect(r.tail).toMatch(/^≈ .* AU$/);
+    expect(r.orbit).toBe('Elemente zum Perihel 1986 (genähert)');
+    expect(r.day).toBeUndefined();
+  });
+  it('nächstes Perihel vor dem Referenz-Perihel: das Referenz-Perihel, kein letztes', () => {
+    expect(at(2446470.96 - 1000).perihelionNext).toBe('09.02.1986');
+    expect(at(2446470.96 - 1000).perihelionLast).toBe('–');
+  });
+  it('ab 5 AU kein Schweif', () => {
+    expect(at(2446470.96 + 365.25 * 10).tail).toBe('kein Schweif');
   });
 });
 

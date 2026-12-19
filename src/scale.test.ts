@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodies as allBodies } from './data/bodies';
+import { bodies as allBodies, cometToBody, comets } from './data/bodies';
 import { exoSystems } from './data/exoplanets';
 import { toBodyData } from './sim/exoplanet';
 
@@ -211,6 +211,8 @@ describe('overviewRadius', () => {
     const expected = sceneDistance(aphelion, cfg) + sceneRadius(neptune.radiusKm, cfg);
     expect(overviewRadius(bodies, cfg)).toBeCloseTo(expected, 9);
     expect(overviewRadius(bodies.filter((b) => b.type !== 'dwarf'), cfg)).toBe(overviewRadius(bodies, cfg));
+    // Kometen (M10.4) ändern den Übersichtsradius nicht
+    expect(overviewRadius([...bodies, ...comets.map(cometToBody)], cfg)).toBe(overviewRadius(bodies, cfg));
   });
 });
 

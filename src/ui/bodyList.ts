@@ -1,7 +1,7 @@
 import { focusedSystemId } from '../scene/moonSystem';
 import { el, isFormControl } from './dom';
 import { moveHighlight, searchKey, searchSelectable, type BeltIndex, type SearchHit } from './bodySearch';
-import { keyCommand, SPACECRAFT_GROUP_ID, stepMoon, visibleEntries, type TreeBody } from './bodyTree';
+import { COMET_GROUP_ID, keyCommand, SPACECRAFT_GROUP_ID, stepMoon, visibleEntries, type TreeBody } from './bodyTree';
 
 /**
  * Hierarchische Körperliste mit Tastenkürzeln: 0/Esc = Übersicht, S = Sonne, 1–9 = n-ter Planet,
@@ -23,6 +23,7 @@ export function createBodyList(
   let activeId: string | null = null;
   let dwarfsOpen = false;
   let craftsOpen = false;
+  let cometsOpen = false;
   let hits: SearchHit[] = [];
   let belt: BeltIndex | null = null;
   let highlight = 0;
@@ -84,7 +85,7 @@ export function createBodyList(
     buttons.push(overview);
 
     const focusedCraft = bodies.find((b) => b.id === activeId && b.type === 'spacecraft')?.id ?? null;
-    for (const e of visibleEntries(listed(), system, dwarfsOpen, craftsOpen, focusedCraft)) {
+    for (const e of visibleEntries(listed(), system, dwarfsOpen, craftsOpen, focusedCraft, cometsOpen)) {
       if (e.kind === 'group') {
         const g = el('button', { type: 'button', textContent: `${e.expanded ? '▾' : '▸'} ${e.name}` });
         g.classList.add('group');
@@ -92,6 +93,7 @@ export function createBodyList(
         g.setAttribute('aria-expanded', String(e.expanded));
         g.addEventListener('click', () => {
           if (e.id === SPACECRAFT_GROUP_ID) craftsOpen = !e.expanded;
+          else if (e.id === COMET_GROUP_ID) cometsOpen = !e.expanded;
           else dwarfsOpen = !e.expanded;
           render();
         });

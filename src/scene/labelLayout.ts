@@ -35,9 +35,9 @@ export function declutter(items: readonly LabelRect[]): boolean[] {
   return show;
 }
 
-const RANK = { planet: 1, star: 2, dwarf: 3, spacecraft: 4, moon: 5, asteroid: 6 } as const;
+const RANK = { planet: 1, star: 2, dwarf: 3, comet: 4, spacecraft: 5, moon: 6, asteroid: 7 } as const;
 
-/** Priorität: Fokus > Planeten (Radius absteigend) > Sonne > Zwergplaneten > Raumsonden > Monde > Fokus-Asteroid; kleiner = wichtiger */
+/** Priorität: Fokus > Planeten (Radius absteigend) > Sonne > Zwergplaneten > Kometen > Raumsonden > Monde > Fokus-Asteroid; kleiner = wichtiger */
 export function labelPriority(type: BodyType | 'asteroid' | 'spacecraft', radiusKm: number, focused: boolean): number {
   if (focused) return 0;
   return RANK[type] * 1e7 - radiusKm; // Radien < 1e7 km
