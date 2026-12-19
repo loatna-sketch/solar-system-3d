@@ -18,6 +18,7 @@
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "astronomia": "^4.3.1",
+    "astronomy-engine": "^2.1.19",
     "eslint": "^10.15.0",
     "globals": "^17.14.0",
     "typescript": "^6.0.3",
