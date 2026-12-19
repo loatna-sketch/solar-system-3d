@@ -53,7 +53,7 @@ import {
   type PlanetPosition,
   type SpacecraftTrack,
 } from './sim/spacecraft';
-import { beltPosition, parseAsteroidId } from './sim/belt';
+import { asteroidId, beltPosition, parseAsteroidId } from './sim/belt';
 import { orbitPoints, type Vec3 } from './sim/kepler';
 import { displayedMeridianDeg, orientationAtMeridian, primeMeridianDeg } from './sim/rotation';
 import { heliocentricPositions } from './sim/system';
@@ -70,6 +70,7 @@ import { createSystemSwitch, systemFromSearch } from './ui/systemSwitch';
 import { createInfoPanel, encounterLabel, formatLightYears, type CraftInfo } from './ui/infoPanel';
 import { createPanels } from './ui/panels';
 import { createTimeControls } from './ui/timeControls';
+import { SPEEDS, nearestSpeed, parseShareState, shareSearch, shareTFromJd, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
 import { isFormControl } from './ui/dom';
 import { MASS_LEVELS, VISITOR_ID } from './sim/nbody';
 import { SANDBOX_IDS, createSandbox, isSelectableIn, createSandboxControls, massLabel } from './ui/sandbox';
@@ -129,6 +130,23 @@ if (exo) document.title = `${exo.name} – Sonnensystem 3D`;
 
 // Startgeschwindigkeit: Exosystem P_innen/20 pro Sekunde (→ nächstes Preset), Sonnensystem „1 Woche/s“
 const clock = createClock(dateToJd(new Date()), exo ? innerPeriodDays(exo) / 20 : 7);
+
+// Teilen-Link (ADR 0007): Uhr vor dem ersten Frame setzen; Fokus, Maßstab und Sandbox folgen, sobald die Szene steht
+const shareCtx: ShareContext = {
+  ids: new Set(allBodies.map((b) => b.id)),
+  sandboxIds: SANDBOX_IDS,
+  solar: !exo,
+  defaultSpeed: nearestSpeed(clock.rate).key,
+};
+const link = parseShareState(window.location.search, shareCtx);
+if (link.t) clock.jd = jdFromShareT(link.t)!;
+clock.rate = SPEEDS.find((s) => s.key === link.speed)!.daysPerSecond;
+clock.direction = link.direction;
+clock.paused = link.paused;
+/** Sonden-IDs kennt `parseShareState` erst nach dem Laden: ein unbekannter, plausibler Wert bleibt pending, Asteroiden ebenso */
+let pendingFocus: string | null = null;
+let shareKey = '';
+let shareLastTMs = -Infinity;
 
 interface SceneBody {
   data: BodyData;
@@ -590,7 +608,10 @@ function planetFrame(id: string): PlanetFrame | undefined {
 }
 
 if (!exo) void loadSpacecraft().then((data) => {
-  if (!data) return;
+  if (!data) {
+    if (pendingFocus && parseAsteroidId(pendingFocus) === null) pendingFocus = null;
+    return;
+  }
   const craftScene = createSpacecraftScene(data.entries, data.tracks, planetAt);
   scene.add(craftScene.group);
   craftScene.crafts.forEach((craft) => {
@@ -617,15 +638,27 @@ if (!exo) void loadSpacecraft().then((data) => {
   });
   applyRadii();
   bodyList.setSpacecraft(data.entries);
+  if (pendingFocus && parseAsteroidId(pendingFocus) === null) resolvePendingFocus(crafts.has(pendingFocus));
 });
 
 if (!exo) void loadBelt().then((data) => {
-  if (!data) return;
+  if (!data) {
+    if (pendingFocus && parseAsteroidId(pendingFocus) !== null) pendingFocus = null;
+    return;
+  }
   belt = createBeltPoints(data);
   scene.add(belt.points);
   applySandboxVisibility();
   bodyList.setBelt(data);
+  if (pendingFocus && parseAsteroidId(pendingFocus) !== null) resolvePendingFocus(data.num.includes(parseAsteroidId(pendingFocus)!));
 });
+
+/** Link-Fokus auf Asteroid/Sonde, jetzt geladen: auswählen (`found`) oder verwerfen */
+function resolvePendingFocus(found: boolean): void {
+  const id = pendingFocus;
+  pendingFocus = null;
+  if (id && found) select(id);
+}
 
 // --- Kamera & Auswahl -------------------------------------------------------------------------
 
@@ -674,6 +707,7 @@ function showAsteroid(num: number): string | null {
 }
 
 function select(requested: string | null): void {
+  pendingFocus = null; // eine Auswahl des Nutzers verwirft den noch nicht geladenen Link-Fokus
   if (requested && !isSelectableIn(sandbox.active, requested)) return; // Monde, Gürtel, Sonden: in der Sandbox aus (Liste/Suche bieten sie dort nicht an)
   const num = requested ? parseAsteroidId(requested) : null;
   const id = num !== null ? showAsteroid(num) : requested;
@@ -716,6 +750,7 @@ function updateCraftSystem(): void {
 }
 
 function onTimeJump(): void {
+  syncShareUrl(performance.now(), true);
   if (sandbox.active) {
     sandbox.restart(clock.jd); // Datumssprung = Neustart ab diesem Datum
     trails.clear();
@@ -763,7 +798,10 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 
 const timeControlsRoot = document.getElementById('time-controls')!;
-const timeControls = createTimeControls(timeControlsRoot, clock, onTimeJump);
+const timeControls = createTimeControls(timeControlsRoot, clock, onTimeJump, () => {
+  syncShareUrl(performance.now(), true);
+  return window.location.href;
+});
 const scaleTransition = createScaleTransition(SCALE_TRANSITION_SECONDS);
 const scaleToggle = createScaleToggle(timeControlsRoot, () => {
   toggleTarget(scaleTransition);
@@ -794,6 +832,7 @@ function applySandboxVisibility(): void {
 function setSandbox(on: boolean): void {
   if (on === sandbox.active) return;
   if (on) {
+    pendingFocus = null; // Asteroid/Sonde sind in der Sandbox nicht wählbar
     const focusId = cameraController.focused?.id;
     if (focusId && !SANDBOX_IDS.has(focusId)) select(null); // Mond, Asteroid oder Sonde im Fokus: zurück zur Übersicht
     sandbox.enter(clock.jd);
@@ -879,6 +918,54 @@ updatePositions();
 updateOrientations(0);
 cameraController.snapToOverview();
 bodyList.setActive(null);
+
+// --- Teilen-Link: Zustand ↔ URL (ADR 0007, M10.1) ------------------------------------------------
+function shareFocus(): string | null {
+  const focused = cameraController.focused;
+  return pendingFocus ?? (focused && focused.id === asteroid.data.id && asteroid.num !== null ? asteroidId(asteroid.num) : (focused?.id ?? null));
+}
+
+/** Schlüssel des diskreten Zustands aus Primitiven (pro Frame, ohne Allokation außer dem String) */
+const shareKeyNow = (): string => `${shareFocus()}|${nearestSpeed(clock.rate).key}|${clock.direction}|${clock.paused}|${scaleTransition.target}|${sandbox.active}`;
+
+function currentShareState(): ShareState {
+  return {
+    focus: shareFocus(),
+    t: shareTFromJd(clock.jd),
+    speed: nearestSpeed(clock.rate).key,
+    direction: clock.direction,
+    paused: clock.paused,
+    real: scaleTransition.target === 1,
+    sandbox: sandbox.active,
+  };
+}
+
+/** URL per `replaceState` nachführen: Änderungen am diskreten Zustand sofort, `t` höchstens alle 2 s (oder bei `force`: Sprung, Link kopieren) */
+const SHARE_T_INTERVAL_MS = 2000;
+function syncShareUrl(nowMs: number, force = false): void {
+  const key = shareKeyNow();
+  const due = force || key !== shareKey || nowMs - shareLastTMs >= SHARE_T_INTERVAL_MS;
+  if (!due) return;
+  const state = currentShareState();
+  const search = shareSearch(state, window.location.search, shareCtx.defaultSpeed);
+  shareKey = key;
+  shareLastTMs = nowMs;
+  if (search !== window.location.search) window.history.replaceState(null, '', `${window.location.pathname}${search}${window.location.hash}`);
+}
+
+if (link.real) {
+  scaleTransition.progress = scaleTransition.target = 1; // ohne Animation
+  scaleToggle.setReal(true);
+  applyScale();
+}
+if (link.sandbox) setSandbox(true);
+if (link.focus && (focusTargets.has(link.focus) || parseAsteroidId(link.focus) === null)) select(link.focus);
+else if (link.focus) pendingFocus = link.focus; // Asteroid: nach dem Laden des Gürtels
+else if (!exo && !link.sandbox) {
+  const raw = new URLSearchParams(window.location.search).get('focus');
+  if (raw && /^[a-z0-9_-]+$/i.test(raw)) pendingFocus = raw; // Sonde: nach dem Laden
+}
+syncShareUrl(performance.now(), true);
 
 /** Wie `planetAt`, aber ohne Cache für Zeitpunkte unmittelbar neben jd (Differenzenquotient der Geschwindigkeit, sonst wüchse der Cache pro Frame) */
 const planetAtLive: PlanetPosition = (id, jd) =>
@@ -980,6 +1067,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   else camera.lookAt(controls.target);
 
   timeControls.update();
+  syncShareUrl(timeMs);
   if (sandbox.active) updateSandboxInfo();
   else updateInfoPanel();
   updateMoons();

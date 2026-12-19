@@ -7,7 +7,7 @@ const formatYear = (y: number) => (y < 0 ? `-${pad(-y, 4)}` : pad(y, 4));
 
 /** „YYYY-MM-DD hh:mm UTC“; funktioniert auch außerhalb 0000–9999 (anders als toISOString) */
 export function formatUtc(jd: number): string {
-  const d = jdToDate(jd);
+  const d = new Date(Math.round(jdToDate(jd).getTime() / 1000) * 1000); // auf Sekunden runden: 10:00:00 darf nicht als 09:59 erscheinen
   if (Number.isNaN(d.getTime())) return '–';
   return (
     `${formatYear(d.getUTCFullYear())}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ` +
