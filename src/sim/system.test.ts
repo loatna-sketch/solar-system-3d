@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bodies, type BodyData } from '../data/bodies';
 import { heliocentricPosition, type Vec3 } from './kepler';
 import { heliocentricPositions } from './system';
+import { moonGeocentric } from './moon';
 import fixture from './__fixtures__/horizons-moons.json';
 
 const byId = new Map(bodies.map((b) => [b.id, b]));
@@ -45,11 +46,14 @@ describe('Erde und Pluto gegen Horizons 399 / 999', () => {
   });
 });
 
+// Planetozentrischer Vektor eines Mondes: Erdmond aus der Mondtheorie (M10.5), sonst Kepler-Fit
+const relativeVector = (m: BodyData, jd: number): Vec3 => (m.lunarTheory ? moonGeocentric(jd) : heliocentricPosition(m.orbit!, jd));
+
 describe('heliocentricPositions', () => {
   const jd = 2460676.5;
   const pos = heliocentricPositions(bodies, jd);
   const barycenter = (parent: BodyData, moon: BodyData): Vec3 => {
-    const r = heliocentricPosition(moon.orbit!, jd);
+    const r = relativeVector(moon, jd);
     const mu = moon.massRatio!;
     const p = pos.get(parent.id)!;
     return [0, 1, 2].map((i) => (p[i] + mu * (p[i] + r[i])) / (1 + mu)) as Vec3;
@@ -64,7 +68,7 @@ describe('heliocentricPositions', () => {
   it('Mond = Elternkörper + planetozentrische Bahn', () => {
     for (const m of moons) {
       const rel = sub(pos.get(m.id)!, pos.get(m.parent!)!);
-      const expected = heliocentricPosition(m.orbit!, jd);
+      const expected = relativeVector(m, jd);
       for (let i = 0; i < 3; i++) expect(rel[i]).toBeCloseTo(expected[i], 12);
     }
   });
@@ -77,6 +81,17 @@ describe('heliocentricPositions', () => {
     for (let i = 0; i < 3; i++) expect(mine[i]).toBeCloseTo(bary[i], 12);
     // Elternkörper liegt tatsächlich versetzt
     expect(norm(sub(pos.get(parent.id)!, bary))).toBeGreaterThan(1e-6);
+  });
+
+  it('nur der Erdmond nutzt die Mondtheorie und liegt damit näher an Horizons als die Fit-Ellipse (M10.5)', () => {
+    expect(moons.filter((m) => m.lunarTheory).map((m) => m.id)).toEqual(['moon']);
+    for (const s of fixture.samples.filter((x) => x.id === 'moon')) {
+      const ref = sample(s);
+      const p = heliocentricPositions(bodies, s.jd);
+      const rel = sub(p.get('moon')!, p.get('earth')!);
+      expect(angleDeg(rel, ref)).toBeLessThan(0.01);
+      expect(angleDeg(rel, ref)).toBeLessThan(angleDeg(heliocentricPosition(byId.get('moon')!.orbit!, s.jd), ref));
+    }
   });
 
   it('Körper ohne massRatio-Mond bleiben auf ihrer Bahn', () => {

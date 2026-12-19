@@ -80,6 +80,8 @@ export interface BodyData {
    * Elternkörper = Baryzentrum − μ/(1+μ)·r_Mond (sim/system.ts).
    */
   massRatio?: number;
+  /** Nur Erdmond (ADR 0007, M10.5): Position aus der Mondtheorie (sim/moon.ts, Meeus 47) statt aus der Fit-Ellipse; die Bahnlinie bleibt die Mittelellipse */
+  lunarTheory?: true;
   /**
    * GM des Systems (inkl. Monde; Sonne: nur die Sonne) in km³/s² (JPL DE440 / SSD Planetary Physical Parameters), nur Sonne, Planeten und Zwergplaneten (ADR 0005, M8.5).
    * Quelle: Planeten und Sonne DE440; Pluto-System, Ceres, Eris nach SSD; Haumea (267) und Makemake (207) sind unsicher (± einige %).

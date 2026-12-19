@@ -45,3 +45,15 @@ Ohne USGS-Mosaik bleiben Mimas, Deimos und die Uranusmonde bei der Grundfarbe (e
 
 `src/data/comets.json` und `src/sim/__fixtures__/horizons-comets.json`: oskulierende Elemente bzw. Vektoren aus dem JPL-Horizons-System
 (NASA/JPL, Solar System Dynamics, `ssd.jpl.nasa.gov`), erzeugt mit `scripts/fetch-comets.mjs`. NASA-Daten, gemeinfrei (public domain).
+
+## Mondtheorie (Erdmond)
+
+`src/sim/moon.ts`: Algorithmus und Reihenglieder (Tabellen 47.A und 47.B, gekürzte ELP-2000/82) nach Jean Meeus, *Astronomical Algorithms*, Kap. 47;
+die Koeffizienten stammen aus dem npm-Paket [`astronomia`](https://github.com/commenthol/astronomia) 4.3.1 (`lib/moonposition.cjs`),
+MIT-Lizenz, © 2013 Sonia Keys, © 2016 commenthol. Die Tabellen wurden per Skript aus dem Paket erzeugt; zur Laufzeit gibt es keine Abhängigkeit
+(das Paket ist nur devDependency). Vergleichsdaten: `src/sim/__fixtures__/horizons-moon-theory.json` (JPL Horizons, NASA/JPL, gemeinfrei).
+
+> The MIT License (MIT) – Copyright (c) 2013 Sonia Keys, Copyright (c) 2016 commenthol. Permission is hereby granted, free of charge, to any person
+> obtaining a copy of this software and associated documentation files, to deal in the Software without restriction, including without limitation
+> the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies, subject to the inclusion of this notice. The software
+> is provided "as is", without warranty of any kind.
