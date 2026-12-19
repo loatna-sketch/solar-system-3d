@@ -3,12 +3,13 @@
 export interface TreeBody {
   id: string;
   name: string;
-  type: 'star' | 'planet' | 'dwarf' | 'moon' | 'spacecraft';
+  type: 'star' | 'planet' | 'dwarf' | 'comet' | 'moon' | 'spacecraft';
   /** Nur Monde: id des Elternkörpers */
   parent?: string;
 }
 
 export const DWARF_GROUP_ID = 'group:dwarfs';
+export const COMET_GROUP_ID = 'group:comets';
 export const SPACECRAFT_GROUP_ID = 'group:spacecraft';
 
 export type TreeEntry =
@@ -19,6 +20,7 @@ export type TreeEntry =
  * Sichtbare Listeneinträge in Anzeigereihenfolge: Sonne, Planeten, Gruppe „Zwergplaneten“ (+ Zwergplaneten, wenn offen).
  * Die Monde des fokussierten Systems (`focusedSystem`, siehe `focusedSystemId`) stehen eingerückt unter ihrem Elternkörper.
  * Die Gruppe ist offen, wenn `dwarfsOpen` gesetzt ist oder das fokussierte System ein Zwergplanet ist (sonst wäre der Fokus unsichtbar).
+ * Danach die Gruppe „Kometen“ (M10.4, nur wenn es welche gibt), offen bei `cometsOpen` oder wenn das fokussierte System ein Komet ist.
  * Danach folgt die Gruppe „Raumsonden“ (M8.3, nur wenn es welche gibt), offen bei `craftsOpen` oder wenn `focusedCraft` eine Sonde ist.
  */
 export function visibleEntries(
@@ -27,6 +29,7 @@ export function visibleEntries(
   dwarfsOpen: boolean,
   craftsOpen = false,
   focusedCraft: string | null = null,
+  cometsOpen = false,
 ): TreeEntry[] {
   const entries: TreeEntry[] = [];
   const pushBody = (b: TreeBody) => {
@@ -46,6 +49,13 @@ export function visibleEntries(
     const expanded = dwarfsOpen || dwarfs.some((d) => d.id === focusedSystem);
     entries.push({ kind: 'group', id: DWARF_GROUP_ID, name: 'Zwergplaneten', expanded });
     if (expanded) dwarfs.forEach(pushBody);
+  }
+
+  const comets = bodies.filter((b) => b.type === 'comet');
+  if (comets.length > 0) {
+    const expanded = cometsOpen || comets.some((c) => c.id === focusedSystem);
+    entries.push({ kind: 'group', id: COMET_GROUP_ID, name: 'Kometen', expanded });
+    if (expanded) comets.forEach(pushBody);
   }
 
   const crafts = bodies.filter((b) => b.type === 'spacecraft');

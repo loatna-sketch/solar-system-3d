@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bodies } from '../data/bodies';
-import { DWARF_GROUP_ID, SPACECRAFT_GROUP_ID, keyCommand, stepMoon, visibleEntries } from './bodyTree';
+import { COMET_GROUP_ID, DWARF_GROUP_ID, SPACECRAFT_GROUP_ID, keyCommand, stepMoon, visibleEntries } from './bodyTree';
 import type { TreeBody } from './bodyTree';
 import { focusedSystemId } from '../scene/moonSystem';
 
@@ -122,5 +122,31 @@ describe('Gruppe „Raumsonden“ (M8.3)', () => {
   });
   it('ohne Sonden keine Gruppe', () => {
     expect(visibleEntries(bodies, null, false, true).some((x) => x.id === SPACECRAFT_GROUP_ID)).toBe(false);
+  });
+});
+
+describe('Gruppe „Kometen“ (M10.4)', () => {
+  const comets: TreeBody[] = [
+    { id: 'halley', name: '1P/Halley', type: 'comet' },
+    { id: 'hale-bopp', name: 'Hale-Bopp', type: 'comet' },
+  ];
+  const all = [...bodies, ...comets, { id: 'voyager1', name: 'Voyager 1', type: 'spacecraft' } as TreeBody];
+
+  it('eingeklappt: Gruppe nach den Zwergplaneten, vor den Raumsonden', () => {
+    const e = visibleEntries(all, null, false);
+    expect(e.map((x) => x.id).slice(-3)).toEqual([DWARF_GROUP_ID, COMET_GROUP_ID, SPACECRAFT_GROUP_ID]);
+    expect(e.find((x) => x.id === COMET_GROUP_ID)).toMatchObject({ kind: 'group', name: 'Kometen', expanded: false });
+    expect(e.some((x) => x.id === 'halley')).toBe(false);
+  });
+  it('offen: beide Kometen unter der Gruppe', () => {
+    const e = visibleEntries(all, null, false, false, null, true).map((x) => x.id);
+    const i = e.indexOf(COMET_GROUP_ID);
+    expect(e.slice(i + 1, i + 3)).toEqual(['halley', 'hale-bopp']);
+  });
+  it('Fokus auf einen Kometen öffnet die Gruppe', () => {
+    expect(visibleEntries(all, 'halley', false).find((x) => x.id === COMET_GROUP_ID)).toMatchObject({ expanded: true });
+  });
+  it('ohne Kometen keine Gruppe', () => {
+    expect(visibleEntries(bodies, null, false, false, null, true).some((x) => x.id === COMET_GROUP_ID)).toBe(false);
   });
 });

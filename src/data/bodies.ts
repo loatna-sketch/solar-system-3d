@@ -1,7 +1,8 @@
 import raw from './bodies.json';
 import cometsRaw from './comets.json';
+import { cometOrbit } from '../sim/comet';
 
-export type BodyType = 'star' | 'planet' | 'dwarf' | 'moon';
+export type BodyType = 'star' | 'planet' | 'dwarf' | 'comet' | 'moon';
 
 /** [Wert zur Epoche J2000, Änderung pro julianischem Jahrhundert] */
 export type ElementWithRate = [number, number];
@@ -84,6 +85,8 @@ export interface BodyData {
    * Quelle: Planeten und Sonne DE440; Pluto-System, Ceres, Eris nach SSD; Haumea (267) und Makemake (207) sind unsicher (± einige %).
    */
   gm?: number;
+  /** Nur Kometen (ADR 0007): Perihelzeit (JD), Schweiflänge bei 1 AU (AU), Bezeichnung */
+  comet?: { tpJd: number; tailAu1: number; designation: string };
   /** Heliozentrische Bahn (Monde: relativ zum Elternkörper); fehlt bei der Sonne */
   orbit?: OrbitalElements;
 }
@@ -108,5 +111,19 @@ export interface CometData {
   source: string;
 }
 
-/** Noch nicht in der Szene (M10.4) */
 export const comets = cometsRaw as CometData[];
+
+/** Kometen als Szenenkörper (ADR 0007, M10.4): Kern, ohne Textur, Pol = Ekliptik-Nordpol, keine Rotation, feste Bahn zum Referenz-Perihel */
+export function cometToBody(c: CometData): BodyData {
+  return {
+    id: c.id,
+    name: c.name,
+    type: 'comet',
+    radiusKm: c.radiusKm,
+    color: '#cfd8e0',
+    pole: { ra: 270, dec: 66.5607 },
+    rotation: { w0: 0, rate: 0 },
+    comet: { tpJd: c.tpJd, tailAu1: c.tailAu1, designation: c.designation },
+    orbit: cometOrbit(c),
+  };
+}

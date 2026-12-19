@@ -2,7 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { bodies as solarBodies, type BodyData, type BodyType, type OrbitalElements } from './data/bodies';
+import { bodies as solarBodies, cometToBody, comets, type BodyData, type BodyType, type OrbitalElements } from './data/bodies';
 import {
   blendScale,
   systemLambdaOf,
@@ -32,6 +32,7 @@ import {
   type SpacecraftIndexEntry,
   type SpacecraftScene,
 } from './scene/spacecraft';
+import { createCometTail, type CometTail } from './scene/cometTail';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
 import { declutter, labelPriority, type LabelRect } from './scene/labelLayout';
@@ -123,7 +124,8 @@ scene.add(new THREE.AmbientLight(0xffffff, 0.06));
 
 /** Gewähltes Exosystem (`?system=`, ADR 0006); `null` = Sonnensystem. Ein Wechsel lädt die Seite neu */
 const exo = systemFromSearch(window.location.search, exoSystems);
-const allBodies: BodyData[] = exo ? styleExoBodies(exo, toBodyData(exo)) : solarBodies;
+// Kometen (ADR 0007, M10.4) hängen nur im Sonnensystem an der Körperliste
+const allBodies: BodyData[] = exo ? styleExoBodies(exo, toBodyData(exo)) : [...solarBodies, ...comets.map(cometToBody)];
 /** Maßstabspaar des Systems (Sonnensystem: λ = 1 = COMPRESSED/REAL) */
 const scales = systemScales(exo ? systemLambdaOf(allBodies) : 1);
 if (exo) document.title = `${exo.name} – Sonnensystem 3D`;
@@ -267,6 +269,9 @@ const lazyLoaded = new Set<string>();
 /** Ringscheiben je Körper für die Label-Verdeckung (ADR 0004); Radien in Szenen-Einheiten, folgen dem Maßstab */
 const ringDiscs = new Map<string, RingDisc>();
 
+/** Schweife der Kometen (ADR 0007); in der Sandbox aus, ab 5 AU unsichtbar */
+const cometTails: { data: BodyData; root: THREE.Group; tail: CometTail }[] = [];
+
 for (const data of allBodies) {
   const { root, sphere, rings, pickables, loadTexture } = createBody(data, textures, { deferTexture: isLazyTexture(data) });
   if (loadTexture) lazyLoaders.set(data.id, loadTexture);
@@ -290,6 +295,11 @@ for (const data of allBodies) {
     });
   }
   spinning.push({ body: data, sphere, meridianDeg: 0 });
+  if (data.comet) {
+    const tail = createCometTail();
+    scene.add(tail.mesh);
+    cometTails.push({ data, root, tail });
+  }
   pickTargets.push(...pickables);
   const parent = data.parent ? allBodies.find((b) => b.id === data.parent) : undefined;
   if (parent) {
@@ -470,6 +480,7 @@ function updatePositions(): void {
     for (const id of SANDBOX_IDS) positions.set(id, sandbox.position(id));
     for (const { id, root } of orbiting) if (SANDBOX_IDS.has(id)) root.position.set(...toScene(positions.get(id)!, scaleCfg));
     for (const m of moons) m.root.position.copy(m.parentRoot.position); // ausgeblendete Monde: im Elternkörper, damit sie nichts verdecken
+    for (const { tail } of cometTails) tail.mesh.visible = false;
     if (sandbox.hasVisitor) {
       const p = sandbox.position(VISITOR_ID);
       positions.set(VISITOR_ID, p);
@@ -485,6 +496,7 @@ function updatePositions(): void {
   // Fokus-Asteroid: Position in double (Float32-Punkte wären im realen Maßstab ≈ 27 km daneben), gleiche Kette wie die Planeten
   if (belt && asteroid.num !== null) positions.set(asteroid.data.id, beltPosition(belt.data, asteroidIndex, clock.jd));
   for (const { id, root } of orbiting) root.position.set(...toScene(positions.get(id)!, scaleCfg));
+  for (const { data, root, tail } of cometTails) tail.update(positions.get(data.id)!, data.comet!.tailAu1, scaleCfg, root.position, root.visible);
   // Mond = Elternkörper + Versatz nach Mondgesetz (Richtung exakt, Abstand in Elternradien komprimiert)
   for (const m of moons) {
     const p = positions.get(m.parent.id)!;
@@ -1001,7 +1013,7 @@ function updateInfoPanel(): void {
   if (id && id === asteroid.data.id && belt && asteroid.num !== null) {
     infoPanel.update(asteroid.data, positions, allBodies, { num: asteroid.num, name: asteroid.data.name, H: belt.data.H[asteroidIndex] });
   } else {
-    infoPanel.update(id ? (allBodies.find((b) => b.id === id) ?? null) : null, positions, allBodies, undefined, exo);
+    infoPanel.update(id ? (allBodies.find((b) => b.id === id) ?? null) : null, positions, allBodies, undefined, exo, clock.jd);
   }
 }
 
