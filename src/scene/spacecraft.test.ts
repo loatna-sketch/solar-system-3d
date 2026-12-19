@@ -197,8 +197,8 @@ describe('Szene', () => {
   });
 
   it('Draw-Ranges bleiben mit ausgeblendetem Begegnungsabschnitt lückenlos (vor, in und nach der Begegnung)', () => {
+    const scene = craftScene(); // einmal bauen (teuer: Spuren unterteilen, Planetenpositionen je Vertex), wie zur Laufzeit nur aktualisieren
     for (const jd of [jupiterJd - 100, jupiterJd, jupiterJd + 100]) {
-      const scene = craftScene();
       scene.update({ ...jupiterDetail(true), jd });
       const [past, future] = scene.group.children.filter((c): c is import('three').LineSegments => c.type === 'LineSegments');
       expect(past.geometry.drawRange.count + future.geometry.drawRange.count).toBe(past.geometry.index!.count);
