@@ -145,6 +145,8 @@ clock.direction = link.direction;
 clock.paused = link.paused;
 /** Sonden-IDs kennt `parseShareState` erst nach dem Laden: ein unbekannter, plausibler Wert bleibt pending, Asteroiden ebenso */
 let pendingFocus: string | null = null;
+let shareKey = '';
+let shareLastTMs = -Infinity;
 
 interface SceneBody {
   data: BodyData;
@@ -830,6 +832,7 @@ function applySandboxVisibility(): void {
 function setSandbox(on: boolean): void {
   if (on === sandbox.active) return;
   if (on) {
+    pendingFocus = null; // Asteroid/Sonde sind in der Sandbox nicht wählbar
     const focusId = cameraController.focused?.id;
     if (focusId && !SANDBOX_IDS.has(focusId)) select(null); // Mond, Asteroid oder Sonde im Fokus: zurück zur Übersicht
     sandbox.enter(clock.jd);
@@ -917,10 +920,17 @@ cameraController.snapToOverview();
 bodyList.setActive(null);
 
 // --- Teilen-Link: Zustand ↔ URL (ADR 0007, M10.1) ------------------------------------------------
-function currentShareState(): ShareState {
+function shareFocus(): string | null {
   const focused = cameraController.focused;
+  return pendingFocus ?? (focused && focused.id === asteroid.data.id && asteroid.num !== null ? asteroidId(asteroid.num) : (focused?.id ?? null));
+}
+
+/** Schlüssel des diskreten Zustands aus Primitiven (pro Frame, ohne Allokation außer dem String) */
+const shareKeyNow = (): string => `${shareFocus()}|${nearestSpeed(clock.rate).key}|${clock.direction}|${clock.paused}|${scaleTransition.target}|${sandbox.active}`;
+
+function currentShareState(): ShareState {
   return {
-    focus: pendingFocus ?? (focused && focused.id === asteroid.data.id && asteroid.num !== null ? asteroidId(asteroid.num) : (focused?.id ?? null)),
+    focus: shareFocus(),
     t: shareTFromJd(clock.jd),
     speed: nearestSpeed(clock.rate).key,
     direction: clock.direction,
@@ -932,13 +942,11 @@ function currentShareState(): ShareState {
 
 /** URL per `replaceState` nachführen: Änderungen am diskreten Zustand sofort, `t` höchstens alle 2 s (oder bei `force`: Sprung, Link kopieren) */
 const SHARE_T_INTERVAL_MS = 2000;
-let shareKey = '';
-let shareLastTMs = -Infinity;
 function syncShareUrl(nowMs: number, force = false): void {
-  const state = currentShareState();
-  const key = JSON.stringify({ ...state, t: null });
+  const key = shareKeyNow();
   const due = force || key !== shareKey || nowMs - shareLastTMs >= SHARE_T_INTERVAL_MS;
   if (!due) return;
+  const state = currentShareState();
   const search = shareSearch(state, window.location.search, shareCtx.defaultSpeed);
   shareKey = key;
   shareLastTMs = nowMs;

@@ -2,7 +2,7 @@ import type { Clock } from '../sim/clock';
 import { dateToJd } from '../sim/time';
 import { el, isFormControl } from './dom';
 import { formatUtc, parseDateInput, toDateInputValue } from './format';
-import { SPEEDS } from './shareState';
+import { SPEEDS, nearestSpeed } from './shareState';
 
 const COPY_LABEL = 'Link kopieren';
 
@@ -22,8 +22,7 @@ export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () =
   const dir = el('button', { type: 'button', title: 'Zeitrichtung umkehren' });
   const speed = el('select', { title: 'Geschwindigkeit' });
   // Nächstliegendes Preset wählen und die Uhr darauf setzen, damit Anzeige und Uhr nie auseinanderlaufen
-  const distance = (rate: number) => Math.abs(Math.log(rate / clock.rate));
-  const initial = SPEEDS.reduce((best, s, i) => (distance(s.daysPerSecond) < distance(SPEEDS[best].daysPerSecond) ? i : best), 0);
+  const initial = SPEEDS.indexOf(nearestSpeed(clock.rate));
   clock.rate = SPEEDS[initial].daysPerSecond;
   SPEEDS.forEach(({ label }, i) => speed.add(new Option(label, String(i), false, i === initial)));
   const dateInput = el('input', { type: 'date', title: 'Zu Datum springen (UTC)', min: '0001-01-01', max: '9999-12-31' });
@@ -79,7 +78,7 @@ export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () =
     },
     /** Geschwindigkeit auf ein Preset setzen (nächstliegendes) und die Auswahl nachführen, z. B. „1 Stunde/s“ für Begegnungen */
     setSpeed(daysPerSecond) {
-      const i = SPEEDS.reduce((best, s, k) => (Math.abs(Math.log(s.daysPerSecond / daysPerSecond)) < Math.abs(Math.log(SPEEDS[best].daysPerSecond / daysPerSecond)) ? k : best), 0);
+      const i = SPEEDS.indexOf(nearestSpeed(daysPerSecond));
       clock.rate = SPEEDS[i].daysPerSecond;
       speed.value = String(i);
     },
