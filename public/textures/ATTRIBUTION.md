@@ -40,3 +40,8 @@ Schwarze Flächen sind unkartiertes Gelände (z. B. Südpol von Pluto/Charon, Na
 | `usgs_charon.webp` | Charon_NewHorizons_Global_Mosaic_300m_Jul2017_8bit |
 
 Ohne USGS-Mosaik bleiben Mimas, Deimos und die Uranusmonde bei der Grundfarbe (es gibt keine globale Karte).
+
+## Kometen-Bahnelemente
+
+`src/data/comets.json` und `src/sim/__fixtures__/horizons-comets.json`: oskulierende Elemente bzw. Vektoren aus dem JPL-Horizons-System
+(NASA/JPL, Solar System Dynamics, `ssd.jpl.nasa.gov`), erzeugt mit `scripts/fetch-comets.mjs`. NASA-Daten, gemeinfrei (public domain).

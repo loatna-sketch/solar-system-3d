@@ -27,6 +27,16 @@ describe('solveKepler', () => {
     }
   });
 
+  it('erfüllt E − e·sin E = M für e = 0,995 und 0,9992 (Kometen, 1000 Werte, < 1e-12)', () => {
+    for (const e of [0.995, 0.9992]) {
+      for (let k = 0; k < 1000; k++) {
+        const M = -Math.PI + (2 * Math.PI * k) / 1000;
+        const E = solveKepler(M, e, 1e-14);
+        expect(Math.abs(E - e * Math.sin(E) - M), `e=${e} M=${M}`).toBeLessThan(1e-12);
+      }
+    }
+  });
+
   it('liefert E = M für Kreisbahnen', () => {
     expect(solveKepler(1.234, 0)).toBe(1.234);
   });
