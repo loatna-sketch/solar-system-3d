@@ -70,6 +70,7 @@ import { createScaleToggle } from './ui/scaleToggle';
 import { createSystemSwitch, systemFromSearch } from './ui/systemSwitch';
 import { createInfoPanel, encounterLabel, formatLightYears, type CraftInfo } from './ui/infoPanel';
 import { createPanels } from './ui/panels';
+import { createEventList } from './ui/eventList';
 import { createTimeControls } from './ui/timeControls';
 import { SPEEDS, nearestSpeed, parseShareState, shareSearch, shareTFromJd, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
 import { isFormControl } from './ui/dom';
@@ -762,6 +763,7 @@ function updateCraftSystem(): void {
 }
 
 function onTimeJump(): void {
+  eventList.invalidate();
   syncShareUrl(performance.now(), true);
   if (sandbox.active) {
     sandbox.restart(clock.jd); // Datumssprung = Neustart ab diesem Datum
@@ -820,6 +822,16 @@ const scaleToggle = createScaleToggle(timeControlsRoot, () => {
   scaleToggle.setReal(scaleTransition.target === 1); // zeigt das Ziel, auch während des Übergangs
 });
 scaleToggle.setReal(false);
+/** Ereignis-Liste (M10.7): „Springe zu“ wie der Begegnungs-Button; aus in Sandbox und Exosystem */
+const eventList = createEventList(timeControlsRoot, () => allBodies, (j) => {
+  clock.jd = j.jd;
+  clock.direction = 1;
+  clock.paused = false;
+  timeControls.setSpeed(j.daysPerSecond);
+  onTimeJump();
+  select(j.focus);
+});
+eventList.setEnabled(!exo);
 
 // --- Sandbox (ADR 0005, M8.6) --------------------------------------------------------------------
 const trails = createTrails(
@@ -857,6 +869,7 @@ function setSandbox(on: boolean): void {
   sandboxControls.setActive(on);
   sandboxControls.setLagging(false);
   timeControls.setSandbox(on);
+  eventList.setEnabled(!exo && !on);
   bodyList.refresh(); // Liste und Suchtreffer ohne/mit Monden, Asteroiden, Sonden
   applySandboxVisibility();
   updatePositions();
@@ -1080,6 +1093,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   else camera.lookAt(controls.target);
 
   timeControls.update();
+  eventList.update(clock.jd);
   syncShareUrl(timeMs);
   if (sandbox.active) updateSandboxInfo();
   else updateInfoPanel();

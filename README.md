@@ -65,6 +65,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 | Drehen / Zoomen / Verschieben | Ziehen (auch ab einem Label) · Rad/Pinch · Rechtsklick |
 | Qualität fest auf niedrigste Stufe (zum Messen; sonst automatisch abwärts bei < ca. 45 fps, ohne Bedienelement) | URL-Parameter `?quality=low` |
 | Zeit Start/Pause | Leertaste |
+| Ereignis-Liste (ADR 0007): Button „Ereignisse“ im Zeitpanel klappt die nächsten 8 Ereignisse ab Uhrzeit auf (Fenster 2 a): Sonnen-/Mondfinsternisse mit Typ, Oppositionen Mars–Neptun, Konjunktionen < 1°; Klick = „Springe zu“ (Finsternis −6 h, „1 Stunde/s“, Fokus Erde; Opposition −3 d, „1 Tag/s“, Fokus Planet; Konjunktion −3 d, „1 Tag/s“, Fokus Erde). Fußzeile: Finsternis ±3 min, Opposition ±0,2 d, Konjunktion ±0,5 d; aus in Sandbox und Exosystem, nur 1800–2050 | Button „Ereignisse“ |
 | Maßstab komprimiert ↔ real (animiert, ~2 s) | `M` · Button im Panel |
 | Planetensystem wechseln (Sonnensystem, TRAPPIST-1, Proxima Cen, Kepler-90, 55 Cnc, HR 8799; lädt die Seite neu, Kamera und Datum starten neu; ohne Monde, Gürtel, Sonden, Sandbox) | Auswahlfeld oben im Körper-Panel · URL `?system=trappist-1` (`proxima-cen`, `kepler-90`, `55-cnc`, `hr-8799`) |
 | Sandbox-Modus (N-Body statt Kepler: Sonne, Planeten, Zwergplaneten; Spuren, Zeit rückwärts reversibel; Datumssprung oder „Zurücksetzen“ = Neustart; Monde, Gürtel, Sonden und Bahnellipsen aus; Banner „Sandbox – fiktive Bahnen“; Verlassen = Kepler) | `N` · Button „Sandbox“ im Panel, „Zurücksetzen“ |
@@ -88,6 +89,7 @@ Details, Plan-Status und automatische Läufe: [docs/ROADMAP.md](docs/ROADMAP.md)
 - [x] M7 Info-Panel, Touch, Performance; Label-Verdeckung durch Ringe, Ring-Picking nur bei geladener Textur
 - [x] M8 Raumsonden (Voyager, Pioneer, New Horizons, Cassini, Juno) und N-Body-Sandbox (ADR 0005; VSOP87 und WebXR gestrichen)
 - [x] M9 Exoplanetensysteme: TRAPPIST-1 und weitere Systeme ohne Texturen, habitable Zone, Größenvergleich (ADR 0006)
+- [x] M10 Teilen-Link, Kometen, Mondtheorie, Ereignis-Liste (Finsternisse, Oppositionen, Konjunktionen), schnellere Texturen (ADR 0007)
 
 ## Lizenz der Texturen
 

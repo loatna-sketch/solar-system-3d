@@ -165,7 +165,8 @@ für sich geprüft werden soll.
   Das steht dann im PR.
 
 ### Ereignis-Liste (M10.7)
-- Neu `src/ui/eventList.ts`: rein `eventRows(events, now, n = 8)` und `jumpFor(event)`, dazu `createEventList(root, onJump)`.
+- Neu `src/ui/eventList.ts`: rein `eventRows(events, now, n = 8)` und `jumpFor(event)`, dazu `createEventList(root, getBodies, onJump)`. Die Liste hängt sich selbst ans Zeitpanel, `timeControls.ts` bleibt unverändert.
+  Suchfenster [jd − 1 a, jd + 2 a] wird gecacht, die Zeilen werden je Frame daraus gefiltert; neu gesucht wird bei Sprung, Verlassen des Fensters oder < 1 a Vorlauf.
 - Der Button „Ereignisse“ im Zeitpanel klappt die Liste auf. Sie zeigt die nächsten 8 Ereignisse ab `clock.jd` aus einem Fenster von 2 a.
   Neu berechnet wird bei einem Datumssprung oder wenn `clock.jd` das letzte Listenereignis überholt (auch rückwärts: Fenster ab `clock.jd`).
 - **Zeile:** Symbol + Text + Datum UTC, z. B. „☀ Totale Sonnenfinsternis · 21.08.2017 18:26“, „☾ Halbschatten-Mondfinsternis · …“,
