@@ -55,6 +55,8 @@ describe('galacticCartesian / galactocentric', () => {
   it('Sonne galaktozentrisch: |v| = R0 = 8122 pc', () => {
     expect(R0_PC).toBe(8122);
     expect(Math.abs(Math.hypot(...galactocentric([0, 0, 0])) / R0_PC - 1)).toBeLessThan(1e-12);
+    expect(galactocentric([0, 0, 0])).toEqual([-R0_PC, 0, 0]);
+    expect(Math.hypot(...galactocentric(galacticCartesian(0, 0, R0_PC)))).toBeLessThan(1e-9);
   });
 });
 
@@ -64,6 +66,7 @@ describe('Systeme in exoplanets.json', () => {
       expect(s.raDeg).toBeTypeOf('number');
       expect(s.decDeg).toBeTypeOf('number');
       const { lDeg, bDeg } = equatorialToGalactic(s.raDeg!, s.decDeg!);
+      expect(ARCHIVE[s.id], `${s.id}: Archivwerte fehlen im Test`).toBeDefined();
       const [l, b] = ARCHIVE[s.id];
       expect(angDiff(lDeg, l)).toBeLessThan(1e-4);
       expect(Math.abs(bDeg - b)).toBeLessThan(1e-4);

@@ -5,7 +5,7 @@ import type { Vec3 } from './kepler';
 export const R0_PC = 8122;
 
 /** ICRS-Einheitsvektor → galaktisch (IAU J2000 / Hipparcos, ESA 1997) */
-const M: readonly Vec3[] = [
+const M: readonly (readonly [number, number, number])[] = [
   [-0.0548755604162154, -0.873437090234885, -0.4838350155487132],
   [0.4941094278755837, -0.4448296299600112, 0.746982244497219],
   [-0.8676661490190047, -0.1980763734312015, 0.4559837761750669],
