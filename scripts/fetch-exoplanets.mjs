@@ -16,7 +16,7 @@ const SYSTEMS = [
   ['hr-8799', 'HR 8799', 'HR 8799'],
 ];
 const COLUMNS =
-  'hostname,pl_name,pl_letter,pl_orbper,pl_orbsmax,pl_orbeccen,pl_orblper,pl_orbincl,pl_tranmid,pl_orbtper,pl_rade,pl_bmasse,st_teff,st_rad,st_mass,st_lum,sy_dist,pl_refname';
+  'hostname,pl_name,pl_letter,pl_orbper,pl_orbsmax,pl_orbeccen,pl_orblper,pl_orbincl,pl_tranmid,pl_orbtper,pl_rade,pl_bmasse,st_teff,st_rad,st_mass,st_lum,sy_dist,ra,dec,pl_refname';
 
 async function query(hosts) {
   const list = hosts.map((h) => `'${h}'`).join(',');

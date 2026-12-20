@@ -261,6 +261,13 @@ describe('Weitere Systeme aus dem Archiv (M9.4)', () => {
     expect(rowsToSystem('x', 'X', [{ ...row, st_mass: null }])).toBeNull();
   });
 
+  it('rowsToSystem übernimmt ra/dec (fehlend → null)', () => {
+    const a = rowsToSystem('x', 'X', [{ ...row, ra: 12.5, dec: -3.25 }])!.system;
+    expect([a.raDeg, a.decDeg]).toEqual([12.5, -3.25]);
+    const b = rowsToSystem('x', 'X', [row])!.system;
+    expect([b.raDeg, b.decDeg]).toEqual([null, null]);
+  });
+
   /** Archivwert weicht von Kepler III ab (a = 0,48 AU, Cabrera et al. 2014, gerundet; Kepler III gibt 0,52): −7,6 % gemessen */
   const KEPLER_EXCEPTIONS: Record<string, number> = { 'kepler-90-f': 0.08 };
   const added = exoSystems.filter((s) => s.id !== 'trappist-1');

@@ -34,6 +34,9 @@ export interface ExoSystem {
   id: string;
   name: string;
   distancePc?: Opt<number>;
+  /** ICRS-Position des Wirtssterns (Archivspalten `ra`, `dec`, Grad); ohne sie erscheint das System nicht auf der Galaxiekarte (ADR 0008) */
+  raDeg?: Opt<number>;
+  decDeg?: Opt<number>;
   source: string;
   note?: string;
   star: ExoStar;
