@@ -76,22 +76,18 @@ describe('jumpFor', () => {
 });
 
 describe('needsRefresh', () => {
-  const w = { fromJd: 1000, toJd: 1730.5, lastJd: 1500 };
+  const w = { fromJd: 1000, toJd: 2095.5 };
   it('erstes Mal, Sprung', () => {
     expect(needsRefresh(null, 1000, false)).toBe(true);
     expect(needsRefresh(w, 1100, true)).toBe(true);
   });
-  it('im Fenster vor dem letzten Ereignis: nein', () => {
+  it('im Fenster: kleine Schritte vorwärts und rückwärts rechnen nicht neu', () => {
     expect(needsRefresh(w, 1000, false)).toBe(false);
     expect(needsRefresh(w, 1500, false)).toBe(false);
+    expect(needsRefresh(w, 1000.01, false)).toBe(false);
   });
-  it('überholt das letzte Ereignis oder läuft rückwärts aus dem Fenster: ja', () => {
-    expect(needsRefresh(w, 1500.1, false)).toBe(true);
+  it('rückwärts aus dem Fenster oder weniger als ein Jahr Vorlauf: ja', () => {
     expect(needsRefresh(w, 999.9, false)).toBe(true);
-  });
-  it('leere Liste: erst am Fensterende', () => {
-    const empty = { fromJd: 1000, toJd: 1730.5, lastJd: null };
-    expect(needsRefresh(empty, 1700, false)).toBe(false);
-    expect(needsRefresh(empty, 1731, false)).toBe(true);
+    expect(needsRefresh(w, 2095.5 - 365 + 0.1, false)).toBe(true);
   });
 });

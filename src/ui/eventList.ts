@@ -92,16 +92,16 @@ export function jumpFor(e: SkyEvent): Jump {
   }
 }
 
+/** Gecachtes Suchfenster: `findEvents` läuft über [jd − BACK, jd + 2 a]; die Zeilen werden daraus billig je Frame gefiltert */
+export const BACK_DAYS = 365;
 export interface EventWindow {
   fromJd: number;
   toJd: number;
-  /** Zeit des letzten angezeigten Ereignisses; `null` bei leerer Liste */
-  lastJd: number | null;
 }
 
-/** Neu rechnen bei Sprung, rückwärts aus dem Fenster oder wenn `jd` das letzte Listenereignis (bzw. das Fensterende) überholt */
+/** Neu suchen bei Sprung, rückwärts aus dem Fenster oder wenn weniger als ein Jahr Vorlauf bleibt (Zeilen kommen aus dem Cache) */
 export function needsRefresh(w: EventWindow | null, jd: number, jumped: boolean): boolean {
-  return w === null || jumped || jd < w.fromJd || jd > (w.lastJd ?? w.toJd);
+  return w === null || jumped || jd < w.fromJd || jd > w.toJd - BACK_DAYS;
 }
 
 export interface EventList {
@@ -121,12 +121,20 @@ export function createEventList(root: HTMLElement, getBodies: () => readonly Bod
   let enabled = true;
   let open = false;
   let win: EventWindow | null = null;
+  let cache: SkyEvent[] = [];
   let jumped = true;
+  let shownKey = '';
 
   const render = (jd: number) => {
-    const rows = eventRows(findEvents(getBodies(), jd, jd + WINDOW_DAYS), jd);
-    win = { fromJd: jd, toJd: jd + WINDOW_DAYS, lastJd: rows.length ? rows[rows.length - 1].event.jd : null };
-    jumped = false;
+    if (needsRefresh(win, jd, jumped)) {
+      cache = findEvents(getBodies(), jd - BACK_DAYS, jd + WINDOW_DAYS);
+      win = { fromJd: jd - BACK_DAYS, toJd: jd + WINDOW_DAYS };
+      jumped = false;
+    }
+    const rows = eventRows(cache, jd);
+    const key = rows.length ? rows.map((r) => r.event.jd).join(',') : emptyText(jd);
+    if (key === shownKey) return;
+    shownKey = key;
     panel.replaceChildren();
     if (rows.length === 0) panel.append(el('div', { className: 'tc-events-empty', textContent: emptyText(jd) }));
     for (const r of rows) {
@@ -146,13 +154,14 @@ export function createEventList(root: HTMLElement, getBodies: () => readonly Bod
     open = !open;
     if (open) jumped = true; // beim Aufklappen frisch ab clock.jd
     sync();
+    if (open) shownKey = '';
   });
   sync();
 
   return {
     update(jd) {
       if (!open || !enabled) return;
-      if (needsRefresh(win, jd, jumped)) render(jd);
+      render(jd);
     },
     invalidate() {
       jumped = true;
