@@ -3,6 +3,8 @@
     "id": "trappist-1",
     "name": "TRAPPIST-1",
     "distancePc": 12.47,
+    "raDeg": 346.6263919,
+    "decDeg": -5.0434618,
     "source": "Agol et al. 2021, PSJ 2:1, doi 10.3847/PSJ/abd022",
     "note": "Kuratiert aus den Tabellen von Agol et al. 2021 (aus der Cloud nicht erreichbar, ADR 0006). Die Unsicherheiten der Einzelwerte sind hier nicht erfasst; angezeigt wird nicht mehr Genauigkeit, als die Zahlen tragen. M9.4: P, R, M, a und i stimmen mit den Standardzeilen des NASA Exoplanet Archive (ps, default_flag=1) überein (Abweichung 0).",
     "star": {
@@ -95,6 +97,8 @@
     "id": "proxima-cen",
     "name": "Proxima Cen",
     "distancePc": 1.30119,
+    "raDeg": 217.3934657,
+    "decDeg": -62.6761821,
     "source": "NASA Exoplanet Archive (ps, default_flag=1): Suárez Mascareño et al. 2025",
     "star": {
       "radiusSun": 0.141,
@@ -137,6 +141,8 @@
     "id": "kepler-90",
     "name": "Kepler-90",
     "distancePc": 848.254,
+    "raDeg": 284.4334642,
+    "decDeg": 49.3051239,
     "source": "NASA Exoplanet Archive (ps, default_flag=1): Cabrera et al. 2014; Shallue & Vanderburg 2018; Shaw et al. 2025",
     "star": {
       "radiusSun": 1.2,
@@ -263,6 +269,8 @@
     "id": "55-cnc",
     "name": "55 Cnc",
     "distancePc": 12.5855,
+    "raDeg": 133.1468373,
+    "decDeg": 28.3298154,
     "source": "NASA Exoplanet Archive (ps, default_flag=1): Bourrier et al. 2018; Moutou et al. 2026",
     "star": {
       "radiusSun": 0.98,
@@ -347,6 +355,8 @@
     "id": "hr-8799",
     "name": "HR 8799",
     "distancePc": 41.2441,
+    "raDeg": 346.8701486,
+    "decDeg": 21.1340376,
     "source": "NASA Exoplanet Archive (ps, default_flag=1): Marois et al. 2008",
     "note": "Sternradius fehlt im Archiv, berechnet aus L und T_eff (1.35 R☉). Ohne Umlaufzeit oder Radius/Masse verworfen: HR 8799 e.",
     "star": {

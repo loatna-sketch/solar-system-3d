@@ -223,6 +223,8 @@ export interface ArchiveRow {
   /** log₁₀ L☉ */
   st_lum?: number | null;
   sy_dist?: number | null;
+  ra?: number | null;
+  dec?: number | null;
   pl_refname?: string | null;
 }
 
@@ -309,6 +311,8 @@ export function rowsToSystem(id: string, name: string, rows: readonly ArchiveRow
       id,
       name,
       distancePc: modeOf(rows.map((r) => r.sy_dist)),
+      raDeg: modeOf(rows.map((r) => r.ra)),
+      decDeg: modeOf(rows.map((r) => r.dec)),
       source: `NASA Exoplanet Archive (ps, default_flag=1): ${sources.join('; ')}`,
       ...(notes.length ? { note: notes.join('. ') + '.' } : {}),
       star: { radiusSun, massSun, teffK, luminositySun },
