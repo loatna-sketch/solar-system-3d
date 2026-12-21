@@ -33,7 +33,7 @@ export const MODEL_VISIBLE_RADII = 60;
 /** Label-Höhe über dem Marker in Pseudo-Radien (mal k) */
 export const MODEL_LABEL_RADII = 0.7;
 export const MODEL_FIT_MARGIN = 0.9;
-export const MODEL_FIT_MIN = 0.02;
+export const MODEL_FIT_MIN = 0.01;
 
 /**
  * Verkleinerung k: die Reichweite bleibt unter dem Abstand `h` zur Oberfläche des Begegnungskörpers
@@ -45,9 +45,9 @@ export function modelFit(radius: number, reachM: number, h?: number): number {
   return Math.min(1, Math.max(MODEL_FIT_MIN, k));
 }
 
-/** Szenen-Einheiten je Modelleinheit */
-export function modelScale(radius: number, reachM: number, h?: number): number {
-  return (radius / MODEL_REFERENCE_M) * modelFit(radius, reachM, h);
+/** Szenen-Einheiten je Modelleinheit bei Verkleinerung `fit` (`modelFit`) */
+export function modelScale(radius: number, fit: number): number {
+  return (radius / MODEL_REFERENCE_M) * fit;
 }
 
 export function isModelVisible(cameraDistance: number, radius: number): boolean {
@@ -129,12 +129,14 @@ export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels
     update(cameraPosition, radius, h) {
       if (!current || !model) return;
       const { reachM } = MODEL_SPECS[current.id];
-      const visible = isModelVisible(cameraPosition.distanceTo(current.root.position), radius);
-      model.visible = visible;
-      showMarker(current, !visible);
-      if (!visible) return;
-      model.scale.setScalar(modelScale(radius, reachM, h));
-      current.label.position.y = MODEL_LABEL_RADII * radius * modelFit(radius, reachM, h);
+      const distance = cameraPosition.distanceTo(current.root.position);
+      const fit = modelFit(radius, reachM, h);
+      model.visible = isModelVisible(distance, radius);
+      // Der Punkt geht erst, wenn auch das verkleinerte Modell groß genug ist (60 R · k), sonst verschwände die Sonde
+      showMarker(current, !isModelVisible(distance, radius * fit));
+      if (!model.visible) return;
+      model.scale.setScalar(modelScale(radius, fit));
+      current.label.position.y = MODEL_LABEL_RADII * radius * fit;
     },
   };
 }

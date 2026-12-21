@@ -38,16 +38,16 @@ describe('Modelltabelle', () => {
 describe('modelScale', () => {
   it('k = 1 ohne Begegnung: 4 m = Pseudo-Radius', () => {
     expect(modelFit(R, 11.5)).toBe(1);
-    expect(modelScale(R, 11.5)).toBeCloseTo(R / 4, 12);
+    expect(modelScale(R, modelFit(R, 11.5))).toBeCloseTo(R / 4, 12);
   });
-  it('k bleibt zwischen 0,02 und 1', () => {
+  it('k bleibt zwischen 0,01 und 1', () => {
     expect(modelFit(R, 11.5, 1e9)).toBe(1);
     expect(modelFit(R, 11.5, -1)).toBe(MODEL_FIT_MIN);
     expect(modelFit(R, 11.5, 0)).toBe(MODEL_FIT_MIN);
   });
-  it('Juno im Perijovium (komprimiert) bleibt über der Jupiter-Oberfläche', () => {
+  it.each(['arrivalJd', 'closestJd'] as const)('Juno im Perijovium (%s, komprimiert) bleibt über der Jupiter-Oberfläche', (when) => {
     const track = read<SpacecraftTrack>('juno.json');
-    const jd = index.spacecraft.find((s) => s.id === 'juno')!.encounters.find((e) => e.body === 'jupiter')!.arrivalJd;
+    const jd = index.spacecraft.find((s) => s.id === 'juno')!.encounters.find((e) => e.body === 'jupiter')![when];
     const planetAt: PlanetPosition = (id, t) => heliocentricPositions(bodies, t).get(id)!;
     const jupiter = toScene(planetAt('jupiter', jd), COMPRESSED);
     const radiusKm = bodies.find((b) => b.id === 'jupiter')!.radiusKm;
@@ -111,6 +111,18 @@ describe('createCraftModels', () => {
     expect(model.visible).toBe(false);
     expect(markerShown(c)).toBe(true);
     expect(c.label.position.y).toBe(0);
+  });
+
+  it('stark verkleinert (k = 0,01): der Punkt bleibt, bis das Modell groß genug ist', async () => {
+    const { models } = setup();
+    const c = craft('juno');
+    models.focus(c);
+    await flush();
+    models.update(near, R, 0);
+    expect(c.root.children[1].visible).toBe(true);
+    expect(markerShown(c)).toBe(true);
+    models.update(new THREE.Vector3(0, 0, 0.5 * R), R, 0);
+    expect(markerShown(c)).toBe(false);
   });
 
   it('Voyager 1 → 2 lädt nicht neu, Voyager 1 wird wieder Marker', async () => {
