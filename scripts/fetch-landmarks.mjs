@@ -2,6 +2,7 @@
 // Holt die Orientierungspunkte der Galaxiekarte (ADR 0008, M11.6) per TAP aus SIMBAD und schreibt src/data/landmarks.json.
 // Sterne: Entfernung aus der Parallaxe (sim/parallax.ts). Plejaden und Orionnebel: Position aus SIMBAD, Entfernung fest aus der Literatur.
 // Die CI nutzt nur die committete Datei.
+// Achtung: Die committete Datei ist von Hand kuratiert (SIMBAD war bei M11.6 nicht erreichbar); ein Lauf überschreibt sie mit SIMBAD-Werten.
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
 

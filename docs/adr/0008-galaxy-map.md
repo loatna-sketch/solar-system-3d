@@ -113,6 +113,9 @@
 - `uncertain` = σ_plx/plx > 10 %; das Label zeigt dann „≈“ („Deneb · ≈ 1400 Lj“).
 - Darstellung: graue Marker `#8899aa`, 5 px, Labels in kleiner Schrift, nicht wählbar, folgen dem Maßstab. Label-Rang unter den Systemen (Declutter wie im System).
 
+**Nachtrag M11.6 (2026-12-21):** SIMBAD (CDS 404, Harvard-Mirror 504) war nicht erreichbar. Auf User-Entscheidung ist `landmarks.json` von Hand
+kuratiert (Parallaxen van Leeuwen 2007, per Websuche gegengeprüft; RA/Dec ungeprüft aus der Literatur, Test gegen l/b auf 0,3°).
+
 ## Inkremente
 
 | # | Neues Konzept | Plan |

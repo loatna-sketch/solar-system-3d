@@ -68,7 +68,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 | Ereignis-Liste (ADR 0007): Button „Ereignisse“ im Zeitpanel klappt die nächsten 8 Ereignisse ab Uhrzeit auf (Fenster 2 a): Sonnen-/Mondfinsternisse mit Typ, Oppositionen Mars–Neptun, Konjunktionen < 1°; Klick = „Springe zu“ (Finsternis −6 h, „1 Stunde/s“, Fokus Erde; Opposition −3 d, „1 Tag/s“, Fokus Planet; Konjunktion −3 d, „1 Tag/s“, Fokus Erde). Fußzeile: Finsternis ±3 min, Opposition ±0,2 d, Konjunktion ±0,5 d; aus in Sandbox und Exosystem, nur 1800–2050 | Button „Ereignisse“ |
 | Maßstab komprimiert ↔ real (animiert, ~2 s) | `M` · Button im Panel |
 | Planetensystem wechseln (Sonnensystem, TRAPPIST-1, Proxima Cen, Kepler-90, 55 Cnc, HR 8799; lädt die Seite neu, Kamera und Datum starten neu; ohne Monde, Gürtel, Sonden, Sandbox) | Auswahlfeld oben im Körper-Panel · URL `?system=trappist-1` (`proxima-cen`, `kepler-90`, `55-cnc`, `hr-8799`) |
-| Galaxiekarte (ADR 0008, Seite `galaxy.html`: Milchstraße als künstlerische Darstellung, Sonne bei 8,122 kpc markiert; Stufe „Sonnenumgebung“: Systeme in echter Richtung, Abstand logarithmisch (Taste `M` / Button „Maßstab: log | linear“ schaltet animiert auf linear, `scale=real` lädt linear), Ringe 10/100/1000 Lj, Pfeil zum Galaktischen Zentrum, Labels mit Entfernung; Klick auf ein System öffnet es, im System führt „Galaxiekarte“ zur Karte mit dem System im Fokus; Rückweg „Zum Sonnensystem“) | Button „Galaxiekarte“ neben dem Auswahlfeld · Button „Sonnenumgebung“ / „Zur Galaxie“ oder Klick auf das Label/den Marker „Sonnenumgebung“ · Klick auf Marker oder Label eines Systems = System öffnen · `M` = Maßstab log ↔ linear (nur Sonnenumgebung) · `Esc` = zurück zur Galaxie · URL `galaxy.html?level=near&focus=<id \| sun>[&scale=real]` (`quality` bleibt) · Ziehen/Rad/Rechtsklick wie im System |
+| Galaxiekarte (ADR 0008, Seite `galaxy.html`: Milchstraße als künstlerische Darstellung, Sonne bei 8,122 kpc markiert; Stufe „Sonnenumgebung“: Systeme in echter Richtung, Abstand logarithmisch (Taste `M` / Button „Maßstab: log | linear“ schaltet animiert auf linear, `scale=real` lädt linear), Ringe 10/100/1000 Lj, Pfeil zum Galaktischen Zentrum, Labels mit Entfernung, graue Orientierungspunkte (8 helle Sterne, Plejaden, Orionnebel; „≈“ bei Parallaxenfehler > 10 %); Klick auf ein System öffnet es, im System führt „Galaxiekarte“ zur Karte mit dem System im Fokus; Rückweg „Zum Sonnensystem“) | Button „Galaxiekarte“ neben dem Auswahlfeld · Button „Sonnenumgebung“ / „Zur Galaxie“ oder Klick auf das Label/den Marker „Sonnenumgebung“ · Klick auf Marker oder Label eines Systems = System öffnen · `M` = Maßstab log ↔ linear (nur Sonnenumgebung) · `Esc` = zurück zur Galaxie · URL `galaxy.html?level=near&focus=<id \| sun>[&scale=real]` (`quality` bleibt) · Ziehen/Rad/Rechtsklick wie im System |
 | Sandbox-Modus (N-Body statt Kepler: Sonne, Planeten, Zwergplaneten; Spuren, Zeit rückwärts reversibel; Datumssprung oder „Zurücksetzen“ = Neustart; Monde, Gürtel, Sonden und Bahnellipsen aus; Banner „Sandbox – fiktive Bahnen“; Verlassen = Kepler) | `N` · Button „Sandbox“ im Panel, „Zurücksetzen“ |
 | Sandbox: Masse des Fokus-Körpers ändern (×0 / 0,1 / 1 / 10 / 100 / 1000, Anzeige „Jupiter ×10“; Geschwindigkeit bleibt); Info-Panel zeigt Typ, Radius, Masse, Entfernung Sonne, Geschwindigkeit | Buttons − / + im Sandbox-Bereich des Zeitpanels |
 | Sandbox: Besucherstern (1 M☉, Sonnenmaterial, `#ffd27f`) aus (−200, 15, 0) AU mit 20 km/s hinzufügen; erneuter Klick ersetzt ihn, „Zurücksetzen“ entfernt ihn (nicht wählbar, Label „Besucherstern“) | Button „Besucherstern“ im Sandbox-Bereich des Zeitpanels |
@@ -91,6 +91,7 @@ Details, Plan-Status und automatische Läufe: [docs/ROADMAP.md](docs/ROADMAP.md)
 - [x] M8 Raumsonden (Voyager, Pioneer, New Horizons, Cassini, Juno) und N-Body-Sandbox (ADR 0005; VSOP87 und WebXR gestrichen)
 - [x] M9 Exoplanetensysteme: TRAPPIST-1 und weitere Systeme ohne Texturen, habitable Zone, Größenvergleich (ADR 0006)
 - [x] M10 Teilen-Link, Kometen, Mondtheorie, Ereignis-Liste (Finsternisse, Oppositionen, Konjunktionen), schnellere Texturen (ADR 0007)
+- [x] M11 Galaxiekarte: Milchstraße (künstlerische Darstellung) und Sonnenumgebung mit den Exosystemen und Orientierungspunkten (ADR 0008)
 
 ## Lizenz der Texturen
 
@@ -98,6 +99,11 @@ Texturen von [Solar System Scope](https://www.solarsystemscope.com/textures/),
 lizenziert unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) – siehe `public/textures/ATTRIBUTION.md`.
 Galaxiekarte: Milchstraßen-Illustration NASA/JPL-Caltech/R. Hurt (SSC/Caltech), künstlerische Darstellung (Credit-Pflicht, siehe ATTRIBUTION).
 Mond-Texturen (`usgs_*`): gemeinfreie Globalmosaike des [USGS Astrogeology Science Center](https://planetarymaps.usgs.gov/) aus NASA/DLR-Missionsdaten.
+
+## Orientierungspunkte
+
+`src/data/landmarks.json` ist von Hand kuratiert (SIMBAD war nicht erreichbar): Sternparallaxen aus der Hipparcos-Neureduktion (van Leeuwen 2007),
+Plejaden 135,9 pc (Gaia Collaboration 2018), Orionnebel 388 pc (Kounkel et al. 2017). `scripts/fetch-landmarks.mjs` holt sie aus SIMBAD neu.
 
 ## Exoplanetendaten
 
