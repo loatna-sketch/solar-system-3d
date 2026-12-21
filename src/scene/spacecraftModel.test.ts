@@ -219,6 +219,15 @@ describe('antennaQuaternion', () => {
     }
   });
 
+  it('parallel zu Ekliptik-Nord: Rollreferenz nach +X (Ersatzachse)', () => {
+    for (const id of ids) {
+      for (const y of [1, -1]) {
+        const roll = new THREE.Vector3(...MODEL_SPECS[id].rollRef).applyQuaternion(solve(id, new THREE.Vector3(0, y, 0)));
+        expect(roll.distanceTo(new THREE.Vector3(1, 0, 0)), id).toBeLessThan(1e-9);
+      }
+    }
+  });
+
   it('stetig bei kleiner Drehung der Erdrichtung', () => {
     for (const id of ids) {
       let last = solve(id, new THREE.Vector3(1, 0.3, 0));

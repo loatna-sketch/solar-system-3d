@@ -93,7 +93,8 @@ R = `sceneRadius(CRAFT_FOCUS_RADIUS_KM)` (ADR 0005). Fokus, Flugabstand (6 R), Z
 - Zeigt eine Antenne im Screenshot falsch herum, wird das Vorzeichen in der Tabelle korrigiert und hier vermerkt (keine Card).
 - **Geprüft in M12.3** (jedes Modell orthografisch von ±Antennenachse und von der Seite gerendert): Alle Achsen aus dem Kernbefund stimmen, auch
   Pioneer −Z (Hohlseite der Schüssel mit Speisehorn zeigt nach −Z, Bus auf der Rückseite). Nichts korrigiert. Größter Winkelfehler
-  Antenne–Erdrichtung 6·10⁻¹⁶ rad (7 Sonden, je 21 Zeitpunkte, beide Maßstäbe).
+  Antenne–Erdrichtung 6·10⁻¹⁶ rad (7 Sonden, je 21 Zeitpunkte, beide Maßstäbe, heliozentrischer Pfad). Render: `docs/screenshots/m12-3-axes.png`, je Zeile Voyager, Pioneer, New Horizons,
+  Cassini, Juno; Spalten von +Antennenachse, von −Antennenachse, von der Seite (Antenne nach rechts).
 
 ### Look und Info (M12.4)
 - Eigenleuchten je Material: `emissiveMap = map`, `emissive = color`, `emissiveIntensity = 0,08`.
