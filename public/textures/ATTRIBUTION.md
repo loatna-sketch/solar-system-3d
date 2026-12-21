@@ -57,3 +57,9 @@ MIT-Lizenz, © 2013 Sonia Keys, © 2016 commenthol. Die Tabellen wurden per Skri
 > obtaining a copy of this software and associated documentation files, to deal in the Software without restriction, including without limitation
 > the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies, subject to the inclusion of this notice. The software
 > is provided "as is", without warranty of any kind.
+
+## Milchstraße (Galaxiekarte)
+
+`milky-way.webp`: Spitzer-Illustration „The Milky Way Galaxy“ (ssc2008-10a, JPL Photojournal PIA10748, unbeschriftete Fassung), Credit: **NASA/JPL-Caltech/R. Hurt (SSC/Caltech)**.
+Künstlerische Darstellung auf Grundlage von Modellen, keine Messung. Nutzung nach der JPL-Bildrichtlinie frei, Namensnennung erforderlich;
+auf 2048 × 2048 skaliert und als WebP (q 82) gespeichert (`scripts/convert-textures.py`).

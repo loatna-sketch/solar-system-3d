@@ -68,6 +68,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 | Ereignis-Liste (ADR 0007): Button „Ereignisse“ im Zeitpanel klappt die nächsten 8 Ereignisse ab Uhrzeit auf (Fenster 2 a): Sonnen-/Mondfinsternisse mit Typ, Oppositionen Mars–Neptun, Konjunktionen < 1°; Klick = „Springe zu“ (Finsternis −6 h, „1 Stunde/s“, Fokus Erde; Opposition −3 d, „1 Tag/s“, Fokus Planet; Konjunktion −3 d, „1 Tag/s“, Fokus Erde). Fußzeile: Finsternis ±3 min, Opposition ±0,2 d, Konjunktion ±0,5 d; aus in Sandbox und Exosystem, nur 1800–2050 | Button „Ereignisse“ |
 | Maßstab komprimiert ↔ real (animiert, ~2 s) | `M` · Button im Panel |
 | Planetensystem wechseln (Sonnensystem, TRAPPIST-1, Proxima Cen, Kepler-90, 55 Cnc, HR 8799; lädt die Seite neu, Kamera und Datum starten neu; ohne Monde, Gürtel, Sonden, Sandbox) | Auswahlfeld oben im Körper-Panel · URL `?system=trappist-1` (`proxima-cen`, `kepler-90`, `55-cnc`, `hr-8799`) |
+| Galaxiekarte (ADR 0008, Seite `galaxy.html`: Milchstraße von oben, künstlerische Darstellung; Sonne bei 8,122 kpc vom Zentrum markiert; Rückweg „Zum Sonnensystem“) | Button „Galaxiekarte“ neben dem Auswahlfeld · URL `galaxy.html` (`quality` bleibt) · Ziehen/Rad/Rechtsklick wie im System |
 | Sandbox-Modus (N-Body statt Kepler: Sonne, Planeten, Zwergplaneten; Spuren, Zeit rückwärts reversibel; Datumssprung oder „Zurücksetzen“ = Neustart; Monde, Gürtel, Sonden und Bahnellipsen aus; Banner „Sandbox – fiktive Bahnen“; Verlassen = Kepler) | `N` · Button „Sandbox“ im Panel, „Zurücksetzen“ |
 | Sandbox: Masse des Fokus-Körpers ändern (×0 / 0,1 / 1 / 10 / 100 / 1000, Anzeige „Jupiter ×10“; Geschwindigkeit bleibt); Info-Panel zeigt Typ, Radius, Masse, Entfernung Sonne, Geschwindigkeit | Buttons − / + im Sandbox-Bereich des Zeitpanels |
 | Sandbox: Besucherstern (1 M☉, Sonnenmaterial, `#ffd27f`) aus (−200, 15, 0) AU mit 20 km/s hinzufügen; erneuter Klick ersetzt ihn, „Zurücksetzen“ entfernt ihn (nicht wählbar, Label „Besucherstern“) | Button „Besucherstern“ im Sandbox-Bereich des Zeitpanels |
@@ -95,6 +96,7 @@ Details, Plan-Status und automatische Läufe: [docs/ROADMAP.md](docs/ROADMAP.md)
 
 Texturen von [Solar System Scope](https://www.solarsystemscope.com/textures/),
 lizenziert unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) – siehe `public/textures/ATTRIBUTION.md`.
+Galaxiekarte: Milchstraßen-Illustration NASA/JPL-Caltech/R. Hurt (SSC/Caltech), künstlerische Darstellung (Credit-Pflicht, siehe ATTRIBUTION).
 Mond-Texturen (`usgs_*`): gemeinfreie Globalmosaike des [USGS Astrogeology Science Center](https://planetarymaps.usgs.gov/) aus NASA/DLR-Missionsdaten.
 
 ## Exoplanetendaten
