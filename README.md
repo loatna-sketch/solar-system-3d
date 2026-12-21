@@ -22,6 +22,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 - `src/scale.ts` – einzige Stelle, die physikalische Größen auf Szenen-Einheiten abbildet (Achsentausch; Maßstab komprimiert/real als Potenzgesetz)
 - `src/scene/` – Three.js-Objekte (Körper, Ringe, Labels, Bahnlinien), Texturen, Bloom, Kamera-Steuerung (Fly-to/Follow), Picking, Label-Verdeckung
 - `public/textures/` – 2k-Texturen (siehe Lizenz unten), geladen mit `scripts/fetch-textures.mjs`; Mond-Mosaike `usgs_*` mit `scripts/fetch-moon-textures.py`; alle als WebP (`scripts/convert-textures.py`); Startmessung: `scripts/measure-start.mjs`
+- `public/models/` – Raumsonden-Modelle (GLB, NASA; ADR 0009), gebaut mit `scripts/build-models.mjs`; noch nicht in der App geladen (M12.2)
 - `src/ui/` – HTML-Overlays (Zeitsteuerung, Maßstab, Körperliste)
 
 ## Modell & Annahmen
@@ -94,6 +95,8 @@ Details, Plan-Status und automatische Läufe: [docs/ROADMAP.md](docs/ROADMAP.md)
 - [x] M11 Galaxiekarte: Milchstraße (künstlerische Darstellung) und Sonnenumgebung mit den Exosystemen und Orientierungspunkten (ADR 0008)
 
 ## Lizenz der Texturen
+
+Raumsonden-Modelle (`public/models/`): NASA / NASA VTAD, nach den [NASA Images and Media Usage Guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/), siehe `public/textures/ATTRIBUTION.md`.
 
 Texturen von [Solar System Scope](https://www.solarsystemscope.com/textures/),
 lizenziert unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) – siehe `public/textures/ATTRIBUTION.md`.
