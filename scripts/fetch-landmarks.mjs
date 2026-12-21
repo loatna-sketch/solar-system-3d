@@ -6,7 +6,8 @@ import { writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
 
 const OUT = new URL('../src/data/landmarks.json', import.meta.url);
-const TAP = 'https://simbad.cds.unistra.fr/simbad/sim-tap/sync';
+// SIMBAD_TAP überschreibt den Endpunkt, z. B. mit dem Mirror https://simbad.cfa.harvard.edu/simbad/sim-tap/sync
+const TAP = process.env.SIMBAD_TAP ?? 'https://simbad.cds.unistra.fr/simbad/sim-tap/sync';
 /** id, Anzeigename, SIMBAD-Bezeichner, feste Entfernung (sonst aus der Parallaxe) */
 const LANDMARKS = [
   ['sirius', 'Sirius', '* alf CMa'],
