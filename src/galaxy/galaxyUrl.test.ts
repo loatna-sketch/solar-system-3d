@@ -37,6 +37,8 @@ describe('Hrefs', () => {
   it('System → Karte: nur quality', () => {
     expect(galaxyPageHref('')).toBe('galaxy.html');
     expect(galaxyPageHref('?system=trappist-1&quality=1&focus=earth')).toBe('galaxy.html?quality=1');
+    expect(galaxyPageHref('', 'sun')).toBe('galaxy.html?level=near&focus=sun');
+    expect(galaxyPageHref('?system=trappist-1&quality=1', 'trappist-1')).toBe('galaxy.html?quality=1&level=near&focus=trappist-1');
   });
   it('Karte → System: system + quality; Sonne ohne system', () => {
     expect(systemPageHref('?quality=1&level=near', 'trappist-1')).toBe('index.html?quality=1&system=trappist-1');

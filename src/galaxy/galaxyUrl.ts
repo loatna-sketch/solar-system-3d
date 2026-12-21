@@ -36,9 +36,10 @@ function qualityOnly(search: string): string {
   return q === null ? '' : `?${new URLSearchParams({ quality: q }).toString()}`;
 }
 
-/** System → Karte: Galaxie-Seite (Stufe Galaxie); nur `quality` wird übernommen */
-export function galaxyPageHref(search: string): string {
-  return `galaxy.html${qualityOnly(search)}`;
+/** System → Karte (nur `quality` wird übernommen): mit `focus` (System-id oder `sun`) Stufe Sonnenumgebung, sonst Stufe Galaxie */
+export function galaxyPageHref(search: string, focus: string | null = null): string {
+  const q = qualityOnly(search);
+  return `galaxy.html${focus ? galaxySearch({ level: 'near', focus, real: false }, q) : q}`;
 }
 
 /** Karte → System: `index.html?system=<id>` (Sonne = `null` → ohne `system`); nur `quality` wird übernommen */
