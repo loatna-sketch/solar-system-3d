@@ -1,4 +1,5 @@
 import type { ExoSystem } from '../data/exoplanets';
+import type { Landmark } from '../data/landmarks';
 import { equatorialToGalactic, galacticCartesian } from '../sim/galactic';
 import { parsecToLightYears } from '../sim/exoplanet';
 import { formatLightYears } from '../ui/format';
@@ -71,6 +72,27 @@ export function nearMarkers(systems: readonly ExoSystem[], search: string): Near
     });
   }
   return out;
+}
+
+export interface NearLandmark {
+  id: string;
+  /** „Sirius · 8,6 Lj“, bei unsicherer Parallaxe „Deneb · ≈ 1400 Lj“ */
+  label: string;
+  direction: Vec3;
+  distanceLy: number;
+}
+
+/** Orientierungspunkte (M11.6): nicht wählbar, Richtung echt, Abstand wie die Systeme */
+export function nearLandmarks(list: readonly Landmark[]): NearLandmark[] {
+  return list.map((m) => {
+    const { lDeg, bDeg } = equatorialToGalactic(m.raDeg, m.decDeg);
+    return {
+      id: m.id,
+      label: `${m.name} · ${m.uncertain ? '≈ ' : ''}${formatLightYears(m.distancePc)}`,
+      direction: nearDirection(lDeg, bDeg),
+      distanceLy: parsecToLightYears(m.distancePc),
+    };
+  });
 }
 
 /** Ringe in der galaktischen Ebene (Lj) mit Beschriftung */

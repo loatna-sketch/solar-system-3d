@@ -1,0 +1,92 @@
+[
+  {
+    "id": "sirius",
+    "name": "Sirius",
+    "raDeg": 101.287155,
+    "decDeg": -16.716116,
+    "distancePc": 2.6371,
+    "uncertain": false,
+    "source": "Kuratiert (M11.6, SIMBAD nicht erreichbar): Hipparcos, van Leeuwen 2007, Parallaxe 379.21 ± 1.58 mas"
+  },
+  {
+    "id": "vega",
+    "name": "Wega",
+    "raDeg": 279.234735,
+    "decDeg": 38.783689,
+    "distancePc": 7.6787,
+    "uncertain": false,
+    "source": "Kuratiert (M11.6, SIMBAD nicht erreichbar): Hipparcos, van Leeuwen 2007, Parallaxe 130.23 ± 0.36 mas"
+  },
+  {
+    "id": "arcturus",
+    "name": "Arktur",
+    "raDeg": 213.9153,
+    "decDeg": 19.182409,
+    "distancePc": 11.2575,
+    "uncertain": false,
+    "source": "Kuratiert (M11.6, SIMBAD nicht erreichbar): Hipparcos, van Leeuwen 2007, Parallaxe 88.83 ± 0.54 mas"
+  },
+  {
+    "id": "polaris",
+    "name": "Polaris",
+    "raDeg": 37.954561,
+    "decDeg": 89.264109,
+    "distancePc": 132.626,
+    "uncertain": false,
+    "source": "Kuratiert (M11.6, SIMBAD nicht erreichbar): Hipparcos, van Leeuwen 2007, Parallaxe 7.54 ± 0.11 mas"
+  },
+  {
+    "id": "betelgeuse",
+    "name": "Beteigeuze",
+    "raDeg": 88.792939,
+    "decDeg": 7.407064,
+    "distancePc": 152.6718,
+    "uncertain": true,
+    "source": "Kuratiert (M11.6, SIMBAD nicht erreichbar): Hipparcos, van Leeuwen 2007, Parallaxe 6.55 ± 0.83 mas"
+  },
+  {
+    "id": "rigel",
+    "name": "Rigel",
+    "raDeg": 78.634467,
+    "decDeg": -8.201638,
+    "distancePc": 264.5503,
+    "uncertain": false,
+    "source": "Kuratiert (M11.6, SIMBAD nicht erreichbar): Hipparcos, van Leeuwen 2007, Parallaxe 3.78 ± 0.34 mas"
+  },
+  {
+    "id": "antares",
+    "name": "Antares",
+    "raDeg": 247.351915,
+    "decDeg": -26.432003,
+    "distancePc": 169.7793,
+    "uncertain": true,
+    "source": "Kuratiert (M11.6, SIMBAD nicht erreichbar): Hipparcos, van Leeuwen 2007, Parallaxe 5.89 ± 1.0 mas"
+  },
+  {
+    "id": "deneb",
+    "name": "Deneb",
+    "raDeg": 310.35798,
+    "decDeg": 45.280339,
+    "distancePc": 432.9004,
+    "uncertain": true,
+    "source": "Kuratiert (M11.6, SIMBAD nicht erreichbar): Hipparcos, van Leeuwen 2007, Parallaxe 2.31 ± 0.32 mas"
+  },
+  {
+    "id": "pleiades",
+    "name": "Plejaden (M45)",
+    "raDeg": 56.75,
+    "decDeg": 24.117,
+    "distancePc": 135.9,
+    "uncertain": false,
+    "source": "Position kuratiert (M11.6); Entfernung Gaia Collaboration 2018, A&A 616, A10"
+  },
+  {
+    "id": "orion-nebula",
+    "name": "Orionnebel (M42)",
+    "raDeg": 83.822,
+    "decDeg": -5.391,
+    "distancePc": 388,
+    "uncertain": false,
+    "source": "Position kuratiert (M11.6); Entfernung Kounkel et al. 2017, ApJ 834, 142"
+  }
+]
