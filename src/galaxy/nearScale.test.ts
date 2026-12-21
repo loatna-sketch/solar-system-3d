@@ -52,7 +52,7 @@ describe('nearMarkers', () => {
   });
   it('Proxima bei r ≈ 7,19, alle Systeme mit Position vertreten', () => {
     const p = markers.find((m) => m.id === 'proxima-cen')!;
-    expect(Math.hypot(...p.position)).toBeCloseTo(7.19, 1);
+    expect(Math.abs(Math.hypot(...p.position) - 7.19)).toBeLessThan(0.01); // ADR: ± 0,01
     expect(markers.length).toBe(exoSystems.filter((e) => e.raDeg != null && e.distancePc != null).length);
   });
   it('quality bleibt im Href', () => {

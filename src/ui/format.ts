@@ -1,3 +1,4 @@
+import { parsecToLightYears } from '../sim/exoplanet';
 import { dateToJd, jdToDate } from '../sim/time';
 
 const pad = (n: number, width = 2) => String(n).padStart(width, '0');
@@ -32,3 +33,24 @@ export function parseDateInput(value: string): number | null {
 
 /** Massefaktor mit deutschem Komma: 0,1 → „0,1“, 10 → „10“ */
 export const formatFactor = (k: number): string => String(k).replace('.', ',');
+
+const NBSP = ' ';
+
+/** Auf `digits` signifikante Stellen, deutsches Komma, Tausender per Leerzeichen (ohne Locale-Abhängigkeit) */
+export function formatSig(x: number, digits = 3): string {
+  if (!Number.isFinite(x)) return '–';
+  if (x === 0) return '0';
+  x = Number(x.toPrecision(digits)); // zuerst runden: ein Übertrag (0,99996 → 1) ändert die Größenordnung
+  const mag = Math.floor(Math.log10(Math.abs(x)));
+  const decimals = Math.max(0, digits - 1 - mag);
+  const step = 10 ** (mag - digits + 1);
+  const rounded = decimals > 0 ? Number(x.toFixed(Math.min(decimals, 20))) : Math.round(x / step) * step;
+  const [int, frac] = Math.abs(rounded).toFixed(Math.min(decimals, 20)).split('.');
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
+  return `${rounded < 0 ? '-' : ''}${grouped}${frac ? `,${frac}` : ''}`;
+}
+
+/** Entfernung in Lichtjahren: „40,7 Lj“ */
+export function formatLightYears(pc: number): string {
+  return `${formatSig(parsecToLightYears(pc))} Lj`;
+}

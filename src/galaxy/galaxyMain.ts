@@ -192,10 +192,11 @@ addLabel(nearGroup, '→ Galaktisches Zentrum', new Vector3(NEAR_FIT_RADIUS - 2,
 // Stufenwechsel (Flug 1,2 s + Überblendung 0,6 s; reduced motion: sofort)
 const reduceMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FLY_MS = 1200;
-const FADE_MS = 300;
+const FADE_MS = 300; // = CSS-Transition
+const FADE_WAIT_MS = FADE_MS + 50;
 const SUN_FLY_DISTANCE = 0.6;
 const NEAR_TILT = (35 * Math.PI) / 180;
-const GALAXY_LIMITS = { min: 1, max: 120 };
+const GALAXY_LIMITS = { min: 0.5, max: 120 }; // < SUN_FLY_DISTANCE, sonst klemmt OrbitControls den Flug
 const NEAR_LIMITS = { min: 2, max: 300 };
 const galaxyStart = camera.position.clone();
 const fade = document.getElementById('galaxy-fade')!;
@@ -232,10 +233,10 @@ function fly(to: Vector3, toTarget: Vector3): Promise<void> {
 }
 async function crossfade(change: () => void): Promise<void> {
   fade.style.opacity = '1';
-  await wait(FADE_MS);
+  await wait(FADE_WAIT_MS);
   change();
   fade.style.opacity = '0';
-  await wait(FADE_MS);
+  await wait(FADE_WAIT_MS);
 }
 
 async function goNear(focus: string | null = null): Promise<void> {
@@ -280,7 +281,7 @@ async function goGalaxy(): Promise<void> {
   busy = false;
 }
 
-levelButton.addEventListener('click', () => void (level === 'near' ? goGalaxy() : goNear()));
+levelButton.addEventListener('click', () => void (level === 'near' ? goGalaxy() : goNear(state.focus)));
 sunLabel.element.addEventListener('click', () => void goNear());
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') void goGalaxy();
@@ -309,7 +310,7 @@ renderer.domElement.addEventListener('click', (e) => {
 
 // Start je nach URL (ohne Animation)
 if (state.level === 'near') {
-  const c = nearCamera(state.focus, (Math.PI * 3) / 2);
+  const c = nearCamera(state.focus, Math.PI);
   camera.position.copy(c.position);
   controls.target.copy(c.target);
   setStage('near', state.focus);

@@ -3,7 +3,8 @@ import type { Vec3 } from '../sim/kepler';
 import { AU_KM } from '../scale';
 import type { ExoSystem } from '../data/exoplanets';
 import { bodies as solarBodies } from '../data/bodies';
-import { equilibriumTempK, insolationEarth, parsecToLightYears, planetType, resolvePlanets, starLuminositySun, type PlanetType } from '../sim/exoplanet';
+import { formatLightYears, formatSig } from './format';
+import { equilibriumTempK, insolationEarth, planetType, resolvePlanets, starLuminositySun, type PlanetType } from '../sim/exoplanet';
 import { jdToDate } from '../sim/time';
 import { TAIL_MAX_AU, tailLengthAu } from '../sim/comet';
 import { el } from './dom';
@@ -21,22 +22,6 @@ export interface AsteroidInfo {
   num: number;
   name: string;
   H: number;
-}
-
-const NBSP = ' ';
-
-/** Auf `digits` signifikante Stellen, deutsches Komma, Tausender per Leerzeichen (ohne Locale-Abhängigkeit) */
-export function formatSig(x: number, digits = 3): string {
-  if (!Number.isFinite(x)) return '–';
-  if (x === 0) return '0';
-  x = Number(x.toPrecision(digits)); // zuerst runden: ein Übertrag (0,99996 → 1) ändert die Größenordnung
-  const mag = Math.floor(Math.log10(Math.abs(x)));
-  const decimals = Math.max(0, digits - 1 - mag);
-  const step = 10 ** (mag - digits + 1);
-  const rounded = decimals > 0 ? Number(x.toFixed(Math.min(decimals, 20))) : Math.round(x / step) * step;
-  const [int, frac] = Math.abs(rounded).toFixed(Math.min(decimals, 20)).split('.');
-  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
-  return `${rounded < 0 ? '-' : ''}${grouped}${frac ? `,${frac}` : ''}`;
 }
 
 /** Raumsonde im Fokus (ADR 0005, M8.3); Zahlen und Begegnungen kommen fertig aus `main.ts` */
@@ -202,11 +187,6 @@ export function formatYear(days: number): string {
   return days >= 730.5 ? `${formatSig(days / 365.25)} Jahre` : `${formatSig(days)} Tage`;
 }
 
-/** Entfernung in Lichtjahren: „40,7 Lj“ */
-export function formatLightYears(pc: number): string {
-  return `${formatSig(parsecToLightYears(pc))} Lj`;
-}
-
 /**
  * Zeilen des Info-Panels im Exosystem (ADR 0006, M9.3). Stern: Typ, Radius, Masse, T_eff, Leuchtkraft, Entfernung.
  * Planet: Typ, Radius, Masse, Jahr, Entfernung Stern, Halbachse (+ % der Merkurbahn), Einstrahlung, T_eq, i; Defaults „(geschätzt)“.
@@ -339,3 +319,5 @@ export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => 
     },
   };
 }
+
+export { formatLightYears, formatSig };

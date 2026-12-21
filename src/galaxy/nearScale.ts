@@ -1,7 +1,7 @@
 import type { ExoSystem } from '../data/exoplanets';
 import { equatorialToGalactic, galacticCartesian } from '../sim/galactic';
 import { parsecToLightYears } from '../sim/exoplanet';
-import { formatLightYears } from '../ui/infoPanel';
+import { formatLightYears } from '../ui/format';
 import { systemPageHref } from './galaxyUrl';
 
 /** Sonnenumgebung (ADR 0008, M11.4): Richtung echt, Abstand logarithmisch komprimiert; rein, ohne Three.js */
