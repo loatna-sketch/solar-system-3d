@@ -63,3 +63,8 @@ MIT-Lizenz, © 2013 Sonia Keys, © 2016 commenthol. Die Tabellen wurden per Skri
 `milky-way.webp`: Spitzer-Illustration „The Milky Way Galaxy“ (ssc2008-10a, JPL Photojournal PIA10748, unbeschriftete Fassung), Credit: **NASA/JPL-Caltech/R. Hurt (SSC/Caltech)**.
 Künstlerische Darstellung auf Grundlage von Modellen, keine Messung. Nutzung nach der JPL-Bildrichtlinie frei, Namensnennung erforderlich;
 auf 2048 × 2048 skaliert und als WebP (q 82) gespeichert (`scripts/convert-textures.py`).
+
+## Orientierungspunkte (Galaxiekarte)
+
+`src/data/landmarks.json` (keine Textur): Parallaxen der Hipparcos-Neureduktion (van Leeuwen 2007, A&A 474, 653), Plejaden nach Gaia Collaboration 2018 (A&A 616, A10),
+Orionnebel nach Kounkel et al. 2017 (ApJ 834, 142); von Hand kuratiert.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { equatorialToGalactic } from '../sim/galactic';
 import { parsecToLightYears } from '../sim/exoplanet';
+import { fromParallax } from '../sim/parallax';
 import { nearLandmarks } from '../galaxy/nearScale';
 import { landmarks } from './landmarks';
 
@@ -13,6 +14,16 @@ describe('landmarks.json', () => {
     for (const m of landmarks) {
       for (const v of [m.raDeg, m.decDeg, m.distancePc]) expect(Number.isFinite(v)).toBe(true);
       expect(m.distancePc).toBeGreaterThan(0);
+    }
+  });
+  it('Entfernung und „≈“ passen zur Parallaxe in `source`', () => {
+    const stars = landmarks.filter((m) => m.source.includes('Parallaxe '));
+    expect(stars).toHaveLength(8);
+    for (const m of stars) {
+      const [, plx, err] = /Parallaxe ([\d.]+) ± ([\d.]+) mas/.exec(m.source)!;
+      const d = fromParallax(Number(plx), Number(err))!;
+      expect(Math.abs(m.distancePc / d.distancePc - 1)).toBeLessThan(1e-4);
+      expect(m.uncertain).toBe(d.uncertain);
     }
   });
   it('Plejaden 444 Lj ± 1 %, Sirius 8,6 Lj ± 2 %', () => {

@@ -1,6 +1,6 @@
 import raw from './landmarks.json';
 
-/** Orientierungspunkt der Galaxiekarte (ADR 0008, M11.6); geholt mit scripts/fetch-landmarks.mjs */
+/** Orientierungspunkt der Galaxiekarte (ADR 0008, M11.6); von Hand kuratiert; neu holen mit scripts/fetch-landmarks.mjs */
 export interface Landmark {
   id: string;
   name: string;

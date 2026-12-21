@@ -411,21 +411,27 @@ function resize(): void {
 window.addEventListener('resize', resize);
 resize();
 
+// einmal angelegt, je Frame nur überschrieben
+const declutterPoint = new Vector3();
+const declutterRects: LabelRect[] = [];
 /** überlappende Marker-Labels nach Priorität ausblenden (wie im System, ADR 0004) */
 function declutterNearLabels(): void {
   if (level !== 'near') return;
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const v = new Vector3();
-  const rects: LabelRect[] = nearLabels.map((l) => {
-    v.copy(l.object.position).project(camera);
-    // Größe einmal messen; vor dem ersten Rendern ist sie 0 und wird nicht gemerkt
+  nearLabels.forEach((l, i) => {
+    const v = declutterPoint.copy(l.object.position).project(camera);
     const el = l.object.element;
-    const size = l.size ?? { w: el.offsetWidth, h: el.offsetHeight };
-    if (size.w > 0) l.size = size;
-    return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h + l.offsetY, ...size, priority: l.priority, visible: v.z < 1 };
+    // Größe einmal messen; verborgene Labels (display:none) nicht messen (jeder Zugriff erzwänge ein Layout)
+    if (!l.size && el.style.display !== 'none' && el.offsetWidth > 0) l.size = { w: el.offsetWidth, h: el.offsetHeight };
+    const r = (declutterRects[i] ??= { x: 0, y: 0, w: 0, h: 0, priority: l.priority, visible: false });
+    r.x = ((v.x + 1) / 2) * w;
+    r.y = ((1 - v.y) / 2) * h + l.offsetY;
+    r.w = l.size?.w ?? 0;
+    r.h = l.size?.h ?? 0;
+    r.visible = v.z < 1;
   });
-  declutter(rects).forEach((show, i) => (nearLabels[i].object.element.style.visibility = show ? '' : 'hidden'));
+  declutter(declutterRects).forEach((show, i) => (nearLabels[i].object.element.style.visibility = show ? '' : 'hidden'));
 }
 
 let lastFrame = performance.now();

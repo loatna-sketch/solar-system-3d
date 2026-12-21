@@ -23,13 +23,15 @@ const LANDMARKS = [
   ['orion-nebula', 'Orionnebel (M42)', 'M 42', { distancePc: 388, source: 'Kounkel et al. 2017, ApJ 834, 142' }],
 ];
 
-const ids = LANDMARKS.map((l) => `'${l[2]}'`).join(',');
+// SIMBAD füllt Bezeichner mit Leerzeichen auf („M  45“): beide Schreibweisen abfragen
+const ids = LANDMARKS.flatMap((l) => [...new Set([l[2], l[2].replace(/^M (\d\d) ?$/, 'M  $1')])])
+  .map((s) => `'${s}'`)
+  .join(',');
 const adql = `select i.id, b.ra, b.dec, b.plx_value, b.plx_err, b.plx_bibcode from basic as b join ident as i on i.oidref = b.oid where i.id in (${ids})`;
 const res = await fetch(`${TAP}?request=doQuery&lang=adql&format=json&query=${encodeURIComponent(adql)}`);
 if (!res.ok) throw new Error(`TAP ${res.status}`);
 const { metadata, data } = await res.json();
 const columns = metadata.map((m) => m.name);
-// SIMBAD füllt Bezeichner mit Leerzeichen auf („M  45“)
 const normalize = (s) => s.replace(/\s+/g, ' ').trim();
 const rows = new Map(data.map((r) => [normalize(r[columns.indexOf('id')]), Object.fromEntries(columns.map((c, i) => [c, r[i]]))]));
 
