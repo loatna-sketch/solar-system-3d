@@ -1,10 +1,10 @@
-// Raumsonden-Modelle (ADR 0009, M12.2): beim Fokus laden, als Kind des Markers anzeigen.
-import type * as THREE from 'three';
+// Raumsonden-Modelle (ADR 0009): beim Fokus laden, als Kind des Markers anzeigen (M12.2), zur Erde ausrichten (M12.3).
+import * as THREE from 'three';
 
 export interface ModelSpec {
   /** `public/models/<file>.glb` */
   file: string;
-  /** Antennenachse und Rollreferenz im Modell (Ausrichtung: M12.3) */
+  /** Antennenachse und Rollreferenz im Modell (nicht parallel zueinander) */
   antenna: readonly [number, number, number];
   rollRef: readonly [number, number, number];
   /** Größter Abstand eines Vertex vom Modellursprung (Modelleinheit ≈ m) */
@@ -34,6 +34,45 @@ export const MODEL_VISIBLE_RADII = 60;
 export const MODEL_LABEL_RADII = 0.7;
 export const MODEL_FIT_MARGIN = 0.9;
 export const MODEL_FIT_MIN = 0.01;
+/** Huygens hängt bis zu diesem Zeitpunkt an Cassini (2004-12-25 00:00 UTC) */
+export const HUYGENS_SEPARATION_JD = 2453364.5;
+/** Darunter gilt `toEarth` als parallel zu Ekliptik-Nord (|Kreuzprodukt| der Einheitsvektoren) */
+const PARALLEL_EPS = 1e-6;
+
+const from = new THREE.Matrix4();
+const to = new THREE.Matrix4();
+const dir = new THREE.Vector3();
+const side = new THREE.Vector3();
+const up = new THREE.Vector3();
+
+/** Orthonormalbasis: erste Achse exakt `dir`, zweite so nah wie möglich an `up` (beide werden überschrieben) */
+function basis(out: THREE.Matrix4): THREE.Matrix4 {
+  dir.normalize();
+  up.addScaledVector(dir, -up.dot(dir)).normalize();
+  return out.makeBasis(dir, up, side.crossVectors(dir, up));
+}
+
+/**
+ * Drehung, die `antenna` exakt auf `toEarth` legt und `rollRef` so nah wie möglich an Szene-+Y (Ekliptik-Nord);
+ * parallel zu +Y gilt +X als Ersatz. Bei `toEarth` = 0 bleibt `out` unverändert.
+ */
+export function antennaQuaternion(
+  antenna: ModelSpec['antenna'],
+  rollRef: ModelSpec['rollRef'],
+  toEarth: THREE.Vector3,
+  out: THREE.Quaternion,
+): THREE.Quaternion {
+  if (toEarth.lengthSq() === 0) return out;
+  dir.set(...antenna);
+  up.set(...rollRef);
+  basis(from);
+  dir.copy(toEarth).normalize();
+  up.set(0, 1, 0);
+  if (side.crossVectors(dir, up).length() < PARALLEL_EPS) up.set(1, 0, 0);
+  basis(to);
+  // erst Modellbasis zurückdrehen (orthonormal: Inverse = Transponierte), dann in die Zielbasis
+  return out.setFromRotationMatrix(to.multiply(from.transpose()));
+}
 
 /**
  * Verkleinerung k: die Reichweite bleibt unter dem Abstand `h` zur Oberfläche des Begegnungskörpers
@@ -93,8 +132,11 @@ export interface ModelCraft {
 export interface CraftModels {
   /** Fokus gewechselt (oder erneut gewählt); `null` = keine Sonde */
   focus(craft: ModelCraft | null): void;
-  /** Pro Frame nach der Kamera: Größe und Sichtbarkeit; `h` siehe `modelFit` */
-  update(cameraPosition: THREE.Vector3, radius: number, h?: number): void;
+  /**
+   * Pro Frame nach der Kamera: Größe, Sichtbarkeit, Antenne zur angezeigten Erde (Szenenposition `earth`)
+   * und Huygens nach `jd`; `h` siehe `modelFit`
+   */
+  update(cameraPosition: THREE.Vector3, radius: number, earth: THREE.Vector3, jd: number, h?: number): void;
 }
 
 export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels {
@@ -102,6 +144,9 @@ export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels
   let current: ModelCraft | null = null;
   /** Modell der fokussierten Sonde, sobald geladen und angehängt */
   let model: THREE.Object3D | null = null;
+  /** Huygens-Knoten von `model` (nur Cassini) */
+  let huygens: THREE.Object3D[] = [];
+  const toEarth = new THREE.Vector3();
 
   const showMarker = (craft: ModelCraft, show: boolean): void => {
     // Nur das Material: `root.visible` würde Label und Modell mit ausblenden
@@ -123,12 +168,16 @@ export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels
         if (!loaded || current !== craft) return; // Fokus inzwischen weg: bleibt nur im Cache
         model = loaded;
         model.visible = false; // bis zum nächsten update()
+        huygens = [];
+        model.traverse((node) => {
+          if (node.name.startsWith('huygens_')) huygens.push(node);
+        });
         craft.root.add(model);
       });
     },
-    update(cameraPosition, radius, h) {
+    update(cameraPosition, radius, earth, jd, h) {
       if (!current || !model) return;
-      const { reachM } = MODEL_SPECS[current.id];
+      const { antenna, rollRef, reachM } = MODEL_SPECS[current.id];
       const distance = cameraPosition.distanceTo(current.root.position);
       const fit = modelFit(radius, reachM, h);
       model.visible = isModelVisible(distance, radius);
@@ -136,6 +185,9 @@ export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels
       showMarker(current, !isModelVisible(distance, radius * fit));
       if (!model.visible) return;
       model.scale.setScalar(modelScale(radius, fit));
+      // Marker und Gruppe sind unrotiert: die lokale Drehung ist die Szenendrehung
+      antennaQuaternion(antenna, rollRef, toEarth.subVectors(earth, current.root.position), model.quaternion);
+      for (const node of huygens) node.visible = jd < HUYGENS_SEPARATION_JD;
       current.label.position.y = MODEL_LABEL_RADII * radius * fit;
     },
   };

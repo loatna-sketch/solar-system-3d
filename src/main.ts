@@ -766,13 +766,13 @@ function updateCraftSystem(): void {
   loadSystemTextures();
 }
 
-/** Nach der Kamera: Modellgröße aus dem Abstand zur Oberfläche des Begegnungskörpers */
+/** Nach der Kamera: Modellgröße (Abstand zur Oberfläche des Begegnungskörpers), Antenne zur Erde, Huygens */
 function updateCraftModel(): void {
   const focused = cameraController.focused;
   if (!focused || !crafts.has(focused.id)) return;
   const planet = focusedSystem ? focusTargets.get(focusedSystem) : undefined;
   const h = planet ? focused.object.position.distanceTo(planet.object.position) - planet.radius : undefined;
-  craftModels.update(camera.position, focused.radius, h);
+  craftModels.update(camera.position, focused.radius, focusTargets.get('earth')!.object.position, clock.jd, h);
 }
 
 function onTimeJump(): void {
