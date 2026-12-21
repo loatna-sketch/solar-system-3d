@@ -29,3 +29,23 @@ describe('Vendor-Chunk (M10.2)', () => {
     expect(b).toBe(a);
   }, 60_000);
 });
+
+describe('Modell-Loader (M12.2)', () => {
+  it('GLTFLoader und Meshopt-Decoder liegen außerhalb des Start-Chunks und werden nicht statisch importiert', async () => {
+    const result = (await build({ logLevel: 'silent', build: { write: false, minify: false } })) as Rolldown.RolldownOutput | Rolldown.RolldownOutput[];
+    const chunks = (Array.isArray(result) ? result : [result]).flatMap((o) => o.output).filter((c) => c.type === 'chunk');
+    // Start-Chunks: beide Einstiege samt allem, was sie statisch importieren
+    const start = new Set<string>();
+    const visit = (name: string) => {
+      if (start.has(name)) return;
+      start.add(name);
+      chunks.find((c) => c.fileName === name)!.imports.forEach(visit);
+    };
+    chunks.filter((c) => c.isEntry).forEach((c) => visit(c.fileName));
+    for (const module of ['loaders/GLTFLoader.js', 'libs/meshopt_decoder.module.js']) {
+      const holder = chunks.filter((c) => c.moduleIds.some((id) => id.endsWith(module)));
+      expect(holder, module).toHaveLength(1);
+      expect(start.has(holder[0].fileName), module).toBe(false);
+    }
+  }, 60_000);
+});

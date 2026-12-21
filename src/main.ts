@@ -32,6 +32,7 @@ import {
   type SpacecraftIndexEntry,
   type SpacecraftScene,
 } from './scene/spacecraft';
+import { createCraftModels } from './scene/spacecraftModel';
 import { createCometTail, type CometTail } from './scene/cometTail';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
@@ -219,6 +220,8 @@ interface CraftRecord {
 }
 const crafts = new Map<string, CraftRecord>();
 const craftTargets = new Map<string, FocusTarget>();
+/** 3D-Modell der fokussierten Sonde (ADR 0009, M12.2), lädt erst beim Fokus */
+const craftModels = createCraftModels();
 /** Elternsystem des Fokus (moonSystem.ts `focusedSystemId`); nur dessen Monde zeigen Label und Bahnlinie */
 let focusedSystem: string | null = null;
 const positions = new Map<string, Vec3>();
@@ -738,6 +741,7 @@ function select(requested: string | null): void {
     }
     updateSpacecraft();
   }
+  craftModels.focus((craft && spacecraft?.crafts.find((c) => c.id === id)) || null);
   const target = id ? (focusTargets.get(id) ?? craftTargets.get(id)) : undefined;
   if (target) cameraController.focus(target);
   else cameraController.overview();
@@ -760,6 +764,15 @@ function updateCraftSystem(): void {
   if (system === focusedSystem) return;
   focusedSystem = system;
   loadSystemTextures();
+}
+
+/** Nach der Kamera: Modellgröße aus dem Abstand zur Oberfläche des Begegnungskörpers */
+function updateCraftModel(): void {
+  const focused = cameraController.focused;
+  if (!focused || !crafts.has(focused.id)) return;
+  const planet = focusedSystem ? focusTargets.get(focusedSystem) : undefined;
+  const h = planet ? focused.object.position.distanceTo(planet.object.position) - planet.radius : undefined;
+  craftModels.update(camera.position, focused.radius, h);
 }
 
 function onTimeJump(): void {
@@ -1098,6 +1111,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   if (sandbox.active) updateSandboxInfo();
   else updateInfoPanel();
   updateMoons();
+  updateCraftModel();
   updateLabelVisibility();
   postProcessing.render();
   labelRenderer.render(scene, camera);
