@@ -9,6 +9,7 @@ import {
   LineSegments,
   LineLoop,
   Mesh,
+  Object3D,
   MeshBasicMaterial,
   PerspectiveCamera,
   Points,
@@ -26,7 +27,8 @@ import { DISC_UVS, IMAGE_SIZE, R0_KPC, discCorners, pixelToScene } from './galax
 import { mulberry32, sampleBar, sampleDisk, type PointCloud } from './galaxyModel';
 import { exoSystems } from '../data/exoplanets';
 import { galaxySearch, parseGalaxyState, systemPageHref, type GalaxyLevel } from './galaxyUrl';
-import { NEAR_RINGS_LY, nearMarkers, nearRadius } from './nearScale';
+import { NEAR_RINGS_LY, nearMarkers, nearRadiusAt } from './nearScale';
+import { createScaleTransition, stepTransition, toggleTarget, transitionValue } from '../scaleTransition';
 
 /** Galaxiekarte, Stufe Galaxie (ADR 0008, M11.2): 1 Szeneeinheit = 1 kpc, Szene (x, y, z) = (galaktisch x, z, −y), Sonne bei (−R0, 0, 0) */
 const container = document.getElementById('app')!;
@@ -160,32 +162,60 @@ const NEAR_COLOR_SUN = 0xffe08a;
 const NEAR_COLOR_EXO = 0xffcc66;
 const nearMarkerList = nearMarkers(exoSystems, window.location.search);
 const state = parseGalaxyState(window.location.search, exoSystems.map((e) => e.id));
-const nearTargets = new Map<string, { position: Vector3; href: string }>();
+interface NearTarget {
+  position: Vector3;
+  href: string;
+  direction: Vector3;
+  distanceLy: number;
+  objects: Object3D[];
+}
+const nearTargets = new Map<string, NearTarget>();
+const nearRings: { loop: LineLoop; label: CSS2DObject; ly: number }[] = [];
+// Maßstab log ↔ linear (M11.5): t aus der Transition; `scale=real` startet ohne Animation linear
+const scaleTransition = createScaleTransition(2);
+const scaleButton = document.getElementById('galaxy-scale') as HTMLButtonElement;
 const nearGrey = new LineBasicMaterial({ color: 0x8899aa, transparent: true, opacity: 0.35 });
 
-function addNearMarker(id: string, label: string, position: Vector3, color: number, href: string): void {
+function addNearMarker(id: string, label: string, direction: Vector3, distanceLy: number, color: number, href: string): void {
   const focused = state.focus === id;
-  nearGroup.add(
-    new Points(new BufferGeometry().setFromPoints([position]), new PointsMaterial({ color, size: focused ? 12 : 8, sizeAttenuation: false })),
-  );
-  const l = addLabel(nearGroup, label, position, `galaxy-label-link${focused ? ' galaxy-label-focus' : ''}`, 'a');
+  const point = new Points(new BufferGeometry().setFromPoints([new Vector3()]), new PointsMaterial({ color, size: focused ? 12 : 8, sizeAttenuation: false }));
+  nearGroup.add(point);
+  const l = addLabel(nearGroup, label, new Vector3(), `galaxy-label-link${focused ? ' galaxy-label-focus' : ''}`, 'a');
   (l.element as HTMLAnchorElement).href = href;
-  nearTargets.set(id, { position, href });
+  nearTargets.set(id, { position: new Vector3(), href, direction, distanceLy, objects: [point, l] });
 }
-addNearMarker('sun', 'Sonnensystem', new Vector3(), NEAR_COLOR_SUN, systemPageHref(window.location.search, null));
-for (const m of nearMarkerList) addNearMarker(m.id, m.label, new Vector3(...m.position), NEAR_COLOR_EXO, m.href);
+addNearMarker('sun', 'Sonnensystem', new Vector3(), 0, NEAR_COLOR_SUN, systemPageHref(window.location.search, null));
+for (const m of nearMarkerList) addNearMarker(m.id, m.label, new Vector3(...m.direction), m.distanceLy, NEAR_COLOR_EXO, m.href);
 
 for (const ly of NEAR_RINGS_LY) {
-  const r = nearRadius(ly);
+  // Einheitskreis, Radius über scale (Ringe liegen in y = 0)
   const loop = new LineLoop(
     new BufferGeometry().setFromPoints(
-      Array.from({ length: 96 }, (_, i) => new Vector3(Math.cos((i / 96) * 2 * Math.PI) * r, 0, Math.sin((i / 96) * 2 * Math.PI) * r)),
+      Array.from({ length: 96 }, (_, i) => new Vector3(Math.cos((i / 96) * 2 * Math.PI), 0, Math.sin((i / 96) * 2 * Math.PI))),
     ),
     nearGrey,
   );
   nearGroup.add(loop);
-  addLabel(nearGroup, `${ly} Lj`, new Vector3(0, 0, r), 'galaxy-label-ring');
+  nearRings.push({ loop, label: addLabel(nearGroup, `${ly} Lj`, new Vector3(), 'galaxy-label-ring'), ly });
 }
+
+/** Marker, Labels und Ringe auf den Maßstab t setzen */
+function applyNearScale(t: number): void {
+  for (const tg of nearTargets.values()) {
+    tg.position.copy(tg.direction).multiplyScalar(nearRadiusAt(tg.distanceLy, t));
+    for (const o of tg.objects) o.position.copy(tg.position);
+  }
+  for (const r of nearRings) {
+    const radius = nearRadiusAt(r.ly, t);
+    r.loop.scale.setScalar(radius);
+    r.label.position.set(0, 0, radius);
+  }
+}
+if (state.real) {
+  scaleTransition.progress = 1;
+  scaleTransition.target = 1;
+}
+applyNearScale(transitionValue(scaleTransition));
 nearGroup.add(new LineSegments(new BufferGeometry().setFromPoints([new Vector3(), new Vector3(NEAR_FIT_RADIUS - 2, 0, 0)]), nearGrey));
 addLabel(nearGroup, '→ Galaktisches Zentrum', new Vector3(NEAR_FIT_RADIUS - 2, 0, 0), 'galaxy-label-ring');
 
@@ -202,6 +232,7 @@ const galaxyStart = camera.position.clone();
 const fade = document.getElementById('galaxy-fade')!;
 const levelButton = document.getElementById('galaxy-level') as HTMLButtonElement;
 let level: GalaxyLevel = 'galaxy';
+let currentFocus: string | null = null;
 let busy = false;
 let flight: { from: Vector3; fromTarget: Vector3; to: Vector3; toTarget: Vector3; t0: number; done: () => void } | null = null;
 
@@ -217,13 +248,30 @@ function azimuthOf(): number {
 }
 function setStage(next: GalaxyLevel, focus: string | null): void {
   level = next;
+  currentFocus = next === 'near' ? focus : null;
   galaxyGroup.visible = next === 'galaxy';
   nearGroup.visible = next === 'near';
   const lim = next === 'near' ? NEAR_LIMITS : GALAXY_LIMITS;
   controls.minDistance = lim.min;
   controls.maxDistance = lim.max;
   levelButton.textContent = next === 'near' ? 'Zur Galaxie' : 'Sonnenumgebung';
-  history.replaceState(null, '', `${window.location.pathname}${galaxySearch({ level: next, focus: next === 'near' ? focus : null, real: state.real }, window.location.search)}`);
+  scaleButton.hidden = next !== 'near';
+  writeUrl();
+}
+function writeUrl(): void {
+  history.replaceState(null, '', `${window.location.pathname}${galaxySearch({ level, focus: currentFocus, real: state.real }, window.location.search)}`);
+}
+function updateScaleButton(): void {
+  scaleButton.textContent = `Maßstab: ${scaleTransition.target === 1 ? 'linear' : 'log'}`;
+}
+/** M / Button: nur in der Sonnenumgebung; 2 s, bei reduced motion sofort */
+function toggleScale(): void {
+  if (level !== 'near') return;
+  scaleTransition.durationSeconds = reduceMotion() ? 0 : 2;
+  toggleTarget(scaleTransition);
+  state.real = scaleTransition.target === 1;
+  updateScaleButton();
+  writeUrl();
 }
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 function fly(to: Vector3, toTarget: Vector3): Promise<void> {
@@ -283,8 +331,11 @@ async function goGalaxy(): Promise<void> {
 
 levelButton.addEventListener('click', () => void (level === 'near' ? goGalaxy() : goNear(state.focus)));
 sunLabel.element.addEventListener('click', () => void goNear());
+scaleButton.addEventListener('click', toggleScale);
+updateScaleButton();
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') void goGalaxy();
+  else if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) toggleScale();
 });
 
 // Marker anklicken (Label-Links tun dasselbe); Ziehen zählt nicht als Klick
@@ -331,7 +382,11 @@ function resize(): void {
 window.addEventListener('resize', resize);
 resize();
 
+let lastFrame = performance.now();
 renderer.setAnimationLoop(() => {
+  const now = performance.now();
+  if (stepTransition(scaleTransition, (now - lastFrame) / 1000)) applyNearScale(transitionValue(scaleTransition));
+  lastFrame = now;
   if (flight) {
     const k = Math.min(1, (performance.now() - flight.t0) / FLY_MS);
     const e = k * k * (3 - 2 * k);
