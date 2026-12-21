@@ -48,7 +48,7 @@ export function formatDate(jd: number): string {
   return Number.isNaN(d.getTime()) ? '–' : `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
 }
 
-/** Zeilen des Info-Panels einer Sonde: Typ, Start, Entfernung Sonne, Entfernung Erde, Lichtlaufzeit, Geschwindigkeit */
+/** Zeilen des Info-Panels einer Sonde: Typ, Start, Entfernung Sonne, Entfernung Erde, Lichtlaufzeit, Geschwindigkeit, Hinweis zum 3D-Modell (M12.4) */
 export function craftRows(c: CraftInfo): InfoRow[] {
   return [
     { key: 'type', label: 'Typ', value: 'Raumsonde' },
@@ -57,6 +57,7 @@ export function craftRows(c: CraftInfo): InfoRow[] {
     { key: 'earth', label: 'Entfernung Erde', value: formatDistance(c.earthAu) },
     { key: 'light', label: 'Lichtlaufzeit', value: `${formatSig(c.lightHours)} h` },
     { key: 'speed', label: 'Geschwindigkeit', value: `${formatSig(c.speedKmS)} km/s` },
+    { key: 'model', label: '3D-Modell', value: 'NASA (nicht maßstäblich)' },
   ];
 }
 

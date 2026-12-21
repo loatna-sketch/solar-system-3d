@@ -136,6 +136,14 @@ describe('Info-Zeilen einer Raumsonde (M8.3)', () => {
     expect(r.light).toMatch(/^2[23],\d h$/);
     expect(r.speed).toMatch(/^16,9 km\/s$/);
   });
+  it('jede Sonde: letzte Zeile „3D-Modell: NASA (nicht maßstäblich)“ (M12.4)', () => {
+    const index = JSON.parse(readFileSync(new URL('../../public/data/spacecraft/index.json', import.meta.url), 'utf8')) as { spacecraft: { id: string }[] };
+    expect(index.spacecraft).toHaveLength(7);
+    for (const { id } of index.spacecraft) {
+      const last = craftRows({ id, name: id, startJd: 2443392.5, sunAu: 1, earthAu: 1, lightHours: 1, speedKmS: 1, encounters: [] }).at(-1);
+      expect(last).toEqual({ key: 'model', label: '3D-Modell', value: 'NASA (nicht maßstäblich)' });
+    }
+  });
   it('Begegnungszeile: „Jupiter · 05.03.1979 · 349 000 km“', () => {
     expect(encounterLabel('Jupiter', Date.parse('1979-03-05T12:00:00Z') / 86_400_000 + 2440587.5, 348_650)).toBe(`Jupiter · 05.03.1979 · 349${NB}000 km`);
     expect(formatDate(2451545)).toBe('01.01.2000');
