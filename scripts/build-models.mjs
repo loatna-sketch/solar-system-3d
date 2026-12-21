@@ -38,13 +38,16 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 });
 
 /** Transparenter 1-m-Würfel der NASA/VTAD-Modelle: das Netz am Wurzelknoten `_root`. */
-function removeHelperCube(root) {
+function removeHelperCube(root, expected) {
+  let removed = 0;
   for (const node of root.listNodes()) {
     if (node.getName() !== '_root' || !node.getMesh()) continue;
     const mesh = node.getMesh();
     node.setMesh(null);
     mesh.dispose();
+    removed += 1;
   }
+  if (removed !== expected) throw new Error(`Hilfswürfel: ${removed} entfernt, ${expected} erwartet`);
 }
 
 /** Alle Namen weg, damit `join` verbinden darf; die benannten Ausnahmen bleiben (umbenannt). */
@@ -68,7 +71,7 @@ for (const [file, path] of Object.entries(SOURCES)) {
   const document = await io.readBinary(new Uint8Array(await response.arrayBuffer()));
   const root = document.getRoot();
 
-  removeHelperCube(root);
+  removeHelperCube(root, file === 'pioneer' ? 0 : 1);
   renameNodes(root, KEEP_NODES[file] ?? {});
   for (const material of root.listMaterials()) {
     material.setMetallicFactor(Math.min(material.getMetallicFactor(), MAX_METALLIC));

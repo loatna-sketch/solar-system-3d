@@ -94,14 +94,14 @@ Details, Plan-Status und automatische Läufe: [docs/ROADMAP.md](docs/ROADMAP.md)
 - [x] M10 Teilen-Link, Kometen, Mondtheorie, Ereignis-Liste (Finsternisse, Oppositionen, Konjunktionen), schnellere Texturen (ADR 0007)
 - [x] M11 Galaxiekarte: Milchstraße (künstlerische Darstellung) und Sonnenumgebung mit den Exosystemen und Orientierungspunkten (ADR 0008)
 
-## Lizenz der Texturen
-
-Raumsonden-Modelle (`public/models/`): NASA / NASA VTAD, nach den [NASA Images and Media Usage Guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/), siehe `public/textures/ATTRIBUTION.md`.
+## Lizenz der Texturen und Modelle
 
 Texturen von [Solar System Scope](https://www.solarsystemscope.com/textures/),
 lizenziert unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) – siehe `public/textures/ATTRIBUTION.md`.
 Galaxiekarte: Milchstraßen-Illustration NASA/JPL-Caltech/R. Hurt (SSC/Caltech), künstlerische Darstellung (Credit-Pflicht, siehe ATTRIBUTION).
 Mond-Texturen (`usgs_*`): gemeinfreie Globalmosaike des [USGS Astrogeology Science Center](https://planetarymaps.usgs.gov/) aus NASA/DLR-Missionsdaten.
+
+Raumsonden-Modelle (`public/models/`): NASA / NASA VTAD, nach den [NASA Images and Media Usage Guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/), siehe `public/textures/ATTRIBUTION.md`.
 
 ## Orientierungspunkte
 
