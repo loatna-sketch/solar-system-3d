@@ -38,3 +38,6 @@ export function discCorners(): [number, number, number][] {
   const s = IMAGE_SIZE;
   return [pixelToScene(0, 0), pixelToScene(s, 0), pixelToScene(s, s), pixelToScene(0, s)];
 }
+
+/** UVs passend zu `discCorners()` (Textur-v nach oben, Bildpixel y nach unten) */
+export const DISC_UVS: readonly number[] = [0, 1, 1, 1, 1, 0, 0, 0];

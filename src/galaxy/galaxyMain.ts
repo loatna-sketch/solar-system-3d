@@ -20,7 +20,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import '../style.css';
-import { R0_KPC, discCorners } from './galaxyFit';
+import { DISC_UVS, R0_KPC, discCorners } from './galaxyFit';
 import { systemPageHref } from './galaxyUrl';
 
 /** Galaxiekarte, Stufe Galaxie (ADR 0008, M11.2): 1 Szeneeinheit = 1 kpc, Szene (x, y, z) = (galaktisch x, z, −y), Sonne bei (−R0, 0, 0) */
@@ -58,7 +58,7 @@ controls.update();
 const corners = discCorners();
 const geometry = new BufferGeometry();
 geometry.setAttribute('position', new Float32BufferAttribute(corners.flat(), 3));
-geometry.setAttribute('uv', new Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+geometry.setAttribute('uv', new Float32BufferAttribute([...DISC_UVS], 2));
 geometry.setIndex([0, 2, 1, 0, 3, 2]);
 const texture = new TextureLoader().load(`${import.meta.env.BASE_URL}textures/milky-way.webp`);
 texture.colorSpace = SRGBColorSpace;
