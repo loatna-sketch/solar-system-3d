@@ -480,6 +480,43 @@ body {
   text-align: right;
   max-width: 60vw;
 }
+#galaxy-fade {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+  z-index: 5;
+}
+#galaxy-level {
+  background: rgb(255 255 255 / 0.1);
+  color: #e8eef5;
+  border: 1px solid #556;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.galaxy-label-link {
+  pointer-events: auto;
+  cursor: pointer;
+  text-decoration: none;
+  color: #ffcc66;
+}
+button.galaxy-label-link {
+  background: none;
+  border: 0;
+  font: inherit;
+}
+.galaxy-label-focus {
+  font-weight: 700;
+}
+.galaxy-label-ring {
+  color: #8899aa;
+  font-size: 11px;
+}
 .galaxy-label-sun {
   color: #ffe08a;
   font-weight: 600;

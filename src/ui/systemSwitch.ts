@@ -31,7 +31,7 @@ export function createSystemSwitch(
   select.add(new Option(SOLAR_LABEL, '', false, current === null));
   for (const s of systems) select.add(new Option(s.name, s.id, false, s.id === current?.id));
   select.addEventListener('change', () => navigate(systemHref(window.location.pathname, window.location.search, select.value || null)));
-  const map = el('a', { id: 'galaxy-link', href: galaxyPageHref(window.location.search), textContent: 'Galaxiekarte', title: 'Lage der Systeme in der Milchstraße' });
+  const map = el('a', { id: 'galaxy-link', href: galaxyPageHref(window.location.search, current?.id ?? 'sun'), textContent: 'Galaxiekarte', title: 'Lage der Systeme in der Milchstraße' });
   const row = el('div', { id: 'system-row' });
   row.append(select, map);
   panel.prepend(row);
