@@ -1,4 +1,4 @@
-// Raumsonden-Modelle (ADR 0009): beim Fokus laden, als Kind des Markers anzeigen (M12.2), zur Erde ausrichten (M12.3).
+// Raumsonden-Modelle (ADR 0009): beim Fokus laden, als Kind des Markers anzeigen (M12.2), zur Erde ausrichten (M12.3), Eigenleuchten (M12.4).
 import * as THREE from 'three';
 
 export interface ModelSpec {
@@ -36,6 +36,8 @@ export const MODEL_FIT_MARGIN = 0.9;
 export const MODEL_FIT_MIN = 0.01;
 /** Huygens hängt bis zu diesem Zeitpunkt an Cassini (2004-12-25 00:00 UTC) */
 export const HUYGENS_SEPARATION_JD = 2453364.5;
+/** Eigenleuchten als Anteil der Materialfarbe, damit die Schattenseite erkennbar bleibt (ADR 0009) */
+export const MODEL_GLOW = 0.08;
 /** Darunter gilt `toEarth` als parallel zu Ekliptik-Nord (|Kreuzprodukt| der Einheitsvektoren) */
 const PARALLEL_EPS = 1e-6;
 
@@ -93,6 +95,20 @@ export function isModelVisible(cameraDistance: number, radius: number): boolean 
   return cameraDistance < MODEL_VISIBLE_RADII * radius;
 }
 
+/** Eigenleuchten nur am Modell: jedes PBR-Material strahlt `MODEL_GLOW` seiner Farbe bzw. Textur selbst ab */
+export function applySelfGlow(model: THREE.Object3D): THREE.Object3D {
+  model.traverse((node) => {
+    const { material } = node as THREE.Mesh;
+    for (const m of material ? [material].flat() : []) {
+      if (!(m instanceof THREE.MeshStandardMaterial)) continue;
+      m.emissiveMap = m.map;
+      m.emissive.copy(m.color);
+      m.emissiveIntensity = MODEL_GLOW;
+    }
+  });
+  return model;
+}
+
 export type ModelLoader = (file: string) => Promise<THREE.Object3D>;
 
 /** Loader und Decoder kommen erst hier per `import()` (eigener Chunk, ADR 0009) */
@@ -140,7 +156,7 @@ export interface CraftModels {
 }
 
 export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels {
-  const get = createModelCache(load);
+  const get = createModelCache(async (file) => applySelfGlow(await load(file)));
   let current: ModelCraft | null = null;
   /** Modell der fokussierten Sonde, sobald geladen und angehängt */
   let model: THREE.Object3D | null = null;

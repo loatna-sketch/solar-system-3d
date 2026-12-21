@@ -101,6 +101,8 @@ R = `sceneRadius(CRAFT_FOCUS_RADIUS_KM)` (ADR 0005). Fokus, Flugabstand (6 R), Z
 - Info-Zeile bei Sonden: „3D-Modell“ / „NASA (nicht maßstäblich)“.
 - Look-Card mit Screenshots aller fünf Modelle: Sonnen- und Schattenseite, komprimiert und real. Ohne neuen Plan änderbar: Eigenleuchten 0–0,2,
   Metallic-Deckel 0–0,6 (Assets neu bauen), Bezugslänge 3–6 m.
+- **Umgesetzt in M12.4:** `applySelfGlow` beim Laden (einmal je Datei). Screenshots: `docs/screenshots/m12-4-compressed.png`, `m12-4-real.png`
+  (Kameraabstand 9 R), `m12-4-info.png`.
 
 ## Inkremente
 

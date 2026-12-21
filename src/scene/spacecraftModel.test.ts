@@ -6,7 +6,7 @@ import { COMPRESSED, REAL, sceneRadius, toScene } from '../scale';
 import { heliocentricPositions } from '../sim/system';
 import { trackCoverage, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
 import { CRAFT_FOCUS_RADIUS_KM, markerScenePosition } from './spacecraft';
-import { antennaQuaternion, createCraftModels, createModelCache, HUYGENS_SEPARATION_JD, isModelVisible, MODEL_FIT_MIN, MODEL_SPECS, modelFit, modelScale, type ModelCraft } from './spacecraftModel';
+import { antennaQuaternion, applySelfGlow, createCraftModels, createModelCache, HUYGENS_SEPARATION_JD, isModelVisible, MODEL_FIT_MIN, MODEL_GLOW, MODEL_SPECS, modelFit, modelScale, type ModelCraft } from './spacecraftModel';
 
 const DATA = new URL('../../public/data/spacecraft/', import.meta.url);
 const read = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, DATA), 'utf8')) as T;
@@ -88,6 +88,36 @@ describe('createModelCache', () => {
     expect(await get('juno')).not.toBeNull();
     await get('juno');
     expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Eigenleuchten', () => {
+  const mesh = (material: THREE.Material | THREE.Material[]) => new THREE.Mesh(new THREE.BufferGeometry(), material);
+
+  it('mit Textur: emissiveMap = map; ohne Textur: Materialfarbe', () => {
+    const map = new THREE.Texture();
+    const textured = new THREE.MeshStandardMaterial({ map });
+    const plain = new THREE.MeshStandardMaterial({ color: 0xffa814 });
+    const second = new THREE.MeshStandardMaterial({ color: 0x808080 });
+    const group = new THREE.Group();
+    group.add(mesh(textured), mesh([plain, second]));
+    applySelfGlow(group);
+    expect(textured.emissiveMap).toBe(map);
+    expect(textured.emissive.getHex()).toBe(0xffffff);
+    expect(plain.emissiveMap).toBeNull();
+    expect(plain.emissive.getHex()).toBe(0xffa814);
+    expect(second.emissive.getHex()).toBe(0x808080);
+    for (const m of [textured, plain, second]) expect(m.emissiveIntensity).toBe(MODEL_GLOW);
+    expect(MODEL_GLOW).toBe(0.08);
+  });
+
+  it('wirkt auf das geladene Modell', async () => {
+    const material = new THREE.MeshStandardMaterial({ color: 0x336699 });
+    const models = createCraftModels(() => Promise.resolve(new THREE.Group().add(mesh(material))));
+    models.focus(craft('juno'));
+    await flush();
+    expect(material.emissive.getHex()).toBe(0x336699);
+    expect(material.emissiveIntensity).toBe(MODEL_GLOW);
   });
 });
 
