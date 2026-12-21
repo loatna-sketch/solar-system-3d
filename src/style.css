@@ -489,7 +489,8 @@ body {
   transition: opacity 0.3s;
   z-index: 5;
 }
-#galaxy-level {
+#galaxy-level,
+#galaxy-scale {
   background: rgb(255 255 255 / 0.1);
   color: #e8eef5;
   border: 1px solid #556;
@@ -532,4 +533,8 @@ button.galaxy-label-link {
 #galaxy-link {
   font-size: 12px;
   color: #9cd3ff;
+}
+
+#galaxy-scale[hidden] {
+  display: none;
 }

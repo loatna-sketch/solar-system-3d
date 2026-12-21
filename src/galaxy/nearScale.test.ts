@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exoSystems } from '../data/exoplanets';
 import { equatorialToGalactic, galacticCartesian } from '../sim/galactic';
 import { parsecToLightYears } from '../sim/exoplanet';
-import { nearMarkers, nearPosition, nearRadius } from './nearScale';
+import { NEAR_LINEAR_K, nearMarkers, nearPosition, nearRadius, nearRadiusAt, nearRadiusLinear } from './nearScale';
 
 describe('nearRadius', () => {
   it('ADR-Werte', () => {
@@ -57,5 +57,34 @@ describe('nearMarkers', () => {
   });
   it('quality bleibt im Href', () => {
     expect(nearMarkers(exoSystems, '?quality=low&x=1')[0].href).toContain('quality=low');
+  });
+});
+
+describe('Maßstabsüberblendung nearRadiusAt', () => {
+  const ds = [0, 1, 4.24, 40.7, 134.5, 1000, 2767, 3000];
+  it('t = 0 exakt log, t = 1 exakt linear', () => {
+    for (const d of ds) {
+      expect(nearRadiusAt(d, 0)).toBe(nearRadius(d));
+      expect(nearRadiusAt(d, 1)).toBe(nearRadiusLinear(d));
+    }
+  });
+  it('3000 Lj in beiden Maßstäben gleich (34,8)', () => {
+    expect(Math.abs(nearRadiusLinear(3000) - nearRadius(3000))).toBeLessThan(1e-12);
+    expect(nearRadius(3000)).toBeCloseTo(34.8, 1);
+    for (const t of [0, 0.3, 0.5, 1]) expect(Math.abs(nearRadiusAt(3000, t) - nearRadius(3000))).toBeLessThan(1e-12);
+    expect(NEAR_LINEAR_K).toBeCloseTo((10 * Math.log10(3001)) / 3000, 15);
+  });
+  it('monoton in d für t ∈ {0; 0,5; 1}', () => {
+    for (const t of [0, 0.5, 1]) {
+      let prev = -1;
+      for (const d of ds) {
+        const r = nearRadiusAt(d, t);
+        expect(r).toBeGreaterThan(prev);
+        prev = r;
+      }
+    }
+  });
+  it('Mitte ist das Mittel beider Maßstäbe', () => {
+    expect(Math.abs(nearRadiusAt(40.7, 0.5) - (nearRadius(40.7) + nearRadiusLinear(40.7)) / 2)).toBeLessThan(1e-12);
   });
 });

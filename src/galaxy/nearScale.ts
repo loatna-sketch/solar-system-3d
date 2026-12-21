@@ -12,6 +12,27 @@ export function nearRadius(dLy: number): number {
   return 10 * Math.log10(1 + dLy);
 }
 
+/** linearer Maßstab: r = d · k, k so, dass FIT_LY in beiden Maßstäben gleich weit liegt (ADR 0008) */
+export const NEAR_FIT_LY = 3000;
+export const NEAR_LINEAR_K = nearRadius(NEAR_FIT_LY) / NEAR_FIT_LY;
+
+export function nearRadiusLinear(dLy: number): number {
+  return dLy * NEAR_LINEAR_K;
+}
+
+/** Überblendung r(t) = (1 − t) · r_log + t · r_lin, t ∈ [0, 1] (t exakt 0/1 → exakt log/linear) */
+export function nearRadiusAt(dLy: number, t: number): number {
+  if (t <= 0) return nearRadius(dLy);
+  if (t >= 1) return nearRadiusLinear(dLy);
+  return (1 - t) * nearRadius(dLy) + t * nearRadiusLinear(dLy);
+}
+
+/** Einheitsrichtung in der Szene für (l, b): (x, z, −y) */
+export function nearDirection(lDeg: number, bDeg: number): Vec3 {
+  const [x, y, z] = galacticCartesian(lDeg, bDeg, 1);
+  return [x, z, -y];
+}
+
 /** Szeneposition (x, y, z) = (galaktisch x, z, −y) für Richtung (l, b) und Abstand d [Lj] im log-Maßstab; Sonne = Ursprung */
 export function nearPosition(lDeg: number, bDeg: number, dLy: number): Vec3 {
   const [x, y, z] = galacticCartesian(lDeg, bDeg, 1);
@@ -25,6 +46,9 @@ export interface NearMarker {
   /** „TRAPPIST-1 · 40,7 Lj“ */
   label: string;
   position: Vec3;
+  /** Einheitsrichtung (Szene) und Abstand [Lj] für den Maßstabswechsel */
+  direction: Vec3;
+  distanceLy: number;
   /** `index.html?system=<id>` (nur `quality` übernommen) */
   href: string;
 }
@@ -35,11 +59,14 @@ export function nearMarkers(systems: readonly ExoSystem[], search: string): Near
   for (const s of systems) {
     if (s.raDeg == null || s.decDeg == null || s.distancePc == null) continue;
     const { lDeg, bDeg } = equatorialToGalactic(s.raDeg, s.decDeg);
+    const dLy = parsecToLightYears(s.distancePc);
     out.push({
       id: s.id,
       name: s.name,
       label: `${s.name} · ${formatLightYears(s.distancePc)}`,
-      position: nearPosition(lDeg, bDeg, parsecToLightYears(s.distancePc)),
+      position: nearPosition(lDeg, bDeg, dLy),
+      direction: nearDirection(lDeg, bDeg),
+      distanceLy: dLy,
       href: systemPageHref(search, s.id),
     });
   }
