@@ -84,7 +84,7 @@ describe('sampleBar', () => {
     expect(Math.abs((-axis * 180) / Math.PI - BAR_ANGLE_DEG)).toBeLessThan(0.5);
   });
 
-  it('σ längs/quer/Höhe und Farbe', () => {
+  it('σ Höhe und Farbe', () => {
     const n = 60000;
     const { positions, colors } = sampleBar(n, mulberry32(11));
     let sy = 0;

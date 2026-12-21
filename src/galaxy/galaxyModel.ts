@@ -32,7 +32,7 @@ export function gaussian(rng: Rng): number {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
 }
 
-/** Scheibenpunkte ∝ Bildhelligkeit. `rgba`: w·h·4 Bytes (sRGB); `fit` bildet (Pixel x, Pixel y) im w×h-Raster auf die Szeneebene (x, y, z) ab.
+/** Scheibenpunkte ∝ Bildhelligkeit (Gewicht aus sRGB-kodierten Bytes, nicht linearisiert; Alpha ignoriert). `rgba`: w·h·4 Bytes (sRGB); `fit` bildet (Pixel x, Pixel y) im w×h-Raster auf die Szeneebene (x, y, z) ab.
  * Die Höhe (Szene-y) ist Gauß-verteilt (σ_z), die Farbe die Pixelfarbe. Ein Nullbild liefert keine Punkte. */
 export function sampleDisk(
   rgba: Uint8ClampedArray | Uint8Array,
