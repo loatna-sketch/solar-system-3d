@@ -27,7 +27,9 @@ import { DISC_UVS, IMAGE_SIZE, R0_KPC, discCorners, pixelToScene } from './galax
 import { mulberry32, sampleBar, sampleDisk, type PointCloud } from './galaxyModel';
 import { exoSystems } from '../data/exoplanets';
 import { galaxySearch, parseGalaxyState, systemPageHref, type GalaxyLevel } from './galaxyUrl';
-import { NEAR_RINGS_LY, nearMarkers, nearRadiusAt } from './nearScale';
+import { NEAR_RINGS_LY, nearLandmarks, nearMarkers, nearRadiusAt } from './nearScale';
+import { landmarks } from '../data/landmarks';
+import { declutter, type LabelRect } from '../scene/labelLayout';
 import { createScaleTransition, stepTransition, toggleTarget, transitionValue } from '../scaleTransition';
 
 /** Galaxiekarte, Stufe Galaxie (ADR 0008, M11.2): 1 Szeneeinheit = 1 kpc, Szene (x, y, z) = (galaktisch x, z, −y), Sonne bei (−R0, 0, 0) */
@@ -170,6 +172,10 @@ interface NearTarget {
   objects: Object3D[];
 }
 const nearTargets = new Map<string, NearTarget>();
+// Orientierungspunkte (M11.6): wie die Systeme platziert, aber nicht wählbar
+const nearLandmarkTargets: { position: Vector3; direction: Vector3; distanceLy: number; objects: Object3D[] }[] = [];
+// Declutter der Marker-Labels: kleiner = wichtiger (Fokus 0, Sonne 1, Systeme 2, Orientierungspunkte 3)
+const nearLabels: { object: CSS2DObject; priority: number; offsetY: number; size?: { w: number; h: number } }[] = [];
 const nearRings: { loop: LineLoop; label: CSS2DObject; ly: number }[] = [];
 // Maßstab log ↔ linear (M11.5): t aus der Transition; `scale=real` startet ohne Animation linear
 const scaleTransition = createScaleTransition(2);
@@ -183,9 +189,19 @@ function addNearMarker(id: string, label: string, direction: Vector3, distanceLy
   const l = addLabel(nearGroup, label, new Vector3(), `galaxy-label-link${focused ? ' galaxy-label-focus' : ''}`, 'a');
   (l.element as HTMLAnchorElement).href = href;
   nearTargets.set(id, { position: new Vector3(), href, direction, distanceLy, objects: [point, l] });
+  nearLabels.push({ object: l, priority: focused ? 0 : id === 'sun' ? 1 : 2, offsetY: 0 });
 }
 addNearMarker('sun', 'Sonnensystem', new Vector3(), 0, NEAR_COLOR_SUN, systemPageHref(window.location.search, null));
 for (const m of nearMarkerList) addNearMarker(m.id, m.label, new Vector3(...m.direction), m.distanceLy, NEAR_COLOR_EXO, m.href);
+
+const LANDMARK_LABEL_OFFSET = -14; // = margin-top in .galaxy-label-landmark
+for (const m of nearLandmarks(landmarks)) {
+  const point = new Points(new BufferGeometry().setFromPoints([new Vector3()]), new PointsMaterial({ color: 0x8899aa, size: 5, sizeAttenuation: false }));
+  nearGroup.add(point);
+  const l = addLabel(nearGroup, m.label, new Vector3(), 'galaxy-label-landmark');
+  nearLandmarkTargets.push({ position: new Vector3(), direction: new Vector3(...m.direction), distanceLy: m.distanceLy, objects: [point, l] });
+  nearLabels.push({ object: l, priority: 3, offsetY: LANDMARK_LABEL_OFFSET });
+}
 
 for (const ly of NEAR_RINGS_LY) {
   // Einheitskreis, Radius über scale (Ringe liegen in y = 0)
@@ -208,7 +224,7 @@ const nearMinDistance = (t: number): number => NEAR_LIMITS.min + (0.1 - NEAR_LIM
 function applyNearScale(t: number): void {
   const focusTarget = level === 'near' ? nearTargets.get(currentFocus ?? 'sun') : undefined;
   const before = focusTarget?.position.clone();
-  for (const tg of nearTargets.values()) {
+  for (const tg of [...nearTargets.values(), ...nearLandmarkTargets]) {
     tg.position.copy(tg.direction).multiplyScalar(nearRadiusAt(tg.distanceLy, t));
     for (const o of tg.objects) o.position.copy(tg.position);
   }
@@ -395,6 +411,23 @@ function resize(): void {
 window.addEventListener('resize', resize);
 resize();
 
+/** überlappende Marker-Labels nach Priorität ausblenden (wie im System, ADR 0004) */
+function declutterNearLabels(): void {
+  if (level !== 'near') return;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const v = new Vector3();
+  const rects: LabelRect[] = nearLabels.map((l) => {
+    v.copy(l.object.position).project(camera);
+    // Größe einmal messen; vor dem ersten Rendern ist sie 0 und wird nicht gemerkt
+    const el = l.object.element;
+    const size = l.size ?? { w: el.offsetWidth, h: el.offsetHeight };
+    if (size.w > 0) l.size = size;
+    return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h + l.offsetY, ...size, priority: l.priority, visible: v.z < 1 };
+  });
+  declutter(rects).forEach((show, i) => (nearLabels[i].object.element.style.visibility = show ? '' : 'hidden'));
+}
+
 let lastFrame = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now();
@@ -414,4 +447,5 @@ renderer.setAnimationLoop(() => {
   controls.update();
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
+  declutterNearLabels();
 });

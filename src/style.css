@@ -518,6 +518,11 @@ button.galaxy-label-link {
   color: #8899aa;
   font-size: 11px;
 }
+.galaxy-label-landmark {
+  color: #8899aa;
+  font-size: 11px;
+  margin-top: -14px;
+}
 .galaxy-label-sun {
   color: #ffe08a;
   font-weight: 600;
