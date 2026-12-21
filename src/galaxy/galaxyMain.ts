@@ -199,8 +199,15 @@ for (const ly of NEAR_RINGS_LY) {
   nearRings.push({ loop, label: addLabel(nearGroup, `${ly} Lj`, new Vector3(), 'galaxy-label-ring'), ly });
 }
 
+let level: GalaxyLevel = 'galaxy';
+let currentFocus: string | null = null;
+const NEAR_LIMITS = { min: 2, max: 300 };
+/** linear liegen die Nachbarn eng beieinander: Mindestabstand sinkt mit t von 2 auf 0,1 (Near-Plane 0,05) */
+const nearMinDistance = (t: number): number => NEAR_LIMITS.min + (0.1 - NEAR_LIMITS.min) * t;
 /** Marker, Labels und Ringe auf den Maßstab t setzen */
 function applyNearScale(t: number): void {
+  const focusTarget = level === 'near' ? nearTargets.get(currentFocus ?? 'sun') : undefined;
+  const before = focusTarget?.position.clone();
   for (const tg of nearTargets.values()) {
     tg.position.copy(tg.direction).multiplyScalar(nearRadiusAt(tg.distanceLy, t));
     for (const o of tg.objects) o.position.copy(tg.position);
@@ -209,6 +216,15 @@ function applyNearScale(t: number): void {
     const radius = nearRadiusAt(r.ly, t);
     r.loop.scale.setScalar(radius);
     r.label.position.set(0, 0, radius);
+  }
+  if (level === 'near') {
+    controls.minDistance = nearMinDistance(t);
+    if (focusTarget && before) {
+      // Drehpunkt folgt dem Fokus-System
+      const delta = focusTarget.position.clone().sub(before);
+      controls.target.add(delta);
+      camera.position.add(delta);
+    }
   }
 }
 if (state.real) {
@@ -227,12 +243,9 @@ const FADE_WAIT_MS = FADE_MS + 50;
 const SUN_FLY_DISTANCE = 0.6;
 const NEAR_TILT = (35 * Math.PI) / 180;
 const GALAXY_LIMITS = { min: 0.5, max: 120 }; // < SUN_FLY_DISTANCE, sonst klemmt OrbitControls den Flug
-const NEAR_LIMITS = { min: 2, max: 300 };
 const galaxyStart = camera.position.clone();
 const fade = document.getElementById('galaxy-fade')!;
 const levelButton = document.getElementById('galaxy-level') as HTMLButtonElement;
-let level: GalaxyLevel = 'galaxy';
-let currentFocus: string | null = null;
 let busy = false;
 let flight: { from: Vector3; fromTarget: Vector3; to: Vector3; toTarget: Vector3; t0: number; done: () => void } | null = null;
 
@@ -252,7 +265,7 @@ function setStage(next: GalaxyLevel, focus: string | null): void {
   galaxyGroup.visible = next === 'galaxy';
   nearGroup.visible = next === 'near';
   const lim = next === 'near' ? NEAR_LIMITS : GALAXY_LIMITS;
-  controls.minDistance = lim.min;
+  controls.minDistance = next === 'near' ? nearMinDistance(transitionValue(scaleTransition)) : lim.min;
   controls.maxDistance = lim.max;
   levelButton.textContent = next === 'near' ? 'Zur Galaxie' : 'Sonnenumgebung';
   scaleButton.hidden = next !== 'near';
@@ -335,7 +348,7 @@ scaleButton.addEventListener('click', toggleScale);
 updateScaleButton();
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') void goGalaxy();
-  else if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) toggleScale();
+  else if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) toggleScale();
 });
 
 // Marker anklicken (Label-Links tun dasselbe); Ziehen zählt nicht als Klick
