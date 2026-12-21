@@ -73,9 +73,11 @@ R = `sceneRadius(CRAFT_FOCUS_RADIUS_KM)` (ADR 0005). Fokus, Flugabstand (6 R), Z
 - Das Modell ist Kind des Markers (`obj.root`) und damit in Sandbox und außerhalb der Abdeckung automatisch aus. Den Punkt blendet
   `marker.material.visible = false` aus. `root.visible = false` ginge nicht, es würde Label und Modell mit ausblenden.
 - Label: `label.position.y = 0,7 · R · k`, solange das Modell sichtbar ist, sonst 0. `updateLabelVisibility` rechnet `label.position` schon ein.
-- **Skalierung** `modelScale` = R/4 · k mit k = clamp(0,9 · h / (reachM/4 · R), 0,02, 1). h ist der Szenenabstand der Sonde zur Oberfläche des
+- **Skalierung** `modelScale` = R/4 · k mit k = clamp(0,9 · h / (reachM/4 · R), 0,01, 1). h ist der Szenenabstand der Sonde zur Oberfläche des
   Begegnungskörpers; ohne dargestellte Begegnung gilt k = 1. Grund: Komprimiert schnitte Juno Jupiter unterhalb von ≈ 2,5 Jupiterradien. Real greift die
   Grenze praktisch nie. Monde und Ringe zählen nicht (YAGNI).
+  Gemessen in M12.2: Mit Untergrenze 0,02 ragte das Modell an der engsten Annäherung in den Körper (Juno/Jupiter 1,04 · h, Cassini/Venus 1,25 · h),
+  daher 0,01. Der Punkt bleibt zusätzlich zum Modell sichtbar, solange der Kameraabstand ≥ 60 R · k ist; sonst verschwände eine stark verkleinerte Sonde.
 - **Fehler** (Netz, Decoder, WebP): `console.warn`, der Marker bleibt, der nächste Fokus versucht es neu. Wechselt der Fokus während des Ladens, geht das
   Modell nur in den Cache.
 - Bis M12.3 steht das Modell in fester Lage (Identität).
@@ -120,7 +122,7 @@ Reißt ein Wert eine Grenze: Messwert hier eintragen, Grenze bis 2× anheben; da
 | M12.2 | Jede der sieben Sonden-IDs aus `index.json` hat einen Eintrag, die Datei existiert | – |
 | M12.2 | Ohne Fokus kein Ladevorgang; je Datei einmal (Voyager 1 → 2 lädt nicht neu); Fehler → Marker sichtbar, nächster Fokus lädt erneut | – |
 | M12.2 | Sichtbar bei 59 R, nicht bei 61 R; nicht fokussierte Sonde bleibt Marker | – |
-| M12.2 | k = 1 ohne Begegnung; Juno im Perijovium (komprimiert) reachM/4 · R · k < h; k ≥ 0,02 | – |
+| M12.2 | k = 1 ohne Begegnung; Juno im Perijovium (komprimiert) reachM/4 · R · k < h; k ≥ 0,01 | – |
 | M12.2 | Build: `GLTFLoader` in eigenem dynamischem Chunk, von keinem Start-Chunk statisch importiert | – |
 | M12.2 | `measure-start.mjs`: kein `.glb` und kein Loader-Chunk beim Start; three-Chunk gegen heute (gzip) | ≤ +10 KB |
 | M12.3 | Antennenachse · Erdrichtung, alle Modelle, beide Maßstäbe | > 1 − 1e-9 |
