@@ -20,7 +20,8 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import '../style.css';
-import { DISC_UVS, R0_KPC, discCorners } from './galaxyFit';
+import { DISC_UVS, IMAGE_SIZE, R0_KPC, discCorners, pixelToScene } from './galaxyFit';
+import { mulberry32, sampleBar, sampleDisk, type PointCloud } from './galaxyModel';
 import { systemPageHref } from './galaxyUrl';
 
 /** Galaxiekarte, Stufe Galaxie (ADR 0008, M11.2): 1 Szeneeinheit = 1 kpc, Szene (x, y, z) = (galaktisch x, z, −y), Sonne bei (−R0, 0, 0) */
@@ -68,6 +69,42 @@ const disc = new Mesh(
   new MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }),
 );
 scene.add(disc);
+
+// Prozedurale Punkte (M11.3): Scheibe aus der Bildhelligkeit (512²), Bulge/Balken; Modell, keine Messung
+const SAMPLE_SIZE = 512;
+function addPoints(cloud: PointCloud): void {
+  const colors = cloud.colors.slice();
+  const c = new Color();
+  for (let i = 0; i < colors.length; i += 3) {
+    c.setRGB(colors[i], colors[i + 1], colors[i + 2], SRGBColorSpace); // sRGB → linear (Arbeitsfarbraum)
+    colors[i] = c.r;
+    colors[i + 1] = c.g;
+    colors[i + 2] = c.b;
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(cloud.positions, 3));
+  g.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  scene.add(
+    new Points(
+      g,
+      new PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, blending: AdditiveBlending, depthWrite: false, transparent: true }),
+    ),
+  );
+}
+const rng = mulberry32(11);
+addPoints(sampleBar(6000, rng));
+const sampleImage = new Image();
+sampleImage.onload = () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = SAMPLE_SIZE;
+  canvas.height = SAMPLE_SIZE;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(sampleImage, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+  const { data } = ctx.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+  const k = IMAGE_SIZE / SAMPLE_SIZE;
+  addPoints(sampleDisk(data, SAMPLE_SIZE, SAMPLE_SIZE, 40000, rng, (px, py) => pixelToScene(px * k, py * k)));
+};
+sampleImage.src = `${import.meta.env.BASE_URL}textures/milky-way.webp`;
 
 function addLabel(text: string, pos: Vector3, className = ''): CSS2DObject {
   const div = document.createElement('div');
