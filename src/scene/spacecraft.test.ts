@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bodies } from '../data/bodies';
-import { COMPRESSED, REAL, toScene } from '../scale';
+import { COMPRESSED, REAL, sceneRadius, toScene } from '../scale';
 import type { Vec3 } from '../sim/kepler';
 import { heliocentricPositions } from '../sim/system';
 import { spacecraftPosition, trackCoverage, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
@@ -120,14 +120,38 @@ describe('markerScenePosition', () => {
     const helio = markerScenePosition(track, jupiterJd, REAL, planetAt, jupiterFrame(REAL, false))!;
     expect(dist(local, helio)).toBeLessThan(1e-6);
   });
-  it('komprimiert: lokal nur bei sichtbarer Detailstufe, dann nahe am Planeten', () => {
+  it('komprimiert, außerhalb der Kugel: lokal nur bei sichtbarer Detailstufe', () => {
+    const track = tracks.get('voyager1')!;
+    const jd = 2460676.5; // Kreuzflug 2025
+    const p = markerScenePosition(track, jd, COMPRESSED, planetAt, jupiterFrame(COMPRESSED, true))!;
+    expect(dist(p, toScene(spacecraftPosition(track, jd, planetAt)!, COMPRESSED))).toBeLessThan(1e-9);
+  });
+  it('komprimiert: heliozentrisch in der Kugel → Mondgesetz außerhalb, mit und ohne Detailstufe (M12.5)', () => {
     const track = tracks.get('voyager1')!;
     const helio = markerScenePosition(track, jupiterJd, COMPRESSED, planetAt, jupiterFrame(COMPRESSED, false))!;
     const local = markerScenePosition(track, jupiterJd, COMPRESSED, planetAt, jupiterFrame(COMPRESSED, true))!;
     const jupiter = toScene(planetAt('jupiter', jupiterJd), COMPRESSED);
-    expect(dist(helio, jupiter)).toBeLessThan(0.05); // heliozentrisch fast in der Kugel (R ≈ 0,87)
-    expect(dist(local, jupiter)).toBeGreaterThan(0.5); // Mondgesetz: Abstand ≈ 349 000 km → mehrere Radien
-    expect(dist(local, helio)).toBeGreaterThan(0.1);
+    const heliocentric = toScene(spacecraftPosition(track, jupiterJd, planetAt)!, COMPRESSED);
+    expect(dist(heliocentric, jupiter)).toBeLessThan(0.05); // heliozentrisch fast in der Mitte (R ≈ 0,87)
+    expect(dist(local, jupiter)).toBeGreaterThan(sceneRadius(69911, COMPRESSED)); // Mondgesetz: ≈ 349 000 km → mehrere Radien
+    expect(dist(helio, local)).toBeLessThan(1e-6);
+  });
+  it('komprimiert, Cassini um Venus 1998 (M12.5): nie in der Kugel, kein Sprung', () => {
+    const track = tracks.get('cassini')!;
+    const R = sceneRadius(bodies.find((b) => b.id === 'venus')!.radiusKm, COMPRESSED);
+    let previous: Vec3 | null = null;
+    let jumps = 0;
+    // 1998-04-16 bis 05-06 in 6-min-Schritten (Periapsis bewegt sich schnell): Eintritt in die Kugel, Begegnung, Austritt
+    for (let jd = 2450919.5; jd <= 2450939.5; jd += 1 / 240) {
+      const venus = toScene(planetAt('venus', jd), COMPRESSED);
+      const frame = (id: string): PlanetFrame | undefined => (id === 'venus' ? { position: venus, radiusKm: 6052, detail: false } : undefined);
+      const p = markerScenePosition(track, jd, COMPRESSED, planetAt, frame)!;
+      const rel: Vec3 = [p[0] - venus[0], p[1] - venus[1], p[2] - venus[2]];
+      expect(Math.hypot(...rel)).toBeGreaterThan(R * (1 - 1e-3));
+      if (previous && dist(rel, previous) > R) jumps++;
+      previous = rel;
+    }
+    expect(jumps).toBe(0);
   });
   it('Start bei der Erde wird nie lokal dargestellt', () => {
     const track = tracks.get('voyager1')!;

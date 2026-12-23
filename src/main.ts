@@ -43,6 +43,7 @@ import { PICK_RADIUS_COARSE_PX, PICK_RADIUS_PX, createRaycastPick, onPointerClic
 import { createPostProcessing } from './scene/postprocessing';
 import { adaptQuality, forcedLevel, initialQuality, qualitySettings } from './scene/quality';
 import { isLazyTexture, lazyTextureIds } from './scene/lazyTextures';
+import { hidesTarget, setFaded } from './scene/occluderFade';
 import { createTextureSource } from './scene/textures';
 import { createClock, tick } from './sim/clock';
 import {
@@ -450,7 +451,9 @@ function updateLabelVisibility(): void {
   labelEntries.forEach(({ root, label, others, ringsOthers, moon, data, craft, visitor: isVisitor }, i) => {
     // Direkt aus Position und Skalierung (matrixWorld wird erst beim Rendern aktualisiert); root rotiert nicht
     labelAnchor.copy(label.position).multiply(root.scale).add(root.position);
-    const visible = (isVisitor ? sandbox.hasVisitor : !sandbox.active || SANDBOX_IDS.has(data.id)) && (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && (!craft || craft.active) && !isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers);
+    // Die fokussierte Sonde verdeckt nichts: Körper davor sind halbtransparent (M12.5)
+    const clear = craft !== undefined && data.id === focusedId;
+    const visible = (isVisitor ? sandbox.hasVisitor : !sandbox.active || SANDBOX_IDS.has(data.id)) && (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && (!craft || craft.active) && (clear || (!isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers)));
     const rect = labelRects[i];
     rect.visible = visible;
     label.visible = visible;
@@ -650,7 +653,7 @@ if (!exo) void loadSpacecraft().then((data) => {
       jd: encounterJumpJd(e, coverage),
     }));
     crafts.set(entry.id, { entry, track, coverage, encounters });
-    craftTargets.set(entry.id, { id: entry.id, object: obj.root, radius: 0, clearView: true });
+    craftTargets.set(entry.id, { id: entry.id, object: obj.root, radius: 0 });
   });
   applyRadii();
   bodyList.setSpacecraft(data.entries);
@@ -678,9 +681,7 @@ function resolvePendingFocus(found: boolean): void {
 
 // --- Kamera & Auswahl -------------------------------------------------------------------------
 
-const cameraController = new CameraController(camera, controls.target, overviewRadius, undefined, () =>
-  [...focusTargets.values()].map((t) => ({ center: t.object.position, radius: t.radius })),
-);
+const cameraController = new CameraController(camera, controls.target, overviewRadius);
 
 const sun = bodies.find((b) => b.type === 'star')!;
 const sunTarget = focusTargets.get(sun.id)!;
@@ -700,7 +701,6 @@ const infoPanel = createInfoPanel(document.getElementById('info-panel')!, (jd) =
   clock.paused = false;
   timeControls.setSpeed(1 / 24);
   onTimeJump();
-  cameraController.requestClearView();
 });
 createSystemSwitch(document.getElementById('body-panel')!, exo, exoSystems);
 const panels = createPanels(document.getElementById('body-panel')!, document.getElementById('time-controls')!);
@@ -776,6 +776,22 @@ function updateCraftModel(): void {
   const planet = focusedSystem ? focusTargets.get(focusedSystem) : undefined;
   const h = planet ? focused.object.position.distanceTo(planet.object.position) - planet.radius : undefined;
   craftModels.update(camera.position, focused.radius, focusTargets.get('earth')!.object.position, clock.jd, h);
+}
+
+/** Nach der Kamera (M12.5): Körper vor oder um die fokussierte Sonde samt Ringen halbtransparent, alle anderen deckend */
+function updateCraftFade(): void {
+  const focused = cameraController.focused;
+  const craft = focused && crafts.has(focused.id) ? focused : null;
+  for (const { data, root, rings, target } of sceneBodies) {
+    const disc = ringDiscs.get(data.id);
+    const faded =
+      craft !== null &&
+      (hidesTarget(camera.position, craft.object.position, craft.radius / 2, { center: root.position, radius: target.radius }) ||
+        (disc !== undefined && isOccludedByRing(camera.position, craft.object.position, [disc])));
+    const sphere = root.children.find((c): c is THREE.Mesh => c instanceof THREE.Mesh);
+    if (sphere) setFaded(sphere, faded);
+    if (rings) setFaded(rings, faded, true);
+  }
 }
 
 function onTimeJump(): void {
@@ -1107,7 +1123,6 @@ renderer.setAnimationLoop((timeMs: number) => {
   // Während des Flugs nicht: update() würde auf minDistance klemmen und Rest-Damping anwenden
   if (!cameraController.isFlying) controls.update();
   else camera.lookAt(controls.target);
-  cameraController.observe();
 
   timeControls.update();
   eventList.update(clock.jd);
@@ -1116,6 +1131,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   else updateInfoPanel();
   updateMoons();
   updateCraftModel();
+  updateCraftFade();
   updateLabelVisibility();
   postProcessing.render();
   labelRenderer.render(scene, camera);

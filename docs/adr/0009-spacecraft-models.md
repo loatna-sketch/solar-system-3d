@@ -148,3 +148,8 @@ Browser-Check ab M12.2: `?focus=cassini&t=2004-07-01T00:00:00Z` in beiden Maßst
 - **Schau-Rotation:** User-Entscheidung; bei Zeitraffer nicht sinnvoll an die Simulationszeit koppelbar.
 - **Picking auf dem Modell-Mesh:** Das Modell ist nur bei der ohnehin fokussierten Sonde sichtbar.
 - **Laden vom NASA-Host zur Laufzeit:** Abhängigkeit von fremden URLs und CORS, Rohgröße bis 9 MB.
+
+## Nachtrag M12.5: freie Sicht auf die Sonde (User-Entscheidung: Transparenz)
+
+- Bei fokussierter Sonde wird jeder Körper, der die Sicht verstellt oder sie umschließt, auf 25 % Deckkraft gesetzt (Ringe mit); das Label der Sonde bleibt sichtbar. Kriterium: Strecke Kamera → Sonde näher an der Körpermitte als Radius + halber Pseudo-Radius, bzw. Schnitt mit der Ringscheibe (`scene/occluderFade.ts`).
+- Die Kamera wird nicht umgelenkt (verworfen: Ausweich-Drehung – mehr Zustand, überschreibt die Nutzerperspektive, hilft nicht, wenn die Sonde in der Kugel steckt).
