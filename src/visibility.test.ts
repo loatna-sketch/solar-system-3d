@@ -69,6 +69,7 @@ describe('visibility', () => {
     expect(shown('io', set('dwarfs'))).toBe(true);
     expect(shown('charon', set('dwarfs'))).toBe(false);
     expect(shown('pluto', set('dwarfs'))).toBe(false);
+    expect(shown('charon', set('dwarfs'), 'pluto')).toBe(false); // Pluto im Fokus erscheint allein
   });
 
   it('isShown: Charon im Fokus zeigt Pluto, aber nicht die übrigen Plutomonde', () => {

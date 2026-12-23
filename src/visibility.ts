@@ -52,7 +52,7 @@ type GroupedBody = Pick<BodyData, 'id' | 'type' | 'parent'>;
  * Sichtbarkeit eines Körpers. `reveal` (Fokus, Fokussystem, Ereignis-Zusatz) hebt die Gruppen auf.
  * `parent` ist der Elternkörper eines Mondes: Monde von Zwergplaneten gehören auch zu `dwarfs` (sonst schwebte Charon ohne Pluto).
  */
-export function isShown(body: GroupedBody, hidden: HiddenGroups, reveal: ReadonlySet<string>, parent?: GroupedBody): boolean {
+export function isShown(body: GroupedBody, hidden: HiddenGroups, reveal: ReadonlySet<string>, parent: GroupedBody | undefined): boolean {
   if (reveal.has(body.id)) return true;
   if (body.parent !== undefined && hidden.has('moons')) return false;
   if ((body.type === 'dwarf' || parent?.type === 'dwarf') && hidden.has('dwarfs')) return false;
