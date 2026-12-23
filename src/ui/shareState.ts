@@ -1,5 +1,6 @@
 import { parseAsteroidId } from '../sim/belt';
 import { dateToJd, jdToDate } from '../sim/time';
+import { formatHide, parseHide, type HiddenGroups } from '../visibility';
 
 /** Geschwindigkeits-Presets der Zeitsteuerung (ADR 0007): Schlüssel für die URL, Label und Tage pro Sekunde */
 export const SPEEDS = [
@@ -30,6 +31,8 @@ export interface ShareState {
   paused: boolean;
   real: boolean;
   sandbox: boolean;
+  /** Ausgeblendete Objektgruppen (ADR 0010) */
+  hide: HiddenGroups;
 }
 
 export interface ShareContext {
@@ -44,7 +47,7 @@ export interface ShareContext {
 }
 
 /** Von diesem Modul verwaltete Parameter; alle übrigen (`system`, `quality`, …) bleiben unangetastet */
-const MANAGED = ['focus', 't', 'speed', 'dir', 'paused', 'scale', 'sandbox'] as const;
+const MANAGED = ['focus', 't', 'speed', 'dir', 'paused', 'scale', 'sandbox', 'hide'] as const;
 
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
@@ -67,7 +70,7 @@ export function shareTFromJd(jd: number): string | null {
 /** Liest den Zustand aus der Query; ungültige Werte fallen einzeln auf den Default zurück */
 export function parseShareState(search: string, ctx: ShareContext): ShareState {
   const p = new URLSearchParams(search);
-  const state: ShareState = { focus: null, t: null, speed: ctx.defaultSpeed, direction: 1, paused: false, real: false, sandbox: false };
+  const state: ShareState = { focus: null, t: null, speed: ctx.defaultSpeed, direction: 1, paused: false, real: false, sandbox: false, hide: parseHide(p.get('hide')) };
 
   const speed = SPEEDS.find((s) => s.key === p.get('speed'));
   if (speed) state.speed = speed.key;
@@ -99,8 +102,10 @@ export function shareSearch(state: ShareState, search: string, defaultSpeed: Spe
   if (state.paused) own.push(['paused', '1']);
   if (state.real) own.push(['scale', 'real']);
   if (state.sandbox) own.push(['sandbox', '1']);
-  // ':' bleibt lesbar (`asteroid:433`, `…T18:26:00Z`)
-  const mine = own.map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%3A/g, ':')}`).join('&');
+  const hide = formatHide(state.hide);
+  if (hide) own.push(['hide', hide]);
+  // ':' und ',' bleiben lesbar (`asteroid:433`, `…T18:26:00Z`, `hide=belt,comets`)
+  const mine = own.map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%3A/g, ':').replace(/%2C/g, ',')}`).join('&');
   const query = [rest, mine].filter(Boolean).join('&');
   return query ? `?${query}` : '';
 }
