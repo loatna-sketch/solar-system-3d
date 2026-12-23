@@ -153,6 +153,35 @@ describe('markerScenePosition', () => {
     }
     expect(jumps).toBe(0);
   });
+  it.each([
+    ['cassini', 'venus', 2450930],
+    ['pioneer10', 'jupiter', 2442000],
+    ['voyager2', 'jupiter', 2444063],
+  ])('komprimiert, %s/%s: kein Sprung am Kugelrand (M12.5)', (craft, bodyId, around) => {
+    const track = tracks.get(craft)!;
+    const radiusKm = bodies.find((b) => b.id === bodyId)!.radiusKm;
+    const R = sceneRadius(radiusKm, COMPRESSED);
+    const marker = (jd: number) => {
+      const position = toScene(planetAt(bodyId, jd), COMPRESSED);
+      const p = markerScenePosition(track, jd, COMPRESSED, planetAt, (id) => (id === bodyId ? { position, radiusKm, detail: false } : undefined))!;
+      const inside = dist(toScene(spacecraftPosition(track, jd, planetAt)!, COMPRESSED), position) < R;
+      return { inside, rel: [p[0] - position[0], p[1] - position[1], p[2] - position[2]] as Vec3 };
+    };
+    let edges = 0;
+    const [start, end] = trackCoverage(track);
+    for (let jd = Math.max(start, around - 200); jd + 1 < Math.min(end, around + 200); jd += 1) {
+      if (marker(jd).inside === marker(jd + 1).inside) continue;
+      let [a, b] = [jd, jd + 1];
+      for (let i = 0; i < 40; i++) {
+        const m = (a + b) / 2;
+        if (marker(m).inside === marker(a).inside) a = m;
+        else b = m;
+      }
+      expect(dist(marker(a).rel, marker(b).rel)).toBeLessThan(0.01 * R);
+      edges++;
+    }
+    expect(edges).toBeGreaterThan(0);
+  });
   it('Start bei der Erde wird nie lokal dargestellt', () => {
     const track = tracks.get('voyager1')!;
     const jd = track.sections[0].t[1];

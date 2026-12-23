@@ -147,17 +147,19 @@ function localPosition(p: PlanetFrame, rel: Vec3, cfg: ScaleConfig, out: Vec3): 
 
 /**
  * Ersatzort außerhalb einer vergrößerten Planetenkugel (M12.5): Richtung vom Planeten exakt, Abstand nach dem Mondgesetz,
- * gedeckelt bei `limitAu`. `depth` = heliozentrischer Abstand zur Mitte in Kugelradien (< 1): zum Rand hin geht der
- * Abstand in den Kugelradius über, der Marker springt beim Austritt also nicht.
+ * gedeckelt bei `limitAu`. `q` = heliozentrischer Szenenort, `depth` = sein Abstand zur Mitte in Kugelradien (< 1):
+ * ab der halben Tiefe gehen Abstand und Richtung in `q` am Kugelrand über, der Marker springt beim Austritt also nicht.
  */
-function outsidePosition(p: PlanetFrame, rel: Vec3, limitAu: number, depth: number, cfg: ScaleConfig, out: Vec3): Vec3 {
+function outsidePosition(p: PlanetFrame, rel: Vec3, q: Vec3, limitAu: number, depth: number, cfg: ScaleConfig, out: Vec3): Vec3 {
   const k = Math.min(1, limitAu / Math.hypot(rel[0], rel[1], rel[2]));
   sceneMoonOffset([rel[0] * k, rel[1] * k, rel[2] * k], p.radiusKm, cfg, out);
   const law = Math.hypot(out[0], out[1], out[2]);
-  const f = 1 + (sceneRadius(p.radiusKm, cfg) / law - 1) * depth * depth;
-  out[0] = p.position[0] + out[0] * f;
-  out[1] = p.position[1] + out[1] * f;
-  out[2] = p.position[2] + out[2] * f;
+  const w = Math.max(0, 2 * depth - 1) ** 2;
+  const radius = sceneRadius(p.radiusKm, cfg);
+  const dir: Vec3 = [out[0] / law, out[1] / law, out[2] / law];
+  if (w > 0) for (let i = 0; i < 3; i++) dir[i] += ((q[i] - p.position[i]) / (depth * radius) - dir[i]) * w;
+  const r = (law + (radius - law) * w) / Math.hypot(dir[0], dir[1], dir[2]);
+  for (let i = 0; i < 3; i++) out[i] = p.position[i] + dir[i] * r;
   return out;
 }
 
@@ -191,7 +193,7 @@ export function markerScenePosition(
     if (depth >= 1) continue;
     if (encounter && s.frame === id) return localPosition(p, s.r, cfg, out);
     const c = planetAt(id, jd);
-    return outsidePosition(p, [h[0] - c[0], h[1] - c[1], h[2] - c[2]], limitAu, depth, cfg, out);
+    return outsidePosition(p, [h[0] - c[0], h[1] - c[1], h[2] - c[2]], q, limitAu, depth, cfg, out);
   }
   out[0] = q[0];
   out[1] = q[1];

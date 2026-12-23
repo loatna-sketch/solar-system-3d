@@ -12,6 +12,7 @@ describe('hidesTarget', () => {
     ['Ziel in der Kugel', sphere(-0.5, 0), true],
     ['Auge in der Kugel', sphere(10.5, 0), true],
     ['hinter dem Ziel', sphere(-2, 0), false],
+    ['knapp hinter dem Ziel, Rand zählt nicht', sphere(-1.05, 0), false],
     ['hinter dem Auge', sphere(12, 0), false],
     ['neben der Sichtlinie', sphere(5, 1.5), false],
     ['ausgeblendeter Körper (Radius 0)', sphere(5, 0, 0), false],
