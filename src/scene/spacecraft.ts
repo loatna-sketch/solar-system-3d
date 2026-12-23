@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { sceneMoonOffset, toScene, type ScaleConfig } from '../scale';
+import { bodies } from '../data/bodies';
+import { AU_KM, sceneMoonOffset, sceneRadius, toScene, type ScaleConfig } from '../scale';
 import type { Vec3 } from '../sim/kepler';
 import { clampToCoverage, hermite, sampleTrack, spacecraftPosition, trackCoverage, type PlanetPosition, type SpacecraftTrack, type TrackSection } from '../sim/spacecraft';
 import { anchorPoints } from './orbitAnchor';
@@ -126,7 +127,47 @@ export interface PlanetFrame {
   detail: boolean;
 }
 
-/** Markerposition (Szene): in einer Begegnung mit sichtbarer Detailstufe Planet + Mondgesetz, sonst heliozentrisch über `toScene`; `null` ohne Abdeckung */
+/** Körper, deren vergrößerte Kugel eine Sonde verschlucken kann */
+const PLANETS = bodies
+  .filter((b) => b.type === 'planet' || b.type === 'dwarf')
+  .map((b) => ({
+    id: b.id,
+    // Begegnungsgrenze Z_p wie in den Daten (ADR 0005): 30 Radien bzw. die größte Mond-Apoapsis
+    limitAu: Math.max((30 * b.radiusKm) / AU_KM, ...bodies.filter((m) => m.parent === b.id).map((m) => m.orbit!.a[0] * (1 + m.orbit!.e[0]))),
+  }));
+
+/** Planet + Mondgesetz für den planetozentrischen Ort `rel` (AU) */
+function localPosition(p: PlanetFrame, rel: Vec3, cfg: ScaleConfig, out: Vec3): Vec3 {
+  sceneMoonOffset(rel, p.radiusKm, cfg, out);
+  out[0] += p.position[0];
+  out[1] += p.position[1];
+  out[2] += p.position[2];
+  return out;
+}
+
+/**
+ * Ersatzort außerhalb einer vergrößerten Planetenkugel (M12.5): Richtung vom Planeten exakt, Abstand nach dem Mondgesetz,
+ * gedeckelt bei `limitAu`. `q` = heliozentrischer Szenenort, `depth` = sein Abstand zur Mitte in Kugelradien (< 1):
+ * ab der halben Tiefe gehen Abstand und Richtung in `q` am Kugelrand über, der Marker springt beim Austritt also nicht.
+ */
+function outsidePosition(p: PlanetFrame, rel: Vec3, q: Vec3, limitAu: number, depth: number, cfg: ScaleConfig, out: Vec3): Vec3 {
+  const k = Math.min(1, limitAu / Math.hypot(rel[0], rel[1], rel[2]));
+  sceneMoonOffset([rel[0] * k, rel[1] * k, rel[2] * k], p.radiusKm, cfg, out);
+  const law = Math.hypot(out[0], out[1], out[2]);
+  const w = Math.max(0, 2 * depth - 1) ** 2;
+  const radius = sceneRadius(p.radiusKm, cfg);
+  const dir: Vec3 = [out[0] / law, out[1] / law, out[2] / law];
+  if (w > 0) for (let i = 0; i < 3; i++) dir[i] += ((q[i] - p.position[i]) / (depth * radius) - dir[i]) * w;
+  const r = (law + (radius - law) * w) / Math.hypot(dir[0], dir[1], dir[2]);
+  for (let i = 0; i < 3; i++) out[i] = p.position[i] + dir[i] * r;
+  return out;
+}
+
+/**
+ * Markerposition (Szene): in einer Begegnung mit sichtbarer Detailstufe Planet + Mondgesetz, sonst heliozentrisch über `toScene`;
+ * `null` ohne Abdeckung. Läge die Sonde so in einer vergrößerten Planetenkugel (komprimiert, M12.5), steht sie außerhalb:
+ * in der Begegnung am selben Ort wie mit Detailstufe, sonst nach `outsidePosition`.
+ */
 export function markerScenePosition(
   track: SpacecraftTrack,
   jd: number,
@@ -137,19 +178,23 @@ export function markerScenePosition(
 ): Vec3 | null {
   const s = sampleTrack(track, jd);
   if (!s) return null;
-  if (isDisplayEncounter(track, s.section)) {
+  const encounter = isDisplayEncounter(track, s.section);
+  if (encounter) {
     const p = planet(s.frame);
-    if (p?.detail) {
-      sceneMoonOffset(s.r, p.radiusKm, cfg, out);
-      out[0] += p.position[0];
-      out[1] += p.position[1];
-      out[2] += p.position[2];
-      return out;
-    }
+    if (p?.detail) return localPosition(p, s.r, cfg, out);
   }
   const h = spacecraftPosition(track, jd, planetAt);
   if (!h) return null;
   const q = toScene(h, cfg);
+  for (const { id, limitAu } of PLANETS) {
+    const p = planet(id);
+    if (!p) continue;
+    const depth = Math.hypot(q[0] - p.position[0], q[1] - p.position[1], q[2] - p.position[2]) / sceneRadius(p.radiusKm, cfg);
+    if (depth >= 1) continue;
+    if (encounter && s.frame === id) return localPosition(p, s.r, cfg, out);
+    const c = planetAt(id, jd);
+    return outsidePosition(p, [h[0] - c[0], h[1] - c[1], h[2] - c[2]], q, limitAu, depth, cfg, out);
+  }
   out[0] = q[0];
   out[1] = q[1];
   out[2] = q[2];

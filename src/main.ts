@@ -43,6 +43,7 @@ import { PICK_RADIUS_COARSE_PX, PICK_RADIUS_PX, createRaycastPick, onPointerClic
 import { createPostProcessing } from './scene/postprocessing';
 import { adaptQuality, forcedLevel, initialQuality, qualitySettings } from './scene/quality';
 import { isLazyTexture, lazyTextureIds } from './scene/lazyTextures';
+import { hidesTarget, setFaded } from './scene/occluderFade';
 import { createTextureSource } from './scene/textures';
 import { createClock, tick } from './sim/clock';
 import {
@@ -157,6 +158,8 @@ interface SceneBody {
   root: THREE.Group;
   /** Ringe (Kind der Kugel): Radien folgen dem Maßstab */
   rings?: THREE.Mesh;
+  /** Kugel (für das Ausblenden vor der Sonde, M12.5) */
+  sphere: THREE.Mesh;
   /** radius/extent werden bei jedem Maßstabswechsel aktualisiert */
   target: FocusTarget;
 }
@@ -282,7 +285,7 @@ for (const data of allBodies) {
   scene.add(root);
   const target: FocusTarget = { id: data.id, object: root, radius: 0 };
   focusTargets.set(data.id, target);
-  sceneBodies.push({ data, root, rings, target });
+  sceneBodies.push({ data, root, sphere, rings, target });
   if (rings) {
     const ringNormal = new THREE.Vector3(); // eine Normale je Scheibe (kein Aliasing)
     const ringMaterial = rings.material as THREE.Material;
@@ -340,7 +343,7 @@ const asteroid = createAsteroidFocus(textures);
   scene.add(asteroid.root, asteroid.line);
   const target: FocusTarget = { id: asteroid.data.id, object: asteroid.root, radius: 0 };
   focusTargets.set(target.id, target);
-  sceneBodies.push({ data: asteroid.data, root: asteroid.root, target });
+  sceneBodies.push({ data: asteroid.data, root: asteroid.root, sphere: asteroid.root.children.find((c): c is THREE.Mesh => c instanceof THREE.Mesh)!, target });
 }
 // Besucherstern (ADR 0005, M8.8): Sonnenmaterial, Radius der Sonne, nur in der Sandbox sichtbar; nicht wählbar (nicht in focusTargets/pickTargets)
 const sunData = solarBodies.find((b) => b.id === 'sun')!;
@@ -349,7 +352,7 @@ const visitor = createBody(VISITOR_DATA, textures);
 visitor.root.visible = false;
 scene.add(visitor.root);
 const visitorTarget: FocusTarget = { id: VISITOR_ID, object: visitor.root, radius: 0 };
-sceneBodies.push({ data: VISITOR_DATA, root: visitor.root, target: visitorTarget });
+sceneBodies.push({ data: VISITOR_DATA, root: visitor.root, sphere: visitor.sphere, target: visitorTarget });
 
 /** Bahneintrag des Fokusobjekts; wird bei der ersten Auswahl in `orbiting` aufgenommen (vorher gäbe es keine Elemente) */
 let asteroidOrbit: OrbitingBody | null = null;
@@ -450,7 +453,9 @@ function updateLabelVisibility(): void {
   labelEntries.forEach(({ root, label, others, ringsOthers, moon, data, craft, visitor: isVisitor }, i) => {
     // Direkt aus Position und Skalierung (matrixWorld wird erst beim Rendern aktualisiert); root rotiert nicht
     labelAnchor.copy(label.position).multiply(root.scale).add(root.position);
-    const visible = (isVisitor ? sandbox.hasVisitor : !sandbox.active || SANDBOX_IDS.has(data.id)) && (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && (!craft || craft.active) && !isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers);
+    // Die fokussierte Sonde verdeckt nichts: Körper davor sind halbtransparent (M12.5)
+    const clear = craft !== undefined && data.id === focusedId;
+    const visible = (isVisitor ? sandbox.hasVisitor : !sandbox.active || SANDBOX_IDS.has(data.id)) && (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && (!craft || craft.active) && (clear || (!isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers)));
     const rect = labelRects[i];
     rect.visible = visible;
     label.visible = visible;
@@ -771,8 +776,29 @@ function updateCraftModel(): void {
   const focused = cameraController.focused;
   if (!focused || !crafts.has(focused.id)) return;
   const planet = focusedSystem ? focusTargets.get(focusedSystem) : undefined;
-  const h = planet ? focused.object.position.distanceTo(planet.object.position) - planet.radius : undefined;
+  // Ohne Begegnung kann der versetzte Marker trotzdem knapp über einer Kugel stehen (M12.5): nächste Oberfläche
+  const h = Math.min(...(planet ? [planet] : [...focusTargets.values()].filter((t) => t.radius > 0)).map((t) => focused.object.position.distanceTo(t.object.position) - t.radius));
   craftModels.update(camera.position, focused.radius, focusTargets.get('earth')!.object.position, clock.jd, h);
+}
+
+/** Nach der Kamera (M12.5): Körper vor oder um die fokussierte Sonde samt Ringen halbtransparent, alle anderen deckend */
+let anyFaded = false;
+function updateCraftFade(): void {
+  const focused = cameraController.focused;
+  // Außerhalb der Abdeckung ist die Sonde unsichtbar: nichts ausblenden
+  const craft = focused && focused.object.visible && crafts.has(focused.id) ? focused : null;
+  if (!craft && !anyFaded) return;
+  anyFaded = false;
+  for (const { data, root, sphere, rings, target } of sceneBodies) {
+    const disc = ringDiscs.get(data.id);
+    const faded =
+      craft !== null &&
+      (hidesTarget(camera.position, craft.object.position, craft.radius / 2, { center: root.position, radius: target.radius }) ||
+        (disc !== undefined && isOccludedByRing(camera.position, craft.object.position, [disc])));
+    setFaded(sphere, faded);
+    if (rings) setFaded(rings, faded, true);
+    anyFaded ||= faded;
+  }
 }
 
 function onTimeJump(): void {
@@ -1112,6 +1138,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   else updateInfoPanel();
   updateMoons();
   updateCraftModel();
+  updateCraftFade();
   updateLabelVisibility();
   postProcessing.render();
   labelRenderer.render(scene, camera);
