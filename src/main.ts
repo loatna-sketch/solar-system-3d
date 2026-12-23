@@ -650,7 +650,7 @@ if (!exo) void loadSpacecraft().then((data) => {
       jd: encounterJumpJd(e, coverage),
     }));
     crafts.set(entry.id, { entry, track, coverage, encounters });
-    craftTargets.set(entry.id, { id: entry.id, object: obj.root, radius: 0 });
+    craftTargets.set(entry.id, { id: entry.id, object: obj.root, radius: 0, clearView: true });
   });
   applyRadii();
   bodyList.setSpacecraft(data.entries);
@@ -678,7 +678,9 @@ function resolvePendingFocus(found: boolean): void {
 
 // --- Kamera & Auswahl -------------------------------------------------------------------------
 
-const cameraController = new CameraController(camera, controls.target, overviewRadius);
+const cameraController = new CameraController(camera, controls.target, overviewRadius, undefined, () =>
+  [...focusTargets.values()].map((t) => ({ center: t.object.position, radius: t.radius })),
+);
 
 const sun = bodies.find((b) => b.type === 'star')!;
 const sunTarget = focusTargets.get(sun.id)!;
@@ -698,6 +700,7 @@ const infoPanel = createInfoPanel(document.getElementById('info-panel')!, (jd) =
   clock.paused = false;
   timeControls.setSpeed(1 / 24);
   onTimeJump();
+  cameraController.requestClearView();
 });
 createSystemSwitch(document.getElementById('body-panel')!, exo, exoSystems);
 const panels = createPanels(document.getElementById('body-panel')!, document.getElementById('time-controls')!);
@@ -1104,6 +1107,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   // Während des Flugs nicht: update() würde auf minDistance klemmen und Rest-Damping anwenden
   if (!cameraController.isFlying) controls.update();
   else camera.lookAt(controls.target);
+  cameraController.observe();
 
   timeControls.update();
   eventList.update(clock.jd);

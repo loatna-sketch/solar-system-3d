@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CameraController, type FocusTarget } from './cameraController';
-import { fitDistance, focusDistance } from './cameraMath';
+import { fitDistance, focusDistance, viewBlocked } from './cameraMath';
 
 const OVERVIEW_RADIUS = 45;
 const FLIGHT = 1.2;
@@ -236,5 +236,72 @@ describe('CameraController', () => {
     controller.focus(focus);
     controller.update(-10);
     expect(controller.mode).toBe('flying');
+  });
+});
+
+describe('CameraController: freie Sicht (M12.5)', () => {
+  const RADIUS = 0.1; // Sonde: Flugabstand 0,6
+  function craftSetup(clearView = true) {
+    const camera = new THREE.PerspectiveCamera(50, 16 / 9, 1e-4, 1e4);
+    const target = new THREE.Vector3();
+    const planet = { center: new THREE.Vector3(), radius: 1 };
+    const controller = new CameraController(camera, target, OVERVIEW_RADIUS, FLIGHT, () => [planet]);
+    const craft = new THREE.Object3D();
+    craft.position.set(1.1, 0, 0); // knapp über dem Planeten
+    camera.position.set(-20, 0, 1); // Planet zwischen Kamera und Sonde
+    const focus: FocusTarget = { id: 'cassini', object: craft, radius: RADIUS, clearView };
+    const view = () => {
+      const offset = camera.position.clone().sub(craft.position);
+      const distance = offset.length();
+      return { distance, blocked: viewBlocked(craft.position, offset.normalize(), distance, planet) };
+    };
+    const frame = () => {
+      controller.update(0.05);
+      controller.observe();
+    };
+    const fly = () => {
+      for (let i = 0; i < 30; i++) frame();
+    };
+    return { camera, controller, planet, craft, focus, view, frame, fly };
+  }
+
+  it('landet mit freier Sicht und im Flugabstand', () => {
+    const { controller, focus, view, fly } = craftSetup();
+    controller.focus(focus);
+    fly();
+    expect(view().blocked).toBe(false);
+    expect(view().distance).toBeCloseTo(focusDistance(RADIUS), 9);
+  });
+
+  it('lässt Ziele ohne clearView unverändert', () => {
+    const { controller, focus, view, fly } = craftSetup(false);
+    controller.focus(focus);
+    fly();
+    expect(view().blocked).toBe(true);
+  });
+
+  it('weicht im Follow aus, wenn die Bewegung die Sicht verstellt', () => {
+    const { controller, craft, focus, view, frame, fly } = craftSetup();
+    controller.focus(focus);
+    fly();
+    for (let a = 0; a <= Math.PI; a += 0.05) {
+      craft.position.set(1.1 * Math.cos(a), 0, 1.1 * Math.sin(a));
+      frame();
+      expect(view().blocked).toBe(false);
+      expect(view().distance).toBeCloseTo(focusDistance(RADIUS), 9);
+    }
+  });
+
+  it('schiebt eine selbst hinter den Planeten gedrehte Kamera nicht zurück – erst nach requestClearView', () => {
+    const { camera, controller, craft, focus, view, frame, fly } = craftSetup();
+    controller.focus(focus);
+    fly();
+    camera.position.set(craft.position.x - 0.6, 0, 0); // Nutzer dreht: Kamera im Planeten/dahinter
+    controller.observe();
+    frame();
+    expect(view().blocked).toBe(true);
+    controller.requestClearView();
+    frame();
+    expect(view().blocked).toBe(false);
   });
 });

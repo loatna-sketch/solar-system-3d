@@ -1,5 +1,13 @@
 import * as THREE from 'three';
-import { easeInOutCubic, fitDistance, focusDistance } from './cameraMath';
+import {
+  VIEW_CLEARANCE_RAD,
+  clearViewDirection,
+  easeInOutCubic,
+  fitDistance,
+  focusDistance,
+  viewBlocked,
+  type ViewSphere,
+} from './cameraMath';
 
 export interface FocusTarget {
   id: string;
@@ -9,6 +17,15 @@ export interface FocusTarget {
   radius: number;
   /** Äußerster Radius inkl. Ringe; Standard = radius */
   extent?: number;
+  /** Raumsonden (M12.5): Die Kamera weicht Kugeln aus, die die Sicht auf das Ziel verstellen */
+  clearView?: boolean;
+}
+
+/** Sichtzustand zum Ziel: verstellt, frei, frei mit Abstand zum Kugelrand */
+const enum View {
+  Blocked,
+  Clear,
+  Margin,
 }
 
 export type CameraMode = 'overview' | 'flying' | 'following';
@@ -37,6 +54,10 @@ export class CameraController {
   private readonly lastTargetPosition = new THREE.Vector3();
   private readonly goal = new THREE.Vector3();
   private readonly offset = new THREE.Vector3();
+  /** Gewünschte Richtung Ziel → Kamera des laufenden Flugs, vor dem Ausweichen */
+  private readonly preferred = new THREE.Vector3();
+  private readonly endDirection = new THREE.Vector3();
+  private view = View.Margin;
   private static readonly IDENTITY = new THREE.Quaternion();
   private static readonly ORIGIN = new THREE.Vector3();
 
@@ -47,6 +68,8 @@ export class CameraController {
     /** Radius der Kugel, die in der Übersicht vollständig sichtbar sein soll (ändert sich mit dem Maßstab) */
     private overviewRadius: number,
     private readonly flightSeconds = 1.2,
+    /** Kugeln, die die Sicht verstellen können (nur für Ziele mit `clearView` abgefragt) */
+    private readonly occluders: () => readonly ViewSphere[] = () => [],
   ) {}
 
   get isFlying(): boolean {
@@ -67,7 +90,21 @@ export class CameraController {
     const direction = this.camera.position.clone().sub(position);
     if (direction.lengthSq() === 0) direction.copy(OVERVIEW_DIRECTION);
     this.focused = focusTarget;
-    this.startFlight(direction.normalize().multiplyScalar(focusDistance(focusTarget.radius)));
+    this.preferred.copy(direction.normalize());
+    this.startFlight(direction.multiplyScalar(focusDistance(focusTarget.radius)));
+  }
+
+  /** Nach einem Zeitsprung zum selben Ziel: Das nächste update() räumt eine verstellte Sicht auch dann, wenn sie schon vorher verstellt war */
+  requestClearView(): void {
+    this.view = View.Clear;
+  }
+
+  /**
+   * Nach den Nutzereingaben aufrufen: merkt den Sichtzustand. Im Follow weicht die Kamera nur aus, wenn er durch
+   * Bewegung schlechter wird – wer selbst hinter einen Planeten dreht, wird nicht zurückgeschoben.
+   */
+  observe(): void {
+    if (this.mode === 'following' && this.focused?.clearView) this.view = this.viewOf(this.focused.object.position);
   }
 
   overview(): void {
@@ -109,6 +146,11 @@ export class CameraController {
       const t = easeInOutCubic(this.elapsed / this.flightSeconds);
       // Ziel wird jedes Frame neu gelesen: Planeten bewegen sich während des Flugs weiter
       this.currentGoal(this.goal);
+      if (this.focused?.clearView) {
+        // Ebenfalls jedes Frame: Sonde (Detailstufe) und Planet verschieben sich während des Flugs gegeneinander
+        const clear = clearViewDirection(this.goal, this.preferred, endLength, this.occluders());
+        this.rotation.setFromUnitVectors(this.fromDirection, this.endDirection.set(clear.x, clear.y, clear.z));
+      }
       this.target.lerpVectors(this.fromTarget, this.goal, t);
       this.partialRotation.slerpQuaternions(CameraController.IDENTITY, this.rotation, t);
       this.offset
@@ -119,13 +161,33 @@ export class CameraController {
       if (this.elapsed >= this.flightSeconds) {
         this.mode = this.focused ? 'following' : 'overview';
         this.lastTargetPosition.copy(this.goal);
+        this.observe();
       }
     } else if (this.mode === 'following' && this.focused) {
       const delta = this.focused.object.position.clone().sub(this.lastTargetPosition);
       this.camera.position.add(delta);
       this.target.add(delta);
       this.lastTargetPosition.copy(this.focused.object.position);
+      if (this.focused.clearView) this.avoidOcclusion(this.focused.object.position);
     }
+  }
+
+  private viewOf(goal: THREE.Vector3): View {
+    const direction = this.offset.subVectors(this.camera.position, goal);
+    const distance = direction.length();
+    direction.normalize();
+    const spheres = this.occluders();
+    if (spheres.some((s) => viewBlocked(goal, direction, distance, s))) return View.Blocked;
+    return spheres.some((s) => viewBlocked(goal, direction, distance, s, VIEW_CLEARANCE_RAD)) ? View.Clear : View.Margin;
+  }
+
+  /** Follow: Bewegung oder Zeitsprung haben die Sicht verschlechtert → um das Ziel drehen, Abstand beibehalten */
+  private avoidOcclusion(goal: THREE.Vector3): void {
+    if (this.viewOf(goal) >= this.view) return;
+    const distance = this.offset.subVectors(this.camera.position, goal).length();
+    const clear = clearViewDirection(goal, this.offset.normalize(), distance, this.occluders(), VIEW_CLEARANCE_RAD);
+    this.camera.position.set(clear.x, clear.y, clear.z).multiplyScalar(distance).add(goal);
+    this.view = this.viewOf(goal);
   }
 
   private startFlight(endOffset: THREE.Vector3): void {
