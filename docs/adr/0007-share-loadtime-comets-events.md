@@ -64,6 +64,7 @@ für sich geprüft werden soll.
   | `paused` | `1` | läuft |
   | `scale` | `real` | komprimiert |
   | `sandbox` | `1` (nur Sonnensystem) | aus |
+  | `hide` | Komma-Liste ausgeblendeter Gruppen, z. B. `belt,comets` (ab M13.1, ADR 0010) | nichts ausgeblendet |
 
 - Ein ungültiger Wert wird einzeln ignoriert und fällt auf den Default zurück. Ein Fokus, der im Modus nicht wählbar ist (Mond in der Sandbox),
   zählt als ungültig.
