@@ -156,3 +156,19 @@ describe('Suche nur über wählbare Körper (Sandbox)', () => {
     for (const q of ['io', 'vesta', 'voy', 'ma']) expect(ids(q, false)).toEqual(searchBodies(q, all, MAX_HITS, belt).map((h) => h.id));
   });
 });
+
+describe('Suche nach Satelliten (M14.3)', () => {
+  const all: TreeBody[] = [
+    ...bodies,
+    { id: 'jwst', name: 'James Webb (JWST)', type: 'satellite', kind: 'telescope' },
+    { id: 'iss', name: 'ISS', type: 'satellite', kind: 'station' },
+  ];
+  it('„webb“ und „jwst“ finden das Teleskop', () => {
+    for (const q of ['webb', 'jwst']) expect(searchBodies(q, all)).toEqual([{ id: 'jwst', label: 'James Webb (JWST) · Weltraumteleskop' }]);
+    expect(searchBodies('iss', all)[0]).toEqual({ id: 'iss', label: 'ISS · Raumstation' });
+  });
+  it('nach den Raumsonden', () => {
+    const list: TreeBody[] = [{ id: 'jwst', name: 'James Webb (JWST)', type: 'satellite' }, { id: 'juno', name: 'Juno', type: 'spacecraft' }];
+    expect(searchBodies('j', list).map((h) => h.id)).toEqual(['juno', 'jwst']);
+  });
+});

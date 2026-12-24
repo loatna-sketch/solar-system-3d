@@ -8,6 +8,7 @@ import { equilibriumTempK, insolationEarth, planetType, resolvePlanets, starLumi
 import { jdToDate } from '../sim/time';
 import { TAIL_MAX_AU, tailLengthAu } from '../sim/comet';
 import { el } from './dom';
+import { satellitePosition, type Satellite } from '../sim/satellites';
 import { formatFactor } from './format';
 
 export interface InfoRow {
@@ -38,6 +39,49 @@ export interface CraftInfo {
   speedKmS: number;
   /** Sprungziele (`jd` = Zeitpunkt des Sprungs); `label` siehe `encounterLabel` */
   encounters: { label: string; jd: number }[];
+}
+
+/** Weltraumteleskop im Fokus (ADR 0011, M14.3); Zahlen aus `satelliteInfo` */
+export interface SatelliteInfo {
+  id: string;
+  name: string;
+  /** Start (JD) */
+  launchJd: number;
+  /** Ende der Bahndaten (JD) */
+  endJd: number;
+  /** Entfernung zur Erdmitte (km) und zur Sonne (AU) */
+  earthKm: number;
+  sunAu: number;
+}
+
+const LIGHT_KM_S = 299_792.458;
+
+/** `earthAu`: heliozentrische Erdposition bei jd; `null` außerhalb der Abdeckung */
+export function satelliteInfo(sat: Satellite, jd: number, earthAu: Vec3): SatelliteInfo | null {
+  const r = satellitePosition(sat, jd);
+  if (!r) return null;
+  return {
+    id: sat.id,
+    name: sat.name,
+    launchJd: sat.startJd - 1, // die Spur beginnt 1 d nach dem Horizons-Beginn = Starttag (ADR 0011)
+    endJd: sat.endJd,
+    earthKm: Math.hypot(r[0], r[1], r[2]) * AU_KM,
+    sunAu: Math.hypot(earthAu[0] + r[0], earthAu[1] + r[1], earthAu[2] + r[2]),
+  };
+}
+
+/** Zeilen der L2-Teleskope; Gaia ist seit dem Ende der Daten abgeschaltet */
+export function satelliteRows(s: SatelliteInfo): InfoRow[] {
+  const rows: InfoRow[] = [
+    { key: 'type', label: 'Typ', value: 'Weltraumteleskop' },
+    { key: 'start', label: 'Start', value: formatDate(s.launchJd) },
+    { key: 'place', label: 'Ort', value: 'Lagrange-Punkt L2' },
+    { key: 'earth', label: 'Entfernung Erde', value: `${formatSig(s.earthKm)} km` },
+    { key: 'light', label: 'Lichtlaufzeit', value: `${formatSig(s.earthKm / LIGHT_KM_S)} s` },
+    { key: 'sun', label: 'Entfernung Sonne', value: formatDistance(s.sunAu) },
+  ];
+  if (s.id === 'gaia') rows.push({ key: 'operation', label: 'Betrieb', value: `bis ${formatDate(s.endJd)}` });
+  return rows;
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -231,6 +275,8 @@ export interface InfoPanel {
   updateSandbox(body: BodyData | null, info: SandboxInfo | null): void;
   /** Fokus-Raumsonde (statt `update`); `null` verbirgt das Panel */
   updateCraft(craft: CraftInfo | null): void;
+  /** Fokus-Satellit (statt `update`); `null` verbirgt das Panel */
+  updateSatellite(sat: SatelliteInfo | null): void;
 }
 
 /**
@@ -300,6 +346,9 @@ export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => 
     },
     updateSandbox(body, info) {
       show(body && info ? `sandbox:${body.id}` : null, body?.name ?? '', body && info ? sandboxRows(body, info) : []);
+    },
+    updateSatellite(sat) {
+      show(sat ? `sat:${sat.id}` : null, sat?.name ?? '', sat ? satelliteRows(sat) : []);
     },
     updateCraft(craft) {
       const id = craft ? `craft:${craft.id}` : null;
