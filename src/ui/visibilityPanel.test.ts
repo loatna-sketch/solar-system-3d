@@ -10,9 +10,9 @@ describe('headerText', () => {
 });
 
 describe('groupRows', () => {
-  it('Sonnensystem: sieben Zeilen, angehakt = sichtbar, nichts gesperrt', () => {
+  it('Sonnensystem: acht Zeilen, angehakt = sichtbar, nichts gesperrt', () => {
     const rows = groupRows(new Set(['belt']), false, false);
-    expect(rows.map((r) => r.id)).toEqual(['moons', 'dwarfs', 'belt', 'comets', 'crafts', 'orbits', 'labels']);
+    expect(rows.map((r) => r.id)).toEqual(['moons', 'dwarfs', 'belt', 'comets', 'crafts', 'sats', 'orbits', 'labels']);
     expect(rows.filter((r) => !r.checked).map((r) => r.id)).toEqual(['belt']);
     expect(rows.some((r) => r.disabled)).toBe(false);
   });
@@ -20,7 +20,7 @@ describe('groupRows', () => {
   it('Sandbox: nur Zwergplaneten, Bahnlinien und Labels sind frei', () => {
     const free = groupRows(new Set(), false, true).filter((r) => !r.disabled);
     expect(free.map((r) => r.id)).toEqual(['dwarfs', 'orbits', 'labels']);
-    expect(groupRows(new Set(), false, true)).toHaveLength(7);
+    expect(groupRows(new Set(), false, true)).toHaveLength(8);
   });
 
   it('Exosystem: nur die vier eigenen Gruppen', () => {

@@ -6,7 +6,7 @@ const solar = availableGroups(false, false);
 const sandbox = availableGroups(false, true);
 const exo = availableGroups(true, false);
 const set = (...g: GroupId[]): HiddenGroups => new Set(g);
-const CALM_SOLAR = set('dwarfs', 'belt', 'comets', 'crafts');
+const CALM_SOLAR = set('dwarfs', 'belt', 'comets', 'crafts', 'sats');
 
 const all = [...bodies, ...comets.map(cometToBody)];
 const body = (id: string) => all.find((b) => b.id === id)!;
@@ -18,7 +18,7 @@ const shown = (id: string, hidden: HiddenGroups, ...reveal: string[]) => {
 
 describe('visibility', () => {
   it('verfügbare Gruppen je System und Sandbox', () => {
-    expect(solar).toEqual(['moons', 'dwarfs', 'belt', 'comets', 'crafts', 'orbits', 'labels']);
+    expect(solar).toEqual(['moons', 'dwarfs', 'belt', 'comets', 'crafts', 'sats', 'orbits', 'labels']);
     expect(sandbox).toEqual(['dwarfs', 'orbits', 'labels']);
     expect(exo).toEqual(['orbits', 'labels', 'hz', 'ghosts']);
   });
@@ -54,6 +54,14 @@ describe('visibility', () => {
     expect(hiddenCount(hidden, solar)).toBe(2);
     expect(hiddenCount(hidden, sandbox)).toBe(0);
     expect(hiddenCount(hidden, exo)).toBe(1);
+  });
+
+  it('`sats`: nach `crafts`, Teil von „Ruhig“, nur im Sonnensystem ohne Sandbox, Roundtrip', () => {
+    expect(GROUP_IDS.indexOf('sats')).toBe(GROUP_IDS.indexOf('crafts') + 1);
+    expect(toggleCalm(set(), solar).has('sats')).toBe(true);
+    expect([sandbox, exo].some((g) => g.includes('sats'))).toBe(false);
+    expect(parseHide(formatHide(set('sats')))).toEqual(set('sats'));
+    expect(formatHide(set('sats'))).toBe('sats');
   });
 
   it('isShown: Sonne und Planeten immer', () => {
