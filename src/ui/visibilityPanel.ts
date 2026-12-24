@@ -37,8 +37,8 @@ export type PanelKey = 'calm' | 'showAll' | 'home';
 
 /**
  * `H` = „Ruhig“, `Shift+H` = „Alle einblenden“, `Home` (Pos1) = alles zurücksetzen; nie mit Strg/Meta/Alt oder bei Wiederholung.
- * `inControl`: ein fremdes Bedienelement hat den Fokus (gilt für `H`). `inField`: Eingabefeld oder Auswahl, die `Home` selbst brauchen –
- * auf Buttons wirkt `Home` dagegen, sonst griffe es nach einem Klick in der Liste nicht.
+ * `inControl`: ein fremdes Bedienelement hat den Fokus (gilt für `H`). `inField`: Eingabefeld, das `Home` selbst braucht –
+ * auf Buttons und Auswahllisten wirkt `Home` dagegen, sonst griffe es nach einem Klick in der Liste nicht.
  */
 export function panelKey(
   e: { key: string; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean; repeat: boolean },
@@ -124,7 +124,8 @@ export function createVisibilityPanel(
     // Nach einem Klick hat ein Bedienelement des Abschnitts den Fokus: dort gilt `H` weiter
     const inControl = isFormControl(e.target) && !section.contains(e.target as Node);
     const t = e.target;
-    const inField = t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && t.type !== 'checkbox');
+    // Auswahllisten nicht: nach einer Tempowahl behält das `<select>` den Fokus, „Home“ soll trotzdem greifen
+    const inField = t instanceof HTMLInputElement && t.type !== 'checkbox';
     const action = panelKey(e, inControl, inField);
     if (action === 'calm') toggleCalmState();
     else if (action === 'showAll') showAllGroups();

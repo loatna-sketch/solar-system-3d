@@ -24,18 +24,34 @@ function dirtyView() {
     expanded: true,
     jumps: 0,
     syncs: 0,
+    calls: [] as string[],
   };
   const view: HomeView = {
     clock,
     scale,
     setSpeed: (d) => (clock.rate = d),
     showScale: (real) => (ui.scaleLabelReal = real),
-    setSandbox: (on) => (ui.sandbox = on),
+    setSandbox: (on) => {
+      ui.calls.push(`setSandbox@${clock.jd}`);
+      ui.sandbox = on;
+    },
     setHidden: (h) => (ui.hidden = h),
-    onTimeJump: () => ui.jumps++,
-    select: (id) => (ui.focus = id),
-    resetUi: () => (ui.expanded = false),
-    syncUrl: () => ui.syncs++,
+    onTimeJump: () => {
+      ui.calls.push('onTimeJump');
+      ui.jumps++;
+    },
+    select: (id) => {
+      ui.calls.push('select');
+      ui.focus = id;
+    },
+    resetUi: () => {
+      ui.calls.push('resetUi');
+      ui.expanded = false;
+    },
+    syncUrl: () => {
+      ui.calls.push('syncUrl');
+      ui.syncs++;
+    },
   };
   return { view, ui };
 }
@@ -56,7 +72,8 @@ describe('goHome', () => {
     goHome(view, initialState(ctx, NOW));
     expect(view.clock).toEqual(createClock(NOW, rate));
     expect(view.scale.target).toBe(0);
-    expect(ui).toEqual({ scaleLabelReal: false, sandbox: false, hidden: new Set(), focus: null, expanded: false, jumps: 1, syncs: 1 });
+    expect(ui.calls).toEqual([`setSandbox@${NOW}`, 'onTimeJump', 'select', 'resetUi', 'syncUrl']);
+    expect(ui).toMatchObject({ scaleLabelReal: false, sandbox: false, hidden: new Set(), focus: null, expanded: false, jumps: 1, syncs: 1 });
   });
 
   it('der Link danach trägt nur noch die Uhrzeit', () => {

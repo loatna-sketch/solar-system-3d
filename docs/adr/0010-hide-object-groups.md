@@ -102,7 +102,7 @@ Stand `main` nach M12.5, aus dem Code gelesen (nicht gemessen).
 - „Alle einblenden“ (Button neben „Ruhig“, `Shift+H`) leert `hide` vollständig, auch gerade nicht verfügbare Gruppen.
 - „Home“ (Taste `Home`/`Pos1`, Button im Abschnitt „Anzeige“) = „Alle einblenden“ + `select(null)`: Übersicht, `reveal` zurückgesetzt, `hide` leer; Zeit und Maßstab bleiben
   (User-Entscheidung per Card, gegen den Vorschlag „nur Kamera“). `Esc`/`0`/„Übersicht“ lassen die Gruppen unverändert.
-- Anders als `Esc`/`0` wirkt die Taste auch, wenn ein Button den Fokus hat; Eingabefelder und Auswahllisten behalten sie.
+- Anders als `Esc`/`0` wirkt die Taste auch, wenn ein Button oder (seit M13.7) eine Auswahlliste den Fokus hat; Eingabefelder behalten sie.
 
 **Geändert in M13.7** (Wunsch 2026-12-24): „Home“ setzt alles Wählbare auf den Stand beim Laden ohne Link (`src/ui/home.ts`, `initialState()` aus den
 Standardwerten des Teilen-Links): zusätzlich Zeit („jetzt“, weil auch der Start `clock.jd` aus „jetzt“ bildet), Geschwindigkeit, Richtung, Pause, Maßstab,
