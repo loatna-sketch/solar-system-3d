@@ -56,6 +56,6 @@ describe('panelKey', () => {
     expect(panelKey(k('h'), true, false)).toBeNull();
     expect(panelKey(k('H', { shiftKey: true }), true, false)).toBeNull();
     expect(panelKey(k('Home'), true, false)).toBe('home'); // Fokus auf einem Listen-Button
-    expect(panelKey(k('Home'), true, true)).toBeNull(); // Suchfeld, Datum, Auswahl
+    expect(panelKey(k('Home'), true, true)).toBeNull(); // Suchfeld, Datum
   });
 });
