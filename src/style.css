@@ -122,6 +122,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  max-height: calc(100% - 40px); /* mit offenem „Anzeige“ und Monden länger als das Fenster; unten bleibt das HUD frei */
+  overflow-y: auto;
 }
 
 #system-switch,

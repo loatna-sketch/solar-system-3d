@@ -55,6 +55,8 @@ export function createVisibilityPanel(
   const head = el('button', { type: 'button', className: 'vis-head', title: 'Anzeige ein-/ausklappen' });
   const body = el('div', { id: 'visibility-body', className: 'vis-body', hidden: true });
   head.setAttribute('aria-controls', body.id);
+  body.setAttribute('role', 'group');
+  body.setAttribute('aria-label', 'Anzeige');
   const section = el('div', { id: 'visibility-panel' });
   section.append(head, body);
 
@@ -97,7 +99,9 @@ export function createVisibilityPanel(
   });
   calm.addEventListener('click', toggleCalmState);
   window.addEventListener('keydown', (e) => {
-    if (isCalmKey(e, isFormControl(e.target))) toggleCalmState();
+    // Nach einem Klick hat ein Bedienelement des Abschnitts den Fokus: dort gilt `H` weiter
+    const inForm = isFormControl(e.target) && !section.contains(e.target as Node);
+    if (isCalmKey(e, inForm)) toggleCalmState();
   });
   list.before(section);
   update();
