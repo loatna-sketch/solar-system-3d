@@ -88,8 +88,12 @@ export function onPointerClick(dom: HTMLElement, handler: (e: PointerEvent) => v
   dom.addEventListener('pointercancel', release);
 }
 
-/** Unsichtbare Materialien (z. B. Ringe vor dem Laden der Textur) sind nicht pickbar (ADR 0004) */
+/**
+ * Unsichtbare Materialien (z. B. Ringe vor dem Laden der Textur) sind nicht pickbar (ADR 0004),
+ * ebenso wenig Objekte, die selbst oder über einen Vorfahren verborgen sind (ADR 0010; der Raycaster beachtet `visible` nicht).
+ */
 export function isPickable(object: THREE.Object3D): boolean {
+  for (let o: THREE.Object3D | null = object; o; o = o.parent) if (!o.visible) return false;
   const material = (object as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
   if (!material) return true;
   return Array.isArray(material) ? material.some((m) => m.visible) : material.visible;

@@ -62,16 +62,16 @@ describe('eventRows', () => {
 describe('jumpFor', () => {
   it('Finsternis: −6 h, 1 Stunde/s, Erde', () => {
     const e = ev('solar-eclipse', '2026-08-12T17:46:00Z', ['sun', 'moon'], { type: 'total' });
-    expect(jumpFor(e)).toEqual({ jd: e.jd - 0.25, daysPerSecond: 1 / 24, focus: 'earth' });
-    expect(jumpFor({ ...e, kind: 'lunar-eclipse' }).focus).toBe('earth');
+    expect(jumpFor(e)).toEqual({ jd: e.jd - 0.25, daysPerSecond: 1 / 24, focus: 'earth', reveal: ['moon'] });
+    expect(jumpFor({ ...e, kind: 'lunar-eclipse' })).toMatchObject({ focus: 'earth', reveal: ['moon'] });
   });
   it('Opposition: −3 d, 1 Tag/s, Planet', () => {
     const e = ev('opposition', '2025-01-16T02:00:00Z', ['mars']);
-    expect(jumpFor(e)).toEqual({ jd: e.jd - 3, daysPerSecond: 1, focus: 'mars' });
+    expect(jumpFor(e)).toEqual({ jd: e.jd - 3, daysPerSecond: 1, focus: 'mars', reveal: [] });
   });
   it('Konjunktion: −3 d, 1 Tag/s, Erde', () => {
     const e = ev('conjunction', '2023-03-02T00:00:00Z', ['venus', 'jupiter']);
-    expect(jumpFor(e)).toEqual({ jd: e.jd - 3, daysPerSecond: 1, focus: 'earth' });
+    expect(jumpFor(e)).toEqual({ jd: e.jd - 3, daysPerSecond: 1, focus: 'earth', reveal: [] });
   });
 });
 

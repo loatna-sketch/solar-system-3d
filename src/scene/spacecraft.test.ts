@@ -208,6 +208,7 @@ describe('Szene', () => {
     scaleStamp: 1,
     anchor: [0, 0, 0],
     planetAt,
+    shown: () => true,
     planet: (id) => (id === 'jupiter' ? { position: toScene(planetAt('jupiter', jupiterJd), COMPRESSED), radiusKm: 69911, detail } : undefined),
   });
 
@@ -220,6 +221,22 @@ describe('Szene', () => {
     expect(v1.active).toBe(true);
     expect(v1.root.visible).toBe(true);
     expect(v1.label.element.textContent).toBe('Voyager 1');
+  });
+
+  it('verborgene Sonde: kein Marker, keine Spuren; beim Einblenden im selben update am richtigen Ort (ADR 0010)', () => {
+    const scene = craftScene();
+    const v1 = scene.crafts.find((c) => c.id === 'voyager1')!;
+    const visibleLines = () => scene.group.children.filter((c) => c.type !== 'Points' && c.visible);
+    scene.update({ ...jupiterDetail(true), shown: () => false });
+    expect(scene.crafts.every((c) => !c.active && !c.root.visible)).toBe(true);
+    expect(visibleLines()).toHaveLength(0);
+    // nur die gewählte Sonde zeigen
+    scene.update({ ...jupiterDetail(true), shown: (id) => id === 'voyager1' });
+    expect(scene.crafts.filter((c) => c.active).map((c) => c.id)).toEqual(['voyager1']);
+    expect(visibleLines().length).toBeGreaterThan(0);
+    const ctx = jupiterDetail(true);
+    const expected = markerScenePosition(tracks.get('voyager1')!, jupiterJd, ctx.cfg, planetAt, ctx.planet)!;
+    expect(dist(v1.root.position.toArray(), expected)).toBeLessThan(1e-12);
   });
 
   it('Vergangenheit/Zukunft: Draw-Ranges decken die Segmente lückenlos ab', () => {

@@ -230,6 +230,8 @@ export interface SpacecraftContext {
   anchor: Vec3;
   planetAt: PlanetPosition;
   planet(bodyId: string): PlanetFrame | undefined;
+  /** Sichtbarkeit der Sonde (Objektgruppen, ADR 0010) */
+  shown(id: string): boolean;
 }
 
 export interface SpacecraftObject {
@@ -238,7 +240,7 @@ export interface SpacecraftObject {
   /** Marker (`Points`), trägt das Label */
   root: THREE.Points;
   label: CSS2DObject;
-  /** jd liegt in der Abdeckung */
+  /** jd liegt in der Abdeckung und die Sonde ist nicht ausgeblendet */
   active: boolean;
 }
 
@@ -398,7 +400,7 @@ const markerPos: Vec3 = [0, 0, 0];
 function updateCraft(craft: Craft, ctx: SpacecraftContext): void {
   const { obj, track, coverage } = craft;
   const { jd } = ctx;
-  obj.active = jd >= coverage[0] && jd <= coverage[1];
+  obj.active = jd >= coverage[0] && jd <= coverage[1] && ctx.shown(obj.id);
   obj.root.visible = obj.active;
   craft.past.visible = craft.future.visible = obj.active;
   for (const l of craft.locals) l.past.visible = l.future.visible = false;
