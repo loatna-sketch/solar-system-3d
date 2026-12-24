@@ -61,10 +61,11 @@ export class CameraController {
     this.camera.position.copy(this.overviewOffset());
   }
 
-  focus(focusTarget: FocusTarget): void {
+  /** `from`: Richtung Ziel → Kamera nach dem Anflug; ohne sie bleibt die aktuelle Blickrichtung */
+  focus(focusTarget: FocusTarget, from?: THREE.Vector3): void {
     const position = focusTarget.object.position;
     // Aus der aktuellen Blickrichtung anfliegen, damit der Flug möglichst geradlinig ist
-    const direction = this.camera.position.clone().sub(position);
+    const direction = from ? from.clone() : this.camera.position.clone().sub(position);
     if (direction.lengthSq() === 0) direction.copy(OVERVIEW_DIRECTION);
     this.focused = focusTarget;
     this.startFlight(direction.normalize().multiplyScalar(focusDistance(focusTarget.radius)));

@@ -1,4 +1,8 @@
+import * as THREE from 'three';
+
 const DEG = Math.PI / 180;
+/** Versatz der Kamera nach Süden beim Blick auf ein L2-Teleskop, damit die Erde unter dem Marker steht statt dahinter */
+export const OUTWARD_TILT_DEG = 12;
 
 export function easeInOutCubic(t: number): number {
   const x = Math.min(Math.max(t, 0), 1);
@@ -23,4 +27,14 @@ export function focusDistance(bodyRadius: number): number {
 /** Kleinster Zoom-Abstand zum fokussierten Körper */
 export function minZoomDistance(bodyRadius: number): number {
   return bodyRadius * 1.5;
+}
+
+/**
+ * Anflugrichtung (Ziel → Kamera) für L2-Teleskope (M14.3): von außen, Blick zurück zum Zentralkörper (und zur Sonne dahinter),
+ * um `OUTWARD_TILT_DEG` nach Ekliptik-Süd versetzt.
+ */
+export function outwardViewDirection(target: THREE.Vector3, center: THREE.Vector3): THREE.Vector3 {
+  const out = target.clone().sub(center).normalize();
+  const up = new THREE.Vector3(0, 1, 0).addScaledVector(out, -out.y).normalize();
+  return out.multiplyScalar(Math.cos(OUTWARD_TILT_DEG * DEG)).addScaledVector(up, -Math.sin(OUTWARD_TILT_DEG * DEG));
 }

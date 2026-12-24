@@ -18,7 +18,7 @@ import {
   type ScaleConfig,
 } from './scale';
 import { CameraController, type FocusTarget } from './scene/cameraController';
-import { fitDistance, minZoomDistance } from './scene/cameraMath';
+import { fitDistance, minZoomDistance, outwardViewDirection } from './scene/cameraMath';
 import { createAsteroidFocus } from './scene/asteroidFocus';
 import { createBeltPoints, loadBelt, type BeltPoints } from './scene/belt';
 import {
@@ -827,6 +827,8 @@ function select(requested: string | null): void {
   // Außerhalb der Abdeckung → nächstes abgedecktes Datum
   const coverage = craft?.coverage ?? (sat ? trackCoverage(sat.track) : undefined);
   if (coverage) {
+    // Satellit hinter dem Datenende (Gaia abgeschaltet): anhalten, sonst wäre er sofort wieder weg
+    if (sat && clock.jd > coverage[1]) clock.paused = true;
     const jd = clampToCoverage(coverage, clock.jd);
     if (jd !== clock.jd) {
       clock.jd = jd;
@@ -842,7 +844,8 @@ function select(requested: string | null): void {
   if (craft) updateSpacecraft();
   if (sat) updateSatellites(); // wie oben: Marker vor dem Flug
   craftModels.focus((craft && spacecraft?.crafts.find((c) => c.id === id)) || null);
-  if (target) cameraController.focus(target);
+  // L2-Teleskope von außen anfliegen: Erde und Sonne liegen in Blickrichtung
+  if (target) cameraController.focus(target, sat && outwardViewDirection(target.object.position, focusTargets.get('earth')!.object.position));
   else cameraController.overview();
   panels.afterSelect();
   bodyList.setActive(requested && num !== null && id ? requested : target ? target.id : null);

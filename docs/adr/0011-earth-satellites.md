@@ -105,7 +105,9 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
 - Ort = Szenenort der Erde + `sceneEarthOffset`. Marker 6 px, `sizeAttenuation: false`, Farbe `#c8f7c5`, Linien `#7fd98a` (Raumsonden sind blau). Label-Klasse `label-craft`.
 - **Sichtbar** ⟺ in der Abdeckung **und** nicht in der Sandbox **und** ((Gruppe `sats` an **und** Detailstufe der Erde: `isMoonDetailVisible` mit dem vorhandenen Detailradius der Erde) **oder** im Fokus).
   `focusedSystem` eines Satelliten ist immer `earth`.
-- **Offen (M14.2, Look-Card M14.3):** Real ist der Detailradius der Erde (≈ 1,15 Mio. km) kleiner als der L2-Abstand (1,2–1,75 Mio. km): L2 ist von der Erde aus nur grob entlang der Achse Erde–L2 im Bild,
+- **Look-Card M14.3 (User-Entscheidung):** L2-Teleskope werden von außen angeflogen (`outwardViewDirection`, 12° nach Süden versetzt), Erde und Sonne liegen in Blickrichtung. Liegt die Uhr bei der Auswahl hinter dem Datenende
+  (Gaia), springt sie ans Ende **und pausiert**, sonst wäre der Satellit sofort wieder weg.
+- **Offen (M14.2; in der Look-Card M14.3 nicht gewählt):** Real ist der Detailradius der Erde (≈ 1,15 Mio. km) kleiner als der L2-Abstand (1,2–1,75 Mio. km): L2 ist von der Erde aus nur grob entlang der Achse Erde–L2 im Bild,
   beim Herauszoomen verschwinden Marker und Spur. Möglicher Fix: eigener Satelliten-Detailradius (≥ 3 × `sceneEarthDistance(L2)`).
 - **L2-Spur:** eine Linie je Teleskop, `line.position` = Erde, Vertices nach `sceneEarthOffset`, nur bei Maßstabswechsel neu. Fenster jd ± 90 d über `localRanges`, Deckkraft 0,85 (Vergangenheit) und 0,25 (Zukunft).
 - **Ring:** `LineLoop`, 256 Segmente, `line.position` = Erde, Deckkraft 0,5; Neubau bei Maßstabswechsel oder wenn der Knoten seit dem letzten Bau > 1° gewandert ist.
