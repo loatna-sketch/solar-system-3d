@@ -99,6 +99,22 @@ describe('isPickable', () => {
   });
 });
 
+describe('isPickable und Sichtbarkeit (ADR 0010)', () => {
+  it('unsichtbar selbst oder über einen Vorfahren → nicht pickbar', () => {
+    const root = new THREE.Group();
+    const pivot = new THREE.Group();
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    root.add(pivot);
+    pivot.add(mesh);
+    expect(isPickable(mesh)).toBe(true);
+    for (const o of [mesh, pivot, root]) {
+      o.visible = false;
+      expect(isPickable(mesh)).toBe(false);
+      o.visible = true;
+    }
+  });
+});
+
 describe('pickScreen', () => {
   const label = (id: string, x: number, y: number, priority = 1): ScreenLabel => ({ id, x, y, w: 60, h: 20, priority });
   const body = (id: string, x: number, y: number): ScreenBody => ({ id, x, y });

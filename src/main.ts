@@ -75,7 +75,7 @@ import { createPanels } from './ui/panels';
 import { createEventList } from './ui/eventList';
 import { createTimeControls } from './ui/timeControls';
 import { SPEEDS, nearestSpeed, parseShareState, shareSearch, shareTFromJd, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
-import { formatHide } from './visibility';
+import { formatHide, isShown } from './visibility';
 import { isFormControl } from './ui/dom';
 import { MASS_LEVELS, VISITOR_ID } from './sim/nbody';
 import { SANDBOX_IDS, createSandbox, isSelectableIn, createSandboxControls, massLabel } from './ui/sandbox';
@@ -149,7 +149,7 @@ if (link.t) clock.jd = jdFromShareT(link.t)!;
 clock.rate = SPEEDS.find((s) => s.key === link.speed)!.daysPerSecond;
 clock.direction = link.direction;
 clock.paused = link.paused;
-/** Ausgeblendete Objektgruppen (ADR 0010); bis M13.2 nur durchgereicht */
+/** Ausgeblendete Objektgruppen (ADR 0010) */
 const hidden = link.hide;
 /** `hide=`-Wert; nur beim Schalten neu berechnen (M13.4), die Sets werden nie mutiert */
 const hideKey = formatHide(hidden);
@@ -232,6 +232,12 @@ const craftTargets = new Map<string, FocusTarget>();
 const craftModels = createCraftModels();
 /** Elternsystem des Fokus (moonSystem.ts `focusedSystemId`); nur dessen Monde zeigen Label und Bahnlinie */
 let focusedSystem: string | null = null;
+/** Gewähltes Objekt (Körper-, Sonden- oder Asteroiden-Fokus-ID) */
+let focusId: string | null = null;
+/** Zusatz aus dem Ereignis-Sprung (Erdmond bei Finsternissen), bis zur nächsten Auswahl */
+let eventReveal: readonly string[] = [];
+/** Objekte, die trotz ausgeblendeter Gruppe erscheinen (ADR 0010); gesetzt von `applyVisibility` */
+let reveal: ReadonlySet<string> = new Set();
 const positions = new Map<string, Vec3>();
 const moonOffset: Vec3 = [0, 0, 0];
 const orbiting: OrbitingBody[] = [];
@@ -302,7 +308,7 @@ for (const data of allBodies) {
       inner: 0,
       outer: 0,
       get solid() {
-        return ringMaterial.visible;
+        return ringMaterial.visible && root.visible;
       },
     });
   }
@@ -406,20 +412,20 @@ interface LabelEntry {
   /** Besucherstern: nur sichtbar, solange er in der Sandbox existiert */
   visitor?: boolean;
 }
+/** Verdeckende Kugel eines Fokusziels; `center` ist eine Referenz auf root.position, `radius` ein Getter (Maßstab, Gruppen: verborgen verdeckt nichts) */
+function occluder(t: FocusTarget): Sphere {
+  return {
+    center: t.object.position,
+    get radius() {
+      return t.object.visible ? t.radius : 0;
+    },
+  };
+}
 /** Labels, deren Anker hinter einem anderen Körper liegt, ausblenden (CSS-Labels kennen keinen Tiefenpuffer) */
 const labelEntries: LabelEntry[] = [...focusTargets.values()].flatMap((t) => {
   const moon = moonById.get(t.id);
   const label = t.object.children.find((c): c is CSS2DObject => c instanceof CSS2DObject);
-  // center ist eine Referenz auf root.position → bleibt ohne Kopie aktuell
-  // radius als Getter: ändert sich mit dem Maßstab
-  const others: Sphere[] = [...focusTargets.values()]
-    .filter((o) => o !== t)
-    .map((o) => ({
-      center: o.object.position,
-      get radius() {
-        return o.radius;
-      },
-    }));
+  const others: Sphere[] = [...focusTargets.values()].filter((o) => o !== t).map(occluder);
   // Ringe aller anderen Körper (der eigene Ring verdeckt das eigene Label nicht)
   const ringsOthers = [...ringDiscs.entries()].filter(([id]) => id !== t.id).map(([, d]) => d);
   const data = t.id === asteroid.data.id ? asteroid.data : allBodies.find((b) => b.id === t.id)!;
@@ -446,7 +452,7 @@ function addLabelEntry(entry: LabelEntry): void {
 }
 {
   const label = visitor.root.children.find((c): c is CSS2DObject => c instanceof CSS2DObject)!;
-  const others: Sphere[] = [...focusTargets.values()].map((o) => ({ center: o.object.position, get radius() { return o.radius; } }));
+  const others: Sphere[] = [...focusTargets.values()].map(occluder);
   const visitorSphere: Sphere = { center: visitor.root.position, get radius() { return visitor.root.visible ? visitorTarget.radius : 0; } };
   for (const e of labelEntries) e.others.push(visitorSphere); // Planeten hinter dem Besucher werden verdeckt
   addLabelEntry({ root: visitor.root, label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: VISITOR_DATA, visitor: true });
@@ -460,7 +466,7 @@ function updateLabelVisibility(): void {
     labelAnchor.copy(label.position).multiply(root.scale).add(root.position);
     // Die fokussierte Sonde verdeckt nichts: Körper davor sind halbtransparent (M12.5)
     const clear = craft !== undefined && data.id === focusedId;
-    const visible = (isVisitor ? sandbox.hasVisitor : !sandbox.active || SANDBOX_IDS.has(data.id)) && (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && (!craft || craft.active) && (clear || (!isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers)));
+    const visible = root.visible && (isVisitor ? sandbox.hasVisitor : !sandbox.active || SANDBOX_IDS.has(data.id)) && (!moon || moon.visible) && (root !== asteroid.root || asteroid.num !== null) && (!craft || craft.active) && (clear || (!isOccluded(camera.position, labelAnchor, others) && !isOccludedByRing(camera.position, labelAnchor, ringsOthers)));
     const rect = labelRects[i];
     rect.visible = visible;
     label.visible = visible;
@@ -526,7 +532,7 @@ function updatePositions(): void {
 /** Detailstufe (Label + Bahnlinie) und Linienaufbau der sichtbaren Mondbahnen; nach der Kamerabewegung aufrufen */
 function updateMoons(): void {
   for (const m of moons) {
-    m.visible = !sandbox.active && isMoonDetailVisible(camera.position.distanceTo(m.parentRoot.position), m.detailRadius, m.parent.id === focusedSystem);
+    m.visible = m.root.visible && !sandbox.active && isMoonDetailVisible(camera.position.distanceTo(m.parentRoot.position), m.detailRadius, m.parent.id === focusedSystem);
     m.line.visible = m.visible;
     if (!m.visible) continue;
     if (moonLineStale(clock.jd, m.epochJd, m.rebuildDays)) {
@@ -641,16 +647,11 @@ if (!exo) void loadSpacecraft().then((data) => {
   const craftScene = createSpacecraftScene(data.entries, data.tracks, planetAt);
   scene.add(craftScene.group);
   craftScene.crafts.forEach((craft) => {
-    const others: Sphere[] = [...focusTargets.values()].map((o) => ({
-      center: o.object.position,
-      get radius() {
-        return o.radius;
-      },
-    }));
+    const others: Sphere[] = [...focusTargets.values()].map(occluder);
     addLabelEntry({ root: craft.root, label: craft.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: craft.id, type: 'spacecraft', radiusKm: 1000 }, craft });
   });
   spacecraft = craftScene;
-  applySandboxVisibility();
+  applyVisibility();
   craftScene.crafts.forEach((obj, i) => {
     const entry = data.entries[i];
     const track = data.tracks[i];
@@ -674,7 +675,7 @@ if (!exo) void loadBelt().then((data) => {
   }
   belt = createBeltPoints(data);
   scene.add(belt.points);
-  applySandboxVisibility();
+  applyVisibility();
   bodyList.setBelt(data);
   if (pendingFocus && parseAsteroidId(pendingFocus) !== null) resolvePendingFocus(data.num.includes(parseAsteroidId(pendingFocus)!));
 });
@@ -742,22 +743,26 @@ function select(requested: string | null): void {
     applyRadii(); // Radius 0: das verborgene Fokusobjekt verdeckt keine Labels
   }
   const craft = id ? crafts.get(id) : undefined;
+  // Außerhalb der Abdeckung → nächstes abgedecktes Datum
   if (craft) {
-    // Außerhalb der Abdeckung → nächstes abgedecktes Datum; der Marker muss vor dem Flug an seiner Position stehen
     const jd = clampToCoverage(craft.coverage, clock.jd);
     if (jd !== clock.jd) {
       clock.jd = jd;
       onTimeJump();
     }
-    updateSpacecraft();
   }
-  craftModels.focus((craft && spacecraft?.crafts.find((c) => c.id === id)) || null);
   const target = id ? (focusTargets.get(id) ?? craftTargets.get(id)) : undefined;
+  // Sichtbarkeit vor der Sondenposition: ein gewähltes ausgeblendetes Objekt erscheint allein, der Marker muss vor dem Flug stehen (ADR 0010)
+  focusId = target?.id ?? null;
+  eventReveal = [];
+  focusedSystem = craft ? craftFocusSystem(craft.track, clock.jd) : focusedSystemId(target ? allBodies.find((b) => b.id === target.id) : undefined);
+  applyVisibility();
+  if (craft) updateSpacecraft();
+  craftModels.focus((craft && spacecraft?.crafts.find((c) => c.id === id)) || null);
   if (target) cameraController.focus(target);
   else cameraController.overview();
   panels.afterSelect();
   bodyList.setActive(requested && num !== null && id ? requested : target ? target.id : null);
-  focusedSystem = craft ? craftFocusSystem(craft.track, clock.jd) : focusedSystemId(target ? allBodies.find((b) => b.id === target.id) : undefined);
   loadSystemTextures();
 }
 
@@ -773,6 +778,7 @@ function updateCraftSystem(): void {
   const system = craftFocusSystem(craft.track, clock.jd);
   if (system === focusedSystem) return;
   focusedSystem = system;
+  applyVisibility();
   loadSystemTextures();
 }
 
@@ -782,7 +788,7 @@ function updateCraftModel(): void {
   if (!focused || !crafts.has(focused.id)) return;
   const planet = focusedSystem ? focusTargets.get(focusedSystem) : undefined;
   // Ohne Begegnung kann der versetzte Marker trotzdem knapp über einer Kugel stehen (M12.5): nächste Oberfläche
-  const h = Math.min(...(planet ? [planet] : [...focusTargets.values()].filter((t) => t.radius > 0)).map((t) => focused.object.position.distanceTo(t.object.position) - t.radius));
+  const h = Math.min(...(planet ? [planet] : [...focusTargets.values()].filter((t) => t.radius > 0 && t.object.visible)).map((t) => focused.object.position.distanceTo(t.object.position) - t.radius));
   craftModels.update(camera.position, focused.radius, focusTargets.get('earth')!.object.position, clock.jd, h);
 }
 
@@ -817,8 +823,12 @@ function onTimeJump(): void {
   updatePositions();
 }
 
+function craftShown(id: string): boolean {
+  return !hidden.has('crafts') || reveal.has(id);
+}
+
 function updateSpacecraft(): void {
-  spacecraft?.update({ jd: clock.jd, cfg: scaleCfg, scaleStamp, anchor: orbitAnchor, planetAt, planet: planetFrame });
+  spacecraft?.update({ jd: clock.jd, cfg: scaleCfg, scaleStamp, anchor: orbitAnchor, planetAt, planet: planetFrame, shown: craftShown });
 }
 
 // Hit-Test (ADR 0004): Labelrechteck → Raycast → nächster projizierter Körper; Labels selbst sind durchlässig
@@ -874,6 +884,8 @@ const eventList = createEventList(timeControlsRoot, () => allBodies, (j) => {
   timeControls.setSpeed(j.daysPerSecond);
   onTimeJump();
   select(j.focus);
+  eventReveal = j.reveal;
+  applyVisibility();
 });
 eventList.setEnabled(!exo);
 
@@ -886,13 +898,20 @@ const trails = createTrails(
 );
 scene.add(trails.group);
 
-/** Sichtbarkeit der Objekte, die in der Sandbox aus sind (Monde, Gürtel, Sonden, Bahnellipsen); Labels regelt `updateLabelVisibility` */
-function applySandboxVisibility(): void {
+/**
+ * Einzige Stelle, die Körper, Bahnlinien, Gürtel, Sonden und Spuren schaltet (Sandbox und Objektgruppen, ADR 0010).
+ * Mondlinien folgen `updateMoons`, Labels `updateLabelVisibility`, Sondenmarker `SpacecraftContext.shown`, das Fokus-Asteroidenobjekt `asteroidFocus`.
+ */
+function applyVisibility(): void {
   const on = sandbox.active;
-  for (const { data, root } of sceneBodies) if (root !== asteroid.root && root !== visitor.root) root.visible = !on || SANDBOX_IDS.has(data.id);
+  reveal = new Set([focusId, focusedSystem, ...eventReveal].filter((id) => id !== null));
+  for (const { data, root } of sceneBodies) {
+    if (root === asteroid.root || root === visitor.root) continue;
+    root.visible = (!on || SANDBOX_IDS.has(data.id)) && isShown(data, hidden, reveal, moonById.get(data.id)?.parent);
+  }
   visitor.root.visible = on && sandbox.hasVisitor;
-  for (const o of orbiting) if (o.line !== asteroid.line) o.line.visible = !on;
-  if (belt) belt.points.visible = !on;
+  for (const o of orbiting) if (o.line !== asteroid.line) o.line.visible = !on && o.root.visible;
+  if (belt) belt.points.visible = !on && !hidden.has('belt');
   if (spacecraft) spacecraft.group.visible = !on;
   trails.setVisible(on);
 }
@@ -915,7 +934,7 @@ function setSandbox(on: boolean): void {
   timeControls.setSandbox(on);
   eventList.setEnabled(!exo && !on);
   bodyList.refresh(); // Liste und Suchtreffer ohne/mit Monden, Asteroiden, Sonden
-  applySandboxVisibility();
+  applyVisibility();
   updatePositions();
 }
 const sandboxControls = createSandboxControls(
@@ -983,6 +1002,7 @@ window.addEventListener('resize', resize);
 applyQuality();
 resize();
 
+applyVisibility();
 updatePositions();
 updateOrientations(0);
 cameraController.snapToOverview();
@@ -1111,7 +1131,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   if (sandbox.active) {
     trails.update(clock.jd, positions, scaleCfg, scaleStamp, orbitAnchor);
   } else {
-    belt?.update(clock.jd, scaleCfg, scaleStamp);
+    if (belt?.points.visible) belt.update(clock.jd, scaleCfg, scaleStamp); // ausgeblendet: keine 5000 Bahnen je Frame; holt danach selbst auf
     // Marker vor der Kamera: sonst hinge sie der Sonde einen Frame nach (bei „1 Stunde/s“ mehrere Kameraabstände)
     updateCraftSystem();
     updateSpacecraft();
