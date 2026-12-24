@@ -2,7 +2,7 @@ import { focusedSystemId } from '../scene/moonSystem';
 import { el, isFormControl } from './dom';
 import { moveHighlight, searchKey, searchSelectable, type BeltIndex, type SearchHit } from './bodySearch';
 import type { HiddenGroups } from '../visibility';
-import { COMET_GROUP_ID, isEntryHidden, keyCommand, SPACECRAFT_GROUP_ID, stepMoon, visibleEntries, type TreeBody } from './bodyTree';
+import { COMET_GROUP_ID, isEntryHidden, keyCommand, SATELLITE_GROUP_ID, SPACECRAFT_GROUP_ID, stepMoon, visibleEntries, type TreeBody } from './bodyTree';
 
 /**
  * Hierarchische Körperliste mit Tastenkürzeln: 0/Esc = Übersicht, S = Sonne, 1–9 = n-ter Planet,
@@ -18,15 +18,18 @@ export function createBodyList(
   isSelectable: (id: string) => boolean = () => true,
   /** Ausgeblendete Gruppen und trotzdem gezeigte IDs: nicht sichtbare Einträge sind abgedunkelt (ADR 0010); Änderung mit redraw() */
   visibility: () => { hidden: HiddenGroups; reveal: ReadonlySet<string> } = () => ({ hidden: new Set(), reveal: new Set() }),
-): { redraw(): void; setActive(id: string | null): void; setBelt(belt: BeltIndex): void; setSpacecraft(crafts: { id: string; name: string }[]): void; refresh(): void; reset(): void } {
-  /** Körper plus (nach dem Laden) die Raumsonden; alle Funktionen unten arbeiten auf dieser Liste */
+): { redraw(): void; setActive(id: string | null): void; setBelt(belt: BeltIndex): void; setSpacecraft(crafts: { id: string; name: string }[]): void; setSatellites(sats: { id: string; name: string; kind: 'telescope' | 'station' }[]): void; refresh(): void; reset(): void } {
+  /** Körper plus (nach dem Laden) Raumsonden und Satelliten; alle Funktionen unten arbeiten auf `bodies` */
   let bodies: TreeBody[] = planetsAndMoons;
+  let craftBodies: TreeBody[] = [];
+  let satBodies: TreeBody[] = [];
   const planets = bodies.filter((b) => b.type === 'planet');
   const sun = bodies.find((b) => b.type === 'star')!;
   let activeId: string | null = null;
   let dwarfsOpen = false;
   let craftsOpen = false;
   let cometsOpen = false;
+  let satsOpen = false;
   let hits: SearchHit[] = [];
   let belt: BeltIndex | null = null;
   let highlight = 0;
@@ -49,7 +52,10 @@ export function createBodyList(
   const listed = () => bodies.filter((b) => isSelectable(b.id));
   const search = () => searchSelectable(input.value, bodies, belt, isSelectable);
 
-  const currentSystem = () => focusedSystemId(activeId ? bodies.find((b) => b.id === activeId) : undefined);
+  const currentSystem = () => {
+    const active = activeId ? bodies.find((b) => b.id === activeId) : undefined;
+    return active?.type === 'satellite' ? 'earth' : focusedSystemId(active); // Satelliten gehören zum Erdsystem (ADR 0011)
+  };
 
   const dim = (button: HTMLButtonElement, id: string) => {
     const { hidden, reveal } = visibility();
@@ -95,8 +101,7 @@ export function createBodyList(
     overview.addEventListener('click', () => onSelect(null));
     buttons.push(overview);
 
-    const focusedCraft = bodies.find((b) => b.id === activeId && b.type === 'spacecraft')?.id ?? null;
-    for (const e of visibleEntries(listed(), system, dwarfsOpen, craftsOpen, focusedCraft, cometsOpen)) {
+    for (const e of visibleEntries(listed(), system, dwarfsOpen, craftsOpen, activeId, cometsOpen, satsOpen)) {
       if (e.kind === 'group') {
         const g = el('button', { type: 'button', textContent: `${e.expanded ? '▾' : '▸'} ${e.name}` });
         g.classList.add('group');
@@ -104,6 +109,7 @@ export function createBodyList(
         g.setAttribute('aria-expanded', String(e.expanded));
         g.addEventListener('click', () => {
           if (e.id === SPACECRAFT_GROUP_ID) craftsOpen = !e.expanded;
+          else if (e.id === SATELLITE_GROUP_ID) satsOpen = !e.expanded;
           else if (e.id === COMET_GROUP_ID) cometsOpen = !e.expanded;
           else dwarfsOpen = !e.expanded;
           render();
@@ -165,6 +171,13 @@ export function createBodyList(
     }
   });
 
+  /** Sonden bzw. Satelliten sind geladen: Gruppe und Suchtreffer nachreichen */
+  const rebuildBodies = () => {
+    bodies = [...planetsAndMoons, ...craftBodies, ...satBodies];
+    if (input.value.trim()) hits = search();
+    render();
+  };
+
   render();
   return {
     redraw: render,
@@ -172,11 +185,13 @@ export function createBodyList(
       activeId = id;
       render();
     },
-    /** Raumsonden sind geladen: Gruppe und Suchtreffer nachreichen */
     setSpacecraft(crafts) {
-      bodies = [...planetsAndMoons, ...crafts.map((c): TreeBody => ({ id: c.id, name: c.name, type: 'spacecraft' }))];
-      if (input.value.trim()) hits = search();
-      render();
+      craftBodies = crafts.map((c) => ({ id: c.id, name: c.name, type: 'spacecraft' }));
+      rebuildBodies();
+    },
+    setSatellites(sats) {
+      satBodies = sats.map((s) => ({ id: s.id, name: s.name, type: 'satellite', kind: s.kind }));
+      rebuildBodies();
     },
     /** Wählbarkeit hat sich geändert (Sandbox an/aus): Treffer und Liste neu aufbauen */
     refresh() {
@@ -190,7 +205,7 @@ export function createBodyList(
       input.blur();
       hits = [];
       highlight = 0;
-      dwarfsOpen = craftsOpen = cometsOpen = false;
+      dwarfsOpen = craftsOpen = cometsOpen = satsOpen = false;
       render();
     },
     /** Gürtel ist geladen: Asteroiden-Treffer nachreichen, falls schon gesucht wird */

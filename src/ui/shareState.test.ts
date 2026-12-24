@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPEEDS, jdFromShareT, nearestSpeed, parseShareState, shareSearch, shareTFromJd, type ShareContext, type ShareState } from './shareState';
+import { SPEEDS, jdFromShareT, nearestSpeed, parseShareState, shareSearch, shareTFromJd, type ShareContext, type ShareState, pendingMarkerFocus } from './shareState';
 
 const ctx: ShareContext = {
   ids: new Set(['sun', 'earth', 'saturn', 'moon']),
@@ -71,5 +71,20 @@ describe('shareState', () => {
     expect(shareTFromJd(jdFromShareT('9999-12-31T23:59:59Z')!)).toBe('9999-12-31T23:59:59Z');
     expect(shareTFromJd(1e8)).toBeNull();
     expect(shareTFromJd(0)).toBeNull(); // Jahr −4712
+  });
+});
+
+describe('pendingMarkerFocus (M14.3)', () => {
+  const crafts = new Set(['voyager1']);
+  const sats = new Set(['jwst']);
+  it('`jwst` bleibt pending, bis Sonden und Satelliten geladen sind', () => {
+    expect(pendingMarkerFocus('jwst', [null, null])).toBe('wait');
+    expect(pendingMarkerFocus('jwst', [crafts, null])).toBe('wait'); // früher verwarf hier das Laden der Sonden
+    expect(pendingMarkerFocus('jwst', [null, sats])).toBe('select');
+    expect(pendingMarkerFocus('jwst', [crafts, sats])).toBe('select');
+  });
+  it('unbekannt: erst verwerfen, wenn alles geladen oder gescheitert (leer) ist', () => {
+    expect(pendingMarkerFocus('nix', [new Set(), null])).toBe('wait');
+    expect(pendingMarkerFocus('nix', [new Set(), new Set()])).toBe('drop');
   });
 });

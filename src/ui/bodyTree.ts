@@ -5,7 +5,9 @@ import { isShown, type GroupId, type HiddenGroups } from '../visibility';
 export interface TreeBody {
   id: string;
   name: string;
-  type: 'star' | 'planet' | 'dwarf' | 'comet' | 'moon' | 'spacecraft';
+  type: 'star' | 'planet' | 'dwarf' | 'comet' | 'moon' | 'spacecraft' | 'satellite';
+  /** Nur Satelliten (ADR 0011): Weltraumteleskop oder Raumstation */
+  kind?: 'telescope' | 'station';
   /** Nur Monde: id des Elternkörpers */
   parent?: string;
 }
@@ -13,11 +15,13 @@ export interface TreeBody {
 export const DWARF_GROUP_ID = 'group:dwarfs';
 export const COMET_GROUP_ID = 'group:comets';
 export const SPACECRAFT_GROUP_ID = 'group:spacecraft';
+export const SATELLITE_GROUP_ID = 'group:satellites';
 
 const GROUP_ROWS: ReadonlyMap<string, GroupId> = new Map([
   [DWARF_GROUP_ID, 'dwarfs'],
   [COMET_GROUP_ID, 'comets'],
   [SPACECRAFT_GROUP_ID, 'crafts'],
+  [SATELLITE_GROUP_ID, 'sats'],
 ]);
 
 /**
@@ -33,8 +37,9 @@ export function isEntryHidden(id: string, bodies: readonly TreeBody[], hidden: H
   if (!body) return false;
   const { type, parent } = body;
   if (type === 'spacecraft') return hidden.has('crafts');
+  if (type === 'satellite') return hidden.has('sats');
   const p = bodies.find((b) => b.id === parent);
-  return !isShown({ id, type, parent }, hidden, reveal, p && p.type !== 'spacecraft' ? { id: p.id, type: p.type, parent: p.parent } : undefined);
+  return !isShown({ id, type, parent }, hidden, reveal, p && p.type !== 'spacecraft' && p.type !== 'satellite' ? { id: p.id, type: p.type, parent: p.parent } : undefined);
 }
 
 export type TreeEntry =
@@ -46,15 +51,17 @@ export type TreeEntry =
  * Die Monde des fokussierten Systems (`focusedSystem`, siehe `focusedSystemId`) stehen eingerückt unter ihrem Elternkörper.
  * Die Gruppe ist offen, wenn `dwarfsOpen` gesetzt ist oder das fokussierte System ein Zwergplanet ist (sonst wäre der Fokus unsichtbar).
  * Danach die Gruppe „Kometen“ (M10.4, nur wenn es welche gibt), offen bei `cometsOpen` oder wenn das fokussierte System ein Komet ist.
- * Danach folgt die Gruppe „Raumsonden“ (M8.3, nur wenn es welche gibt), offen bei `craftsOpen` oder wenn `focusedCraft` eine Sonde ist.
+ * Danach folgt die Gruppe „Raumsonden“ (M8.3, nur wenn es welche gibt), offen bei `craftsOpen` oder wenn `focusedMarker` eine Sonde ist.
+ * Zuletzt die Gruppe „Satelliten“ (M14.3, ADR 0011), offen bei `satsOpen` oder wenn `focusedMarker` ein Satellit ist.
  */
 export function visibleEntries(
   bodies: TreeBody[],
   focusedSystem: string | null,
   dwarfsOpen: boolean,
   craftsOpen = false,
-  focusedCraft: string | null = null,
+  focusedMarker: string | null = null,
   cometsOpen = false,
+  satsOpen = false,
 ): TreeEntry[] {
   const entries: TreeEntry[] = [];
   const pushBody = (b: TreeBody) => {
@@ -85,9 +92,16 @@ export function visibleEntries(
 
   const crafts = bodies.filter((b) => b.type === 'spacecraft');
   if (crafts.length > 0) {
-    const expanded = craftsOpen || crafts.some((c) => c.id === focusedCraft);
+    const expanded = craftsOpen || crafts.some((c) => c.id === focusedMarker);
     entries.push({ kind: 'group', id: SPACECRAFT_GROUP_ID, name: 'Raumsonden', expanded });
     if (expanded) crafts.forEach(pushBody);
+  }
+
+  const sats = bodies.filter((b) => b.type === 'satellite');
+  if (sats.length > 0) {
+    const expanded = satsOpen || sats.some((s) => s.id === focusedMarker);
+    entries.push({ kind: 'group', id: SATELLITE_GROUP_ID, name: 'Satelliten', expanded });
+    if (expanded) sats.forEach(pushBody);
   }
   return entries;
 }

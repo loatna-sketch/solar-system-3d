@@ -29,7 +29,7 @@ export interface TrackSample {
 export type PlanetPosition = (bodyId: string, jd: number) => Vec3;
 
 const AU_KM = 149_597_870.7;
-const C_KM_S = 299_792.458;
+export const C_KM_S = 299_792.458;
 const DAY_S = 86_400;
 /** Obergrenze der ausblendenden Anschlusskorrektur (Tage) */
 const MAX_BLEND_DAYS = 365;

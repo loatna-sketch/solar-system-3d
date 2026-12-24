@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bodies } from '../data/bodies';
-import { COMET_GROUP_ID, DWARF_GROUP_ID, SPACECRAFT_GROUP_ID, isEntryHidden, keyCommand, stepMoon, visibleEntries } from './bodyTree';
+import { COMET_GROUP_ID, DWARF_GROUP_ID, SATELLITE_GROUP_ID, SPACECRAFT_GROUP_ID, isEntryHidden, keyCommand, stepMoon, visibleEntries } from './bodyTree';
 import type { TreeBody } from './bodyTree';
 import { focusedSystemId } from '../scene/moonSystem';
 import type { GroupId } from '../visibility';
@@ -179,5 +179,36 @@ describe('isEntryHidden', () => {
     expect(off('asteroid:4', ['belt'], ['asteroid:4'])).toBe(false);
     expect(off('pluto', ['dwarfs'], ['charon', 'pluto'])).toBe(false);
     expect(off('nix', ['dwarfs'], ['charon', 'pluto'])).toBe(true);
+  });
+});
+
+describe('Gruppe „Satelliten“ (M14.3, ADR 0011)', () => {
+  const all: TreeBody[] = [
+    ...bodies,
+    { id: 'voyager1', name: 'Voyager 1', type: 'spacecraft' },
+    { id: 'jwst', name: 'James Webb (JWST)', type: 'satellite', kind: 'telescope' },
+  ];
+  const entries = (focus: string | null = null, open = false) => visibleEntries(all, focus ? 'earth' : null, false, false, focus, false, open);
+
+  it('eingeklappt nach den Raumsonden', () => {
+    const e = entries();
+    expect(e.map((x) => x.id).slice(-2)).toEqual([SPACECRAFT_GROUP_ID, SATELLITE_GROUP_ID]);
+    expect(e[e.length - 1]).toMatchObject({ kind: 'group', name: 'Satelliten', expanded: false });
+  });
+  it('offen: Teleskop darunter', () => {
+    expect(entries(null, true).at(-1)).toMatchObject({ kind: 'body', id: 'jwst', type: 'satellite' });
+  });
+  it('ein fokussierter Satellit öffnet seine Gruppe, nicht die der Sonden', () => {
+    const ids = entries('jwst').map((x) => x.id);
+    expect(ids).toContain('jwst');
+    expect(ids).not.toContain('voyager1');
+    expect(ids).toContain('moon'); // Erdsystem
+  });
+  it('abgedunkelt bei `sats`, außer der gezeigte Satellit', () => {
+    const hidden = new Set<GroupId>(['sats']);
+    expect(isEntryHidden('jwst', all, hidden, new Set())).toBe(true);
+    expect(isEntryHidden(SATELLITE_GROUP_ID, all, hidden, new Set())).toBe(true);
+    expect(isEntryHidden('jwst', all, hidden, new Set(['jwst']))).toBe(false);
+    expect(isEntryHidden('voyager1', all, hidden, new Set())).toBe(false);
   });
 });

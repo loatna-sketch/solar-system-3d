@@ -23,23 +23,21 @@ export function normalize(s: string): string {
  * Treffer über `name` und `id`: Präfix-Treffer vor Teilstring-Treffern, darin die Reihenfolge von `bodies`.
  * Leere Eingabe (auch nur Leerzeichen) ergibt keine Treffer. Höchstens `limit` (Standard 8).
  * Raumsonden (`type: 'spacecraft'`, „Voyager 1 · Raumsonde“) stehen nach allen übrigen Körpern (M8.3).
+ * Danach die Satelliten („James Webb (JWST) · Weltraumteleskop“, ADR 0011).
  * Mit `belt` folgen nach allen Körpern die Asteroiden (Name, Nummer oder „Nummer Name“; Präfix vor Teilstring, Nummernfolge); die Obergrenze gilt gemeinsam.
  */
 export function searchBodies(query: string, bodies: TreeBody[], limit = MAX_HITS, belt?: BeltIndex | null): SearchHit[] {
   const q = normalize(query);
   if (!q) return [];
-  const prefix: SearchHit[] = [];
-  const partial: SearchHit[] = [];
-  const craftPrefix: SearchHit[] = [];
-  const craftPartial: SearchHit[] = [];
+  // je Klasse (Körper, Sonden, Satelliten) erst Präfix-, dann Teilstring-Treffer
+  const buckets: SearchHit[][] = [[], [], [], [], [], []];
   for (const b of bodies) {
     const keys = [normalize(b.name), normalize(b.id)];
-    const hit: SearchHit = { id: b.id, label: hitLabel(b, bodies) };
-    const craft = b.type === 'spacecraft';
-    if (keys.some((k) => k.startsWith(q))) (craft ? craftPrefix : prefix).push(hit);
-    else if (keys.some((k) => k.includes(q))) (craft ? craftPartial : partial).push(hit);
+    const rank = b.type === 'spacecraft' ? 2 : b.type === 'satellite' ? 4 : 0;
+    const miss = keys.some((k) => k.startsWith(q)) ? 0 : keys.some((k) => k.includes(q)) ? 1 : null;
+    if (miss !== null) buckets[rank + miss].push({ id: b.id, label: hitLabel(b, bodies) });
   }
-  const hits = [...prefix, ...partial, ...craftPrefix, ...craftPartial].slice(0, limit);
+  const hits = buckets.flat().slice(0, limit);
   return belt && hits.length < limit ? [...hits, ...searchBelt(q, belt, limit - hits.length)] : hits;
 }
 
@@ -68,6 +66,7 @@ function searchBelt(q: string, belt: BeltIndex, limit: number): SearchHit[] {
 
 function hitLabel(b: TreeBody, bodies: TreeBody[]): string {
   if (b.type === 'spacecraft') return `${b.name} · Raumsonde`;
+  if (b.type === 'satellite') return `${b.name} · ${b.kind === 'station' ? 'Raumstation' : 'Weltraumteleskop'}`;
   const parent = b.parent ? bodies.find((p) => p.id === b.parent) : undefined;
   return parent ? `${b.name} · ${parent.name}` : b.name;
 }

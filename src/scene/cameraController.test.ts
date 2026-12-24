@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CameraController, type FocusTarget } from './cameraController';
-import { fitDistance, focusDistance } from './cameraMath';
+import { fitDistance, focusDistance, outwardViewDirection, OUTWARD_TILT_DEG } from './cameraMath';
 
 const OVERVIEW_RADIUS = 45;
 const FLIGHT = 1.2;
@@ -249,5 +249,24 @@ describe('CameraController', () => {
     controller.focus(focus);
     controller.update(-10);
     expect(controller.mode).toBe('flying');
+  });
+});
+
+describe('Anflug mit Erdblick (M14.3)', () => {
+  it('Kamera steht außen, die Erde erscheint knapp unter dem Ziel', () => {
+    const { camera, controller, focus } = setup();
+    const earth = new THREE.Vector3(7, 0, -3.5);
+    controller.focus(focus, outwardViewDirection(focus.object.position, earth));
+    run(controller, 30, 0.06);
+    camera.lookAt(focus.object.position);
+    camera.updateMatrixWorld();
+    const seen = camera.worldToLocal(earth.clone()); // Kamerakoordinaten: −z = Blickrichtung
+    expect(camera.position.distanceTo(focus.object.position)).toBeCloseTo(focusDistance(focus.radius));
+    expect(camera.position.distanceTo(earth)).toBeGreaterThan(focus.object.position.distanceTo(earth));
+    expect(seen.z).toBeLessThan(0);
+    expect(seen.x).toBeCloseTo(0);
+    const belowDeg = (Math.atan2(-seen.y, -seen.z) * 180) / Math.PI;
+    expect(belowDeg).toBeGreaterThan(5);
+    expect(belowDeg).toBeLessThan(OUTWARD_TILT_DEG);
   });
 });

@@ -109,3 +109,12 @@ export function shareSearch(state: ShareState, search: string, defaultSpeed: Spe
   const query = [rest, mine].filter(Boolean).join('&');
   return query ? `?${query}` : '';
 }
+
+/**
+ * Link-Fokus auf Raumsonde oder Satellit (ADR 0011, M14.3): `sources` je Datensatz die bekannten IDs, `null` = lädt noch
+ * (gescheitert = leer). Wählen, sobald die ID bekannt ist; verwerfen erst, wenn alle Quellen fertig sind.
+ */
+export function pendingMarkerFocus(id: string, sources: readonly (Pick<ReadonlySet<string>, 'has'> | null)[]): 'select' | 'drop' | 'wait' {
+  if (sources.some((s) => s?.has(id))) return 'select';
+  return sources.every((s) => s !== null) ? 'drop' : 'wait';
+}

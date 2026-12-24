@@ -4,10 +4,11 @@ import { heliocentricPositions } from '../sim/system';
 import { JD_J2000 } from '../sim/time';
 import { asteroidRadiusKm } from '../sim/belt';
 import { readFileSync } from 'node:fs';
-import { lightTimeHours, spacecraftPosition, spacecraftSpeedKmS, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
+import { clampToCoverage, trackCoverage, lightTimeHours, spacecraftPosition, spacecraftSpeedKmS, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
 import { exoSystems, type ExoSystem } from '../data/exoplanets';
 import { toBodyData } from '../sim/exoplanet';
-import { exoRows, formatLightYears, formatYear, craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle, sandboxRows } from './infoPanel';
+import { exoRows, formatLightYears, formatYear, craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle, sandboxRows, satelliteInfo, satelliteRows } from './infoPanel';
+import type { Satellite, SatelliteEntry } from '../sim/satellites';
 
 const positions = heliocentricPositions(bodies, JD_J2000);
 const byId = (id: string) => bodies.find((b) => b.id === id)!;
@@ -208,5 +209,38 @@ describe('exoRows (M9.3)', () => {
   it('Jahr: unter 2 a in Tagen, darüber in Jahren', () => {
     expect(formatYear(88)).toBe('88,0 Tage');
     expect(formatYear(4332.6)).toBe('11,9 Jahre');
+  });
+});
+
+describe('Info-Zeilen eines L2-Teleskops (M14.3)', () => {
+  const read = (file: string): unknown => JSON.parse(readFileSync(new URL(`../../public/data/satellites/${file}`, import.meta.url), 'utf8'));
+  const sats: Satellite[] = (read('index.json') as { satellites: SatelliteEntry[] }).satellites.map((e) => ({ ...e, track: read(`${e.id}.json`) as SpacecraftTrack }));
+  const info = (id: string, jd: number) => satelliteInfo(sats.find((s) => s.id === id)!, jd, [1, 0, 0]);
+  const value = (rows: { key: string; value: string }[], key: string) => rows.find((r) => r.key === key)?.value;
+
+  it('JWST: 1,1–1,8 Mio. km, 3,9–5,9 s', () => {
+    for (let jd = 2459700; jd < 2463200; jd += 97) {
+      const i = info('jwst', jd)!;
+      expect(i.earthKm).toBeGreaterThan(1.1e6);
+      expect(i.earthKm).toBeLessThan(1.8e6);
+      const s = Number(value(satelliteRows(i), 'light')!.replace(' s', '').replace(',', '.'));
+      expect(s).toBeGreaterThan(3.9);
+      expect(s).toBeLessThan(5.9);
+    }
+  });
+  it('Typ, Start, Ort, km statt AU; Betrieb nur bei Gaia', () => {
+    const rows = satelliteRows(info('jwst', 2461400)!);
+    expect(rows.map((r) => r.key)).toEqual(['type', 'start', 'place', 'earth', 'light', 'sun']);
+    expect(value(rows, 'start')).toBe('25.12.2021');
+    expect(value(rows, 'earth')).toMatch(/ km$/);
+    expect(value(satelliteRows(info('gaia', 2460000)!), 'operation')).toBe('bis 27.03.2025');
+    expect(value(satelliteRows(info('euclid', 2461000)!), 'start')).toBe('01.07.2023');
+  });
+  it('außerhalb der Abdeckung: null; Gaia heute springt auf 2025-03-26', () => {
+    const gaia = sats.find((s) => s.id === 'gaia')!;
+    expect(info('gaia', 2461400)).toBeNull();
+    const jd = clampToCoverage(trackCoverage(gaia.track), 2461400);
+    expect(formatDate(jd)).toBe('26.03.2025');
+    expect(info('gaia', jd)).not.toBeNull();
   });
 });

@@ -18,7 +18,7 @@ import {
   type ScaleConfig,
 } from './scale';
 import { CameraController, type FocusTarget } from './scene/cameraController';
-import { fitDistance, minZoomDistance } from './scene/cameraMath';
+import { fitDistance, minZoomDistance, outwardViewDirection } from './scene/cameraMath';
 import { createAsteroidFocus } from './scene/asteroidFocus';
 import { createBeltPoints, loadBelt, type BeltPoints } from './scene/belt';
 import {
@@ -34,6 +34,7 @@ import {
 } from './scene/spacecraft';
 import { createCraftModels } from './scene/spacecraftModel';
 import { createSatelliteScene, loadSatellites, type SatelliteScene } from './scene/satellites';
+import type { Satellite } from './sim/satellites';
 import { createCometTail, type CometTail } from './scene/cometTail';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
@@ -71,12 +72,12 @@ import { createBodyList } from './ui/bodyList';
 import { createScaleTransition, stepTransition, toggleTarget, transitionValue } from './scaleTransition';
 import { createScaleToggle } from './ui/scaleToggle';
 import { createSystemSwitch, systemFromSearch } from './ui/systemSwitch';
-import { createInfoPanel, encounterLabel, formatLightYears, type CraftInfo } from './ui/infoPanel';
+import { createInfoPanel, encounterLabel, formatLightYears, satelliteInfo, type CraftInfo } from './ui/infoPanel';
 import { createPanels } from './ui/panels';
 import { createEventList } from './ui/eventList';
 import { createTimeControls } from './ui/timeControls';
 import { goHome, initialState } from './ui/home';
-import { SPEEDS, nearestSpeed, parseShareState, shareSearch, shareTFromJd, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
+import { SPEEDS, nearestSpeed, parseShareState, pendingMarkerFocus, shareSearch, shareTFromJd, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
 import { formatHide, isShown, type HiddenGroups } from './visibility';
 import { createVisibilityPanel } from './ui/visibilityPanel';
 import { isFormControl } from './ui/dom';
@@ -224,7 +225,7 @@ let belt: BeltPoints | null = null;
 let spacecraft: SpacecraftScene | null = null;
 /** L2-Teleskope (lazy, ADR 0011), sobald `data/satellites/` geladen ist */
 let satellites: SatelliteScene | null = null;
-/** Wählbare Raumsonden (M8.3) und ihre Fokusziele (Pseudo-Radius 1000 km), sobald die Daten geladen sind */
+/** Wählbare Raumsonden (M8.3), sobald die Daten geladen sind */
 interface CraftRecord {
   entry: SpacecraftIndexEntry;
   track: SpacecraftTrack;
@@ -232,7 +233,12 @@ interface CraftRecord {
   encounters: CraftInfo['encounters'];
 }
 const crafts = new Map<string, CraftRecord>();
-const craftTargets = new Map<string, FocusTarget>();
+/** Wählbare L2-Teleskope (M14.3) */
+const satelliteRecords = new Map<string, Satellite>();
+/** Fokusziele der Marker (Sonden und Satelliten, Pseudo-Radius 1000 km) */
+const markerTargets = new Map<string, FocusTarget>();
+/** Geladene (oder gescheiterte) Datensätze für den Link-Fokus */
+const loaded = { crafts: false, satellites: false };
 /** 3D-Modell der fokussierten Sonde (ADR 0009, M12.2), lädt erst beim Fokus */
 const craftModels = createCraftModels();
 /** Elternsystem des Fokus (moonSystem.ts `focusedSystemId`); nur dessen Monde zeigen Label und Bahnlinie */
@@ -397,7 +403,7 @@ function applyRadii(): void {
     }
     if (moon) moon.detailRadius = moonDetailRadius(data.orbit!, moon.parent.radiusKm, scaleCfg);
   }
-  for (const t of craftTargets.values()) t.radius = sceneRadius(CRAFT_FOCUS_RADIUS_KM, scaleCfg);
+  for (const t of markerTargets.values()) t.radius = sceneRadius(CRAFT_FOCUS_RADIUS_KM, scaleCfg);
   // Raumsonden-Begegnungen: Detailstufe des Planetensystems = größter Mond-Detailradius, mindestens 10 Radien
   for (const b of bodies) {
     detailRadii.set(b.id, Math.max(10 * sceneRadius(b.radiusKm, scaleCfg), ...moons.filter((m) => m.parent.id === b.id).map((m) => m.detailRadius)));
@@ -416,7 +422,7 @@ interface LabelEntry {
   craft?: { active: boolean };
   /** Besucherstern: nur sichtbar, solange er in der Sandbox existiert */
   visitor?: boolean;
-  /** `false`: nicht wählbar (Besucherstern; Satelliten bis zu ihrem Auswahl-Inkrement, ADR 0011) */
+  /** `false`: nicht wählbar (Besucherstern) */
   pickable?: boolean;
 }
 /** Verdeckende Kugel eines Fokusziels; `center` ist eine Referenz auf root.position, `radius` ein Getter (Maßstab, Gruppen: verborgen verdeckt nichts) */
@@ -650,7 +656,8 @@ function planetFrame(id: string): PlanetFrame | undefined {
 
 if (!exo) void loadSpacecraft().then((data) => {
   if (!data) {
-    if (pendingFocus && parseAsteroidId(pendingFocus) === null) pendingFocus = null;
+    loaded.crafts = true;
+    resolveMarkerFocus();
     return;
   }
   const craftScene = createSpacecraftScene(data.entries, data.tracks, planetAt);
@@ -670,11 +677,12 @@ if (!exo) void loadSpacecraft().then((data) => {
       jd: encounterJumpJd(e, coverage),
     }));
     crafts.set(entry.id, { entry, track, coverage, encounters });
-    craftTargets.set(entry.id, { id: entry.id, object: obj.root, radius: 0 });
+    markerTargets.set(entry.id, { id: entry.id, object: obj.root, radius: 0 });
   });
   applyRadii();
   bodyList.setSpacecraft(data.entries);
-  if (pendingFocus && parseAsteroidId(pendingFocus) === null) resolvePendingFocus(crafts.has(pendingFocus));
+  loaded.crafts = true;
+  resolveMarkerFocus();
 });
 
 if (!exo) void loadBelt().then((data) => {
@@ -690,17 +698,36 @@ if (!exo) void loadBelt().then((data) => {
 });
 
 if (!exo) void loadSatellites().then((data) => {
-  if (!data) return;
+  if (!data) {
+    loaded.satellites = true;
+    resolveMarkerFocus();
+    return;
+  }
   const satelliteScene = createSatelliteScene(data);
   scene.add(satelliteScene.group);
   for (const sat of satelliteScene.satellites) {
     const others: Sphere[] = [...focusTargets.values()].map(occluder);
-    addLabelEntry({ root: sat.root, label: sat.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: sat.id, type: 'satellite', radiusKm: 0 }, craft: sat, pickable: false });
+    addLabelEntry({ root: sat.root, label: sat.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: sat.id, type: 'satellite', radiusKm: 0 }, craft: sat });
   }
   satellites = satelliteScene;
+  satelliteScene.satellites.forEach((obj, i) => {
+    satelliteRecords.set(obj.id, data[i]);
+    markerTargets.set(obj.id, { id: obj.id, object: obj.root, radius: 0 });
+  });
+  applyRadii();
+  bodyList.setSatellites(data);
+  loaded.satellites = true;
+  resolveMarkerFocus();
 });
 
-/** Link-Fokus auf Asteroid/Sonde, jetzt geladen: auswählen (`found`) oder verwerfen */
+/** Link-Fokus auf Sonde oder Satellit, sobald bekannt (ADR 0011); Asteroiden löst der Gürtel auf */
+function resolveMarkerFocus(): void {
+  if (!pendingFocus || parseAsteroidId(pendingFocus) !== null) return;
+  const action = pendingMarkerFocus(pendingFocus, [loaded.crafts ? crafts : null, loaded.satellites ? satelliteRecords : null]);
+  if (action !== 'wait') resolvePendingFocus(action === 'select');
+}
+
+/** Link-Fokus, jetzt geladen: auswählen (`found`) oder verwerfen */
 function resolvePendingFocus(found: boolean): void {
   const id = pendingFocus;
   pendingFocus = null;
@@ -796,23 +823,29 @@ function select(requested: string | null): void {
     applyRadii(); // Radius 0: das verborgene Fokusobjekt verdeckt keine Labels
   }
   const craft = id ? crafts.get(id) : undefined;
+  const sat = id ? satelliteRecords.get(id) : undefined;
   // Außerhalb der Abdeckung → nächstes abgedecktes Datum
-  if (craft) {
-    const jd = clampToCoverage(craft.coverage, clock.jd);
+  const coverage = craft?.coverage ?? (sat ? trackCoverage(sat.track) : undefined);
+  if (coverage) {
+    // Satellit hinter dem Datenende (Gaia abgeschaltet): anhalten, sonst wäre er sofort wieder weg
+    if (sat && clock.jd > coverage[1]) clock.paused = true;
+    const jd = clampToCoverage(coverage, clock.jd);
     if (jd !== clock.jd) {
       clock.jd = jd;
       onTimeJump();
     }
   }
-  const target = id ? (focusTargets.get(id) ?? craftTargets.get(id)) : undefined;
+  const target = id ? (focusTargets.get(id) ?? markerTargets.get(id)) : undefined;
   // Sichtbarkeit vor der Sondenposition: ein gewähltes ausgeblendetes Objekt erscheint allein, der Marker muss vor dem Flug stehen (ADR 0010)
   focusId = target?.id ?? null;
   eventReveal = [];
-  focusedSystem = craft ? craftFocusSystem(craft.track, clock.jd) : focusedSystemId(target ? allBodies.find((b) => b.id === target.id) : undefined);
+  focusedSystem = craft ? craftFocusSystem(craft.track, clock.jd) : sat ? 'earth' : focusedSystemId(target ? allBodies.find((b) => b.id === target.id) : undefined);
   applyVisibility();
   if (craft) updateSpacecraft();
+  if (sat) updateSatellites(); // wie oben: Marker vor dem Flug
   craftModels.focus((craft && spacecraft?.crafts.find((c) => c.id === id)) || null);
-  if (target) cameraController.focus(target);
+  // L2-Teleskope von außen anfliegen: Erde und Sonne liegen in Blickrichtung
+  if (target) cameraController.focus(target, sat && outwardViewDirection(target.object.position, focusTargets.get('earth')!.object.position));
   else cameraController.overview();
   panels.afterSelect();
   bodyList.setActive(requested && num !== null && id ? requested : target ? target.id : null);
@@ -845,12 +878,12 @@ function updateCraftModel(): void {
   craftModels.update(camera.position, focused.radius, focusTargets.get('earth')!.object.position, clock.jd, h);
 }
 
-/** Nach der Kamera (M12.5): Körper vor oder um die fokussierte Sonde samt Ringen halbtransparent, alle anderen deckend */
+/** Nach der Kamera (M12.5): Körper vor oder um die fokussierte Sonde bzw. den Satelliten samt Ringen halbtransparent, alle anderen deckend */
 let anyFaded = false;
 function updateCraftFade(): void {
   const focused = cameraController.focused;
   // Außerhalb der Abdeckung ist die Sonde unsichtbar: nichts ausblenden
-  const craft = focused && focused.object.visible && crafts.has(focused.id) ? focused : null;
+  const craft = focused && focused.object.visible && markerTargets.has(focused.id) ? focused : null;
   if (!craft && !anyFaded) return;
   anyFaded = false;
   for (const { data, root, sphere, rings, target } of sceneBodies) {
@@ -1130,7 +1163,7 @@ if (link.focus && (focusTargets.has(link.focus) || parseAsteroidId(link.focus) =
 else if (link.focus) pendingFocus = link.focus; // Asteroid: nach dem Laden des Gürtels
 else if (!exo && !link.sandbox) {
   const raw = new URLSearchParams(window.location.search).get('focus');
-  if (raw && /^[a-z0-9_-]+$/i.test(raw)) pendingFocus = raw; // Sonde: nach dem Laden
+  if (raw && /^[a-z0-9_-]+$/i.test(raw)) pendingFocus = raw; // Sonde oder Satellit: nach dem Laden
 }
 syncShareUrl(performance.now(), true);
 
@@ -1163,6 +1196,11 @@ function updateInfoPanel(): void {
   const craft = id ? crafts.get(id) : undefined;
   if (craft) {
     infoPanel.updateCraft(craftInfo(craft));
+    return;
+  }
+  const sat = id ? satelliteRecords.get(id) : undefined;
+  if (sat) {
+    infoPanel.updateSatellite(satelliteInfo(sat, clock.jd, positions.get('earth')!));
     return;
   }
   if (id && id === asteroid.data.id && belt && asteroid.num !== null) {
