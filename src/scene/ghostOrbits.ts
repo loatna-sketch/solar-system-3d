@@ -41,6 +41,8 @@ export interface GhostOrbits {
   update(cfg: ScaleConfig, overviewRadius: number): void;
   /** Größter Aphelabstand aller Geisterbahnen (Szenen-Einheiten) für die Zoomgrenze */
   extent(cfg: ScaleConfig): number;
+  /** `lines`: Bahnen; `labels`: Bahnnamen und „→ Erde“. Ein Bahnname erscheint nur mit seiner Linie (Kindobjekt) */
+  setVisible(lines: boolean, labels: boolean): void;
 }
 
 /**
@@ -81,5 +83,12 @@ export function createGhostOrbits(scene: THREE.Scene, defs: readonly GhostOrbitD
   return {
     update,
     extent: (c) => defs.reduce((m, d) => Math.max(m, ghostOrbitExtent(d, c)), 0),
+    setVisible(showLines, showLabels) {
+      for (const { line, label } of lines) {
+        line.visible = showLines;
+        label.visible = showLabels;
+      }
+      dirLabel.visible = showLabels;
+    },
   };
 }

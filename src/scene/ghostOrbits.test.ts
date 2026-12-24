@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bodies } from '../data/bodies';
 import { exoSystems } from '../data/exoplanets';
 import { sceneDistance, systemLambdaOf, systemScales } from '../scale';
 import { toBodyData } from '../sim/exoplanet';
-import { ghostOrbitExtent, ghostOrbitPoints } from './ghostOrbits';
+import { createGhostOrbits, ghostOrbitExtent, ghostOrbitPoints } from './ghostOrbits';
 
 const trappist = exoSystems.find((s) => s.id === 'trappist-1')!;
 const scales = systemScales(systemLambdaOf(toBodyData(trappist)));
@@ -30,5 +31,28 @@ describe('Geisterbahnen', () => {
     expect(sceneDistance(mercury.a[0], cfg)).toBeCloseTo(110, -1);
     expect(sceneDistance(earth.a[0], cfg)).toBeCloseTo(176, -1);
     expect(ghostOrbitExtent({ id: 'earth', name: 'Erdbahn', aAu: earth.a[0], e: earth.e[0] }, cfg)).toBeGreaterThan(176);
+  });
+});
+
+describe('Geisterbahnen: Sichtbarkeit (ADR 0010, M13.3)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('Linien und Labels getrennt schaltbar, extent unverändert', () => {
+    vi.stubGlobal('document', { createElement: () => ({ style: {}, setAttribute() {} }) });
+    const scene = new THREE.Scene();
+    const cfg = scales.compressed;
+    const ghosts = createGhostOrbits(scene, [{ id: 'earth', name: 'Erdbahn', aAu: earth.a[0], e: earth.e[0] }], [1, 0, 0], '→ Erde', cfg, 100);
+    const line = scene.getObjectByName('ghost-earth')!;
+    const [name] = line.children;
+    const toEarth = scene.children.find((c) => c !== line)!;
+    const visible = () => [line.visible, name.visible, toEarth.visible];
+    const extent = ghosts.extent(cfg);
+    ghosts.setVisible(true, false);
+    expect(visible()).toEqual([true, false, false]);
+    ghosts.setVisible(false, true);
+    expect(visible()).toEqual([false, true, true]);
+    ghosts.setVisible(false, false);
+    expect(visible()).toEqual([false, false, false]);
+    expect(ghosts.extent(cfg)).toBe(extent);
   });
 });
