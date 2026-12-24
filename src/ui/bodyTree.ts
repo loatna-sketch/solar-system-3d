@@ -1,4 +1,6 @@
 /** Reine Logik der hierarchischen Körperliste (ADR 0003): sichtbare Einträge und Mond-Navigation. */
+import { parseAsteroidId } from '../sim/belt';
+import { isShown, type GroupId, type HiddenGroups } from '../visibility';
 
 export interface TreeBody {
   id: string;
@@ -11,6 +13,29 @@ export interface TreeBody {
 export const DWARF_GROUP_ID = 'group:dwarfs';
 export const COMET_GROUP_ID = 'group:comets';
 export const SPACECRAFT_GROUP_ID = 'group:spacecraft';
+
+const GROUP_ROWS: ReadonlyMap<string, GroupId> = new Map([
+  [DWARF_GROUP_ID, 'dwarfs'],
+  [COMET_GROUP_ID, 'comets'],
+  [SPACECRAFT_GROUP_ID, 'crafts'],
+]);
+
+/**
+ * Ist der Listeneintrag (Körper, Sonde, Asteroiden-Treffer oder Gruppenzeile) in der Szene ausgeblendet (ADR 0010)?
+ * `reveal` enthält Fokus und Fokussystem: diese Einträge sind nie ausgeblendet.
+ */
+export function isEntryHidden(id: string, bodies: readonly TreeBody[], hidden: HiddenGroups, reveal: ReadonlySet<string>): boolean {
+  if (reveal.has(id)) return false;
+  const group = GROUP_ROWS.get(id);
+  if (group) return hidden.has(group);
+  if (parseAsteroidId(id) !== null) return hidden.has('belt');
+  const body = bodies.find((b) => b.id === id);
+  if (!body) return false;
+  const { type, parent } = body;
+  if (type === 'spacecraft') return hidden.has('crafts');
+  const p = bodies.find((b) => b.id === parent);
+  return !isShown({ id, type, parent }, hidden, reveal, p && p.type !== 'spacecraft' ? { id: p.id, type: p.type, parent: p.parent } : undefined);
+}
 
 export type TreeEntry =
   | { kind: 'body'; id: string; name: string; type: TreeBody['type']; depth: 0 | 1 }

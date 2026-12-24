@@ -1,7 +1,8 @@
 import { focusedSystemId } from '../scene/moonSystem';
 import { el, isFormControl } from './dom';
 import { moveHighlight, searchKey, searchSelectable, type BeltIndex, type SearchHit } from './bodySearch';
-import { COMET_GROUP_ID, keyCommand, SPACECRAFT_GROUP_ID, stepMoon, visibleEntries, type TreeBody } from './bodyTree';
+import type { HiddenGroups } from '../visibility';
+import { COMET_GROUP_ID, isEntryHidden, keyCommand, SPACECRAFT_GROUP_ID, stepMoon, visibleEntries, type TreeBody } from './bodyTree';
 
 /**
  * Hierarchische Körperliste mit Tastenkürzeln: 0/Esc = Übersicht, S = Sonne, 1–9 = n-ter Planet,
@@ -15,7 +16,9 @@ export function createBodyList(
   beforeSearchFocus: () => void = () => {},
   /** nur wählbare Körper/Treffer anbieten (Sandbox: ohne Monde, Asteroiden, Sonden); Änderung mit refresh() übernehmen */
   isSelectable: (id: string) => boolean = () => true,
-): { setActive(id: string | null): void; setBelt(belt: BeltIndex): void; setSpacecraft(crafts: { id: string; name: string }[]): void; refresh(): void } {
+  /** Ausgeblendete Gruppen und trotzdem gezeigte IDs: nicht sichtbare Einträge sind abgedunkelt (ADR 0010); Änderung mit redraw() */
+  visibility: () => { hidden: HiddenGroups; reveal: ReadonlySet<string> } = () => ({ hidden: new Set(), reveal: new Set() }),
+): { redraw(): void; setActive(id: string | null): void; setBelt(belt: BeltIndex): void; setSpacecraft(crafts: { id: string; name: string }[]): void; refresh(): void } {
   /** Körper plus (nach dem Laden) die Raumsonden; alle Funktionen unten arbeiten auf dieser Liste */
   let bodies: TreeBody[] = planetsAndMoons;
   const planets = bodies.filter((b) => b.type === 'planet');
@@ -48,6 +51,13 @@ export function createBodyList(
 
   const currentSystem = () => focusedSystemId(activeId ? bodies.find((b) => b.id === activeId) : undefined);
 
+  const dim = (button: HTMLButtonElement, id: string) => {
+    const { hidden, reveal } = visibility();
+    if (!isEntryHidden(id, bodies, hidden, reveal)) return;
+    button.classList.add('dimmed');
+    button.title = `${button.title || button.textContent} · ausgeblendet`;
+  };
+
   const choose = (id: string) => {
     input.value = '';
     input.blur();
@@ -70,6 +80,7 @@ export function createBodyList(
         b.setAttribute('aria-selected', String(i === highlight));
         b.addEventListener('mousedown', (ev) => ev.preventDefault());
         b.addEventListener('click', () => choose(h.id));
+        dim(b, h.id);
         return b;
       }),
     );
@@ -97,12 +108,14 @@ export function createBodyList(
           else dwarfsOpen = !e.expanded;
           render();
         });
+        dim(g, e.id);
         buttons.push(g);
       } else {
         const b = el('button', { type: 'button', textContent: e.name, title: e.name + hintFor(e.id, e.type) });
         b.classList.toggle('child', e.depth === 1);
         b.classList.toggle('active', e.id === activeId);
         b.addEventListener('click', () => onSelect(e.id));
+        dim(b, e.id);
         buttons.push(b);
       }
     }
@@ -154,6 +167,7 @@ export function createBodyList(
 
   render();
   return {
+    redraw: render,
     setActive(id) {
       activeId = id;
       render();
