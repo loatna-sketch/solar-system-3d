@@ -42,6 +42,11 @@ export function toggleCalm(hidden: HiddenGroups, available: readonly GroupId[]):
   return next;
 }
 
+/** „Alle einblenden“ (M13.6): auch gerade nicht verfügbare Gruppen, damit nach Sandbox- oder Systemwechsel nichts fehlt */
+export function showAll(): HiddenGroups {
+  return new Set();
+}
+
 export function hiddenCount(hidden: HiddenGroups, available: readonly GroupId[]): number {
   return available.filter((g) => hidden.has(g)).length;
 }

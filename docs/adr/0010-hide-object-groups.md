@@ -98,6 +98,11 @@ Stand `main` nach M12.5, aus dem Code gelesen (nicht gemessen).
   „ausgeblendet“. Das Fokusobjekt ist nie abgedunkelt.
 - Look-Card mit Screenshots „alles an“ gegen „Ruhig“, Desktop und Handy. Ohne neuen Plan änderbar: Gruppen in „Ruhig“, Deckkraft 30–70 %, Texte, Abstände.
 
+### Zurücksetzen und „Home“ (M13.6)
+- „Alle einblenden“ (Button neben „Ruhig“, `Shift+H`) leert `hide` vollständig, auch gerade nicht verfügbare Gruppen.
+- „Home“ (Taste `Home`/`Pos1`, Button im Abschnitt „Anzeige“) ist `select(null)` wie `Esc`/`0`/„Übersicht“: nur Kamera und `reveal`; Zeit, Maßstab und Gruppen bleiben.
+  Anders als `Esc`/`0` wirkt die Taste auch, wenn ein Button den Fokus hat; Eingabefelder und Auswahllisten behalten sie.
+
 ## Inkremente
 
 | # | Neues Konzept | Plan |

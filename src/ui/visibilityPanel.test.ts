@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupRows, headerText, isCalmKey } from './visibilityPanel';
+import { groupRows, headerText, panelKey } from './visibilityPanel';
 
 describe('headerText', () => {
   it('ohne und mit Anzahl, zu und offen', () => {
@@ -28,22 +28,34 @@ describe('groupRows', () => {
   });
 });
 
-describe('isCalmKey', () => {
-  const k = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; repeat: boolean }> = {}) => ({
+describe('panelKey', () => {
+  const k = (key: string, mods: Partial<{ shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean; repeat: boolean }> = {}) => ({
     key,
+    shiftKey: false,
     ctrlKey: false,
     metaKey: false,
     altKey: false,
     repeat: false,
     ...mods,
   });
-  it('H und h, sonst nichts', () => {
-    expect(isCalmKey(k('h'), false)).toBe(true);
-    expect(isCalmKey(k('H'), false)).toBe(true);
-    expect(isCalmKey(k('n'), false)).toBe(false);
+  it('H = Ruhig, Shift+H = Alle einblenden, Home = Übersicht', () => {
+    expect(panelKey(k('h'), false, false)).toBe('calm');
+    expect(panelKey(k('H'), false, false)).toBe('calm'); // Feststelltaste
+    expect(panelKey(k('H', { shiftKey: true }), false, false)).toBe('showAll');
+    expect(panelKey(k('Home'), false, false)).toBe('home');
+    expect(panelKey(k('n'), false, false)).toBeNull();
   });
-  it('nicht mit Modifikator, bei Wiederholung oder im Formularfeld', () => {
-    for (const mods of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { repeat: true }]) expect(isCalmKey(k('h', mods), false)).toBe(false);
-    expect(isCalmKey(k('h'), true)).toBe(false);
+  it('nie mit Strg, Meta, Alt oder bei Wiederholung; Shift+Home bleibt dem Browser', () => {
+    for (const mods of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { repeat: true }]) {
+      expect(panelKey(k('h', mods), false, false)).toBeNull();
+      expect(panelKey(k('Home', mods), false, false)).toBeNull();
+    }
+    expect(panelKey(k('Home', { shiftKey: true }), false, false)).toBeNull();
+  });
+  it('H nicht auf fremden Bedienelementen, Home nur nicht in Eingabefeldern', () => {
+    expect(panelKey(k('h'), true, false)).toBeNull();
+    expect(panelKey(k('H', { shiftKey: true }), true, false)).toBeNull();
+    expect(panelKey(k('Home'), true, false)).toBe('home'); // Fokus auf einem Listen-Button
+    expect(panelKey(k('Home'), true, true)).toBeNull(); // Suchfeld, Datum, Auswahl
   });
 });

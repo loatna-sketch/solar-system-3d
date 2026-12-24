@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bodies, comets, cometToBody } from './data/bodies';
-import { GROUP_IDS, availableGroups, formatHide, hiddenCount, isCalm, isShown, parseHide, toggleCalm, toggleGroup, type GroupId, type HiddenGroups } from './visibility';
+import { GROUP_IDS, availableGroups, formatHide, hiddenCount, isCalm, isShown, parseHide, showAll, toggleCalm, toggleGroup, type GroupId, type HiddenGroups } from './visibility';
 
 const solar = availableGroups(false, false);
 const sandbox = availableGroups(false, true);
@@ -21,6 +21,11 @@ describe('visibility', () => {
     expect(solar).toEqual(['moons', 'dwarfs', 'belt', 'comets', 'crafts', 'orbits', 'labels']);
     expect(sandbox).toEqual(['dwarfs', 'orbits', 'labels']);
     expect(exo).toEqual(['orbits', 'labels', 'hz', 'ghosts']);
+  });
+
+  it('showAll leert auch nicht verfügbare Gruppen, `hide` entfällt', () => {
+    expect(showAll().size).toBe(0);
+    expect(formatHide(showAll())).toBe('');
   });
 
   it('toggleGroup schaltet nur verfügbare Gruppen', () => {

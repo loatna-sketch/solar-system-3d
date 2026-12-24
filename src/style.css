@@ -248,9 +248,22 @@ body {
   cursor: default;
 }
 
-#visibility-panel .vis-calm {
-  margin-top: 4px;
+.vis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px -4px 0;
+}
+
+#visibility-panel .vis-actions button {
+  flex: 1 0 auto;
+  padding: 3px 4px;
+  font-size: 12px;
   text-align: center;
+}
+
+#visibility-panel .vis-home {
+  flex-basis: 100%;
 }
 
 #visibility-panel .vis-calm[aria-pressed='true'] {
@@ -408,9 +421,15 @@ body {
   .vis-body label {
     min-height: 32px;
   }
-  #visibility-panel .vis-calm {
+  .vis-actions {
+    flex-basis: 100%;
     margin: 0;
+  }
+  #visibility-panel .vis-actions button {
     min-height: 32px;
+  }
+  #visibility-panel .vis-home {
+    flex-basis: auto;
   }
   #body-search {
     width: auto;
