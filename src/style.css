@@ -122,6 +122,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  max-height: calc(100% - 40px); /* mit offenem „Anzeige“ und Monden länger als das Fenster; unten bleibt das HUD frei */
+  overflow-y: auto;
 }
 
 #system-switch,
@@ -192,6 +194,72 @@ body {
   background: rgb(60 90 150 / 0.75);
   border-color: rgb(140 170 230 / 0.6);
   color: #fff;
+}
+
+#visibility-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: flex-start;
+  width: 172px;
+}
+
+#visibility-panel button {
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: #ddd;
+  background: rgb(10 14 24 / 0.65);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 4px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+#visibility-panel button:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.vis-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px 8px;
+  background: rgb(10 14 24 / 0.75);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.vis-body[hidden] {
+  display: none;
+}
+
+.vis-body label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.vis-body label:has(:disabled) {
+  opacity: 0.4;
+  cursor: default;
+}
+
+#visibility-panel .vis-calm {
+  margin-top: 4px;
+  text-align: center;
+}
+
+#visibility-panel .vis-calm[aria-pressed='true'] {
+  background: rgb(60 90 150 / 0.75);
+  border-color: rgb(140 170 230 / 0.6);
+  color: #fff;
+}
+
+#body-list button.dimmed {
+  opacity: 0.5;
 }
 
 #info-panel {
@@ -325,6 +393,23 @@ body {
   #body-list button,
   #body-list .no-hits {
     pointer-events: auto;
+  }
+  #visibility-panel {
+    pointer-events: auto;
+    width: auto;
+    max-width: 100%;
+  }
+  .vis-body {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: 14px;
+  }
+  .vis-body label {
+    min-height: 32px;
+  }
+  #visibility-panel .vis-calm {
+    margin: 0;
+    min-height: 32px;
   }
   #body-search {
     width: auto;

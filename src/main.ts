@@ -75,7 +75,8 @@ import { createPanels } from './ui/panels';
 import { createEventList } from './ui/eventList';
 import { createTimeControls } from './ui/timeControls';
 import { SPEEDS, nearestSpeed, parseShareState, shareSearch, shareTFromJd, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
-import { formatHide, isShown } from './visibility';
+import { formatHide, isShown, type HiddenGroups } from './visibility';
+import { createVisibilityPanel } from './ui/visibilityPanel';
 import { isFormControl } from './ui/dom';
 import { MASS_LEVELS, VISITOR_ID } from './sim/nbody';
 import { SANDBOX_IDS, createSandbox, isSelectableIn, createSandboxControls, massLabel } from './ui/sandbox';
@@ -150,9 +151,9 @@ clock.rate = SPEEDS.find((s) => s.key === link.speed)!.daysPerSecond;
 clock.direction = link.direction;
 clock.paused = link.paused;
 /** Ausgeblendete Objektgruppen (ADR 0010) */
-const hidden = link.hide;
-/** `hide=`-Wert; nur beim Schalten neu berechnen (M13.4), die Sets werden nie mutiert */
-const hideKey = formatHide(hidden);
+let hidden = link.hide;
+/** `hide=`-Wert; nur beim Schalten neu berechnet, die Sets werden nie mutiert */
+let hideKey = formatHide(hidden);
 /** Sonden-IDs kennt `parseShareState` erst nach dem Laden: ein unbekannter, plausibler Wert bleibt pending, Asteroiden ebenso */
 let pendingFocus: string | null = null;
 let shareKey = '';
@@ -703,7 +704,16 @@ const bodyList = createBodyList(
   select,
   () => panels.openList(),
   (id) => isSelectableIn(sandbox.active, id),
+  // Asteroiden-Treffer heißen 'asteroid:N', das Fokusobjekt 'asteroid'
+  () => ({ hidden, reveal: focusId === asteroid.data.id && asteroid.num !== null ? new Set([...reveal, asteroidId(asteroid.num)]) : reveal }),
 );
+const visibilityPanel = createVisibilityPanel(document.getElementById('body-list')!, exo !== null, () => ({ hidden, sandbox: sandbox.active }), setHidden);
+
+function setHidden(next: HiddenGroups): void {
+  hidden = next;
+  hideKey = formatHide(next);
+  applyVisibility(); // die URL folgt im nächsten Frame über `shareKeyNow`
+}
 /** Begegnungs-Button (M8.3): Sprung zum Zeitpunkt, Geschwindigkeit „1 Stunde/s“ vorwärts; der Fokus bleibt */
 const infoPanel = createInfoPanel(document.getElementById('info-panel')!, (jd) => {
   clock.jd = jd;
@@ -902,7 +912,7 @@ scene.add(trails.group);
 
 /**
  * Einzige Stelle, die Körper, Bahnlinien, Gürtel, Sonden, Spuren, habitable Zone und Vergleichsbahnen schaltet (Sandbox und Gruppen, ADR 0010).
- * Mondlinien folgen `updateMoons`, Labels `updateLabelVisibility`, Sondenmarker und -spuren dem `SpacecraftContext`, Kugel und Label des Fokus-Asteroiden `asteroidFocus`.
+ * Liste und „Anzeige“-Abschnitt werden mitgezogen. Mondlinien folgen `updateMoons`, Labels `updateLabelVisibility`, Sondenmarker und -spuren dem `SpacecraftContext`, Kugel und Label des Fokus-Asteroiden `asteroidFocus`.
  */
 function applyVisibility(): void {
   const on = sandbox.active;
@@ -921,6 +931,8 @@ function applyVisibility(): void {
   if (habitable) habitable.mesh.visible = !hidden.has('hz');
   const showGhosts = !hidden.has('ghosts');
   ghosts?.setVisible(showGhosts, showGhosts && !hidden.has('labels'));
+  visibilityPanel.update();
+  bodyList.redraw();
 }
 
 function setSandbox(on: boolean): void {

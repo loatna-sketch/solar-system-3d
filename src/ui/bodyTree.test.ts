@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { bodies } from '../data/bodies';
-import { COMET_GROUP_ID, DWARF_GROUP_ID, SPACECRAFT_GROUP_ID, keyCommand, stepMoon, visibleEntries } from './bodyTree';
+import { COMET_GROUP_ID, DWARF_GROUP_ID, SPACECRAFT_GROUP_ID, isEntryHidden, keyCommand, stepMoon, visibleEntries } from './bodyTree';
 import type { TreeBody } from './bodyTree';
 import { focusedSystemId } from '../scene/moonSystem';
+import type { GroupId } from '../visibility';
 
 const ids = (focus: string | null, open = false) => visibleEntries(bodies, focus, open).map((e) => e.id);
 
@@ -148,5 +149,35 @@ describe('Gruppe „Kometen“ (M10.4)', () => {
   });
   it('ohne Kometen keine Gruppe', () => {
     expect(visibleEntries(bodies, null, false, false, null, true).some((x) => x.id === COMET_GROUP_ID)).toBe(false);
+  });
+});
+
+describe('isEntryHidden', () => {
+  const list: TreeBody[] = [...bodies, { id: 'halley', name: 'Halley', type: 'comet' }, { id: 'cassini', name: 'Cassini', type: 'spacecraft' }];
+  const off = (id: string, hidden: GroupId[], reveal: string[] = []) => isEntryHidden(id, list, new Set(hidden), new Set(reveal));
+
+  it('Körper und Sonden folgen ihrer Gruppe, Planeten und Sonne nie', () => {
+    expect(off('moon', ['moons'])).toBe(true);
+    expect(off('halley', ['comets'])).toBe(true);
+    expect(off('cassini', ['crafts'])).toBe(true);
+    expect(off('charon', ['dwarfs'])).toBe(true);
+    expect(off('earth', ['moons', 'dwarfs', 'comets', 'crafts', 'belt'])).toBe(false);
+    expect(off('sun', ['moons', 'dwarfs'])).toBe(false);
+    expect(off('moon', [])).toBe(false);
+  });
+
+  it('Gruppenzeilen und Asteroiden-Treffer', () => {
+    expect(off(DWARF_GROUP_ID, ['dwarfs'])).toBe(true);
+    expect(off(COMET_GROUP_ID, ['dwarfs'])).toBe(false);
+    expect(off(SPACECRAFT_GROUP_ID, ['crafts'])).toBe(true);
+    expect(off('asteroid:4', ['belt'])).toBe(true);
+    expect(off('asteroid:4', [])).toBe(false);
+  });
+
+  it('Fokusobjekt (reveal) ist nie abgedunkelt, sein Geschwister schon', () => {
+    expect(off('halley', ['comets'], ['halley'])).toBe(false);
+    expect(off('asteroid:4', ['belt'], ['asteroid:4'])).toBe(false);
+    expect(off('pluto', ['dwarfs'], ['charon', 'pluto'])).toBe(false);
+    expect(off('nix', ['dwarfs'], ['charon', 'pluto'])).toBe(true);
   });
 });
