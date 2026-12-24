@@ -9,6 +9,7 @@ import { jdToDate } from '../sim/time';
 import { TAIL_MAX_AU, tailLengthAu } from '../sim/comet';
 import { el } from './dom';
 import { satellitePosition, type Satellite } from '../sim/satellites';
+import { C_KM_S } from '../sim/spacecraft';
 import { formatFactor } from './format';
 
 export interface InfoRow {
@@ -54,8 +55,6 @@ export interface SatelliteInfo {
   sunAu: number;
 }
 
-const LIGHT_KM_S = 299_792.458;
-
 /** `earthAu`: heliozentrische Erdposition bei jd; `null` außerhalb der Abdeckung */
 export function satelliteInfo(sat: Satellite, jd: number, earthAu: Vec3): SatelliteInfo | null {
   const r = satellitePosition(sat, jd);
@@ -77,7 +76,7 @@ export function satelliteRows(s: SatelliteInfo): InfoRow[] {
     { key: 'start', label: 'Start', value: formatDate(s.launchJd) },
     { key: 'place', label: 'Ort', value: 'Lagrange-Punkt L2' },
     { key: 'earth', label: 'Entfernung Erde', value: `${formatSig(s.earthKm)} km` },
-    { key: 'light', label: 'Lichtlaufzeit', value: `${formatSig(s.earthKm / LIGHT_KM_S)} s` },
+    { key: 'light', label: 'Lichtlaufzeit', value: `${formatSig(s.earthKm / C_KM_S)} s` },
     { key: 'sun', label: 'Entfernung Sonne', value: formatDistance(s.sunAu) },
   ];
   if (s.id === 'gaia') rows.push({ key: 'operation', label: 'Betrieb', value: `bis ${formatDate(s.endJd)}` });

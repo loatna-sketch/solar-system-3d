@@ -875,12 +875,12 @@ function updateCraftModel(): void {
   craftModels.update(camera.position, focused.radius, focusTargets.get('earth')!.object.position, clock.jd, h);
 }
 
-/** Nach der Kamera (M12.5): Körper vor oder um die fokussierte Sonde samt Ringen halbtransparent, alle anderen deckend */
+/** Nach der Kamera (M12.5): Körper vor oder um die fokussierte Sonde bzw. den Satelliten samt Ringen halbtransparent, alle anderen deckend */
 let anyFaded = false;
 function updateCraftFade(): void {
   const focused = cameraController.focused;
   // Außerhalb der Abdeckung ist die Sonde unsichtbar: nichts ausblenden
-  const craft = focused && focused.object.visible && crafts.has(focused.id) ? focused : null;
+  const craft = focused && focused.object.visible && markerTargets.has(focused.id) ? focused : null;
   if (!craft && !anyFaded) return;
   anyFaded = false;
   for (const { data, root, sphere, rings, target } of sceneBodies) {
