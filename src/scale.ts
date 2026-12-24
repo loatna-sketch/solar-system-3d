@@ -1,4 +1,4 @@
-import { AU_KM, type Vec3 } from './sim/kepler';
+import { AU_KM, EARTH_RADIUS_KM, type Vec3 } from './sim/kepler';
 
 /**
  * Abbildung physikalischer Größen (km, AU) auf Szenen-Einheiten.
@@ -28,7 +28,7 @@ export const COMPRESSED: ScaleConfig = {
   farDistanceExponent: 0.15,
 };
 
-export { AU_KM };
+export { AU_KM, EARTH_RADIUS_KM };
 
 /**
  * Realer Maßstab: linear, Radien und Abstände in derselben Einheit.
@@ -151,7 +151,6 @@ export function sceneMoonOffset([x, y, z]: Vec3, parentRadiusKm: number, cfg: Sc
   return out;
 }
 
-export const EARTH_RADIUS_KM = 6371;
 /** L: Mond-Apogäum; bis hier gilt um die Erde das Mondgesetz */
 export const LUNAR_APOGEE_KM = 405_500;
 
