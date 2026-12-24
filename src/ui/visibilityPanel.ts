@@ -1,4 +1,4 @@
-/** Abschnitt „Anzeige“ im Körper-Panel (ADR 0010): eine Checkbox je Objektgruppe, „Ruhig“ (`H`), „Alle einblenden“ (`Shift+H`) und „Home“ (`Pos1`, blendet ein und geht zur Übersicht) */
+/** Abschnitt „Anzeige“ im Körper-Panel (ADR 0010): eine Checkbox je Objektgruppe, „Ruhig“ (`H`), „Alle einblenden“ (`Shift+H`) und „Home“ (`Pos1`, setzt alles zurück, `home.ts`) */
 import { availableGroups, hiddenCount, isCalm, showAll, toggleCalm, toggleGroup, type GroupId, type HiddenGroups } from '../visibility';
 import { el, isFormControl } from './dom';
 
@@ -36,7 +36,7 @@ export function groupRows(hidden: HiddenGroups, exo: boolean, sandbox: boolean):
 export type PanelKey = 'calm' | 'showAll' | 'home';
 
 /**
- * `H` = „Ruhig“, `Shift+H` = „Alle einblenden“, `Home` (Pos1) = alles einblenden und Übersicht; nie mit Strg/Meta/Alt oder bei Wiederholung.
+ * `H` = „Ruhig“, `Shift+H` = „Alle einblenden“, `Home` (Pos1) = alles zurücksetzen; nie mit Strg/Meta/Alt oder bei Wiederholung.
  * `inControl`: ein fremdes Bedienelement hat den Fokus (gilt für `H`). `inField`: Eingabefeld oder Auswahl, die `Home` selbst brauchen –
  * auf Buttons wirkt `Home` dagegen, sonst griffe es nach einem Klick in der Liste nicht.
  */
@@ -54,6 +54,8 @@ export function panelKey(
 export interface VisibilityPanel {
   /** Zustand oder Sandbox haben sich geändert */
   update(): void;
+  /** Abschnitt zuklappen wie beim Start */
+  close(): void;
 }
 
 /** Hängt den Abschnitt vor `list` ein (also zwischen Suche und Liste); beim Start zu */
@@ -87,7 +89,7 @@ export function createVisibilityPanel(
   }
   const calm = el('button', { type: 'button', className: 'vis-calm', textContent: 'Ruhig', title: 'Nur das Wesentliche (Taste H)' });
   const all = el('button', { type: 'button', className: 'vis-all', textContent: 'Alle einblenden', title: 'Alle Gruppen wieder zeigen (Shift+H)' });
-  const home = el('button', { type: 'button', className: 'vis-home', textContent: 'Home', title: 'Übersicht und alles einblenden (Taste Pos1/Home); Zeit und Maßstab bleiben' });
+  const home = el('button', { type: 'button', className: 'vis-home', textContent: 'Home', title: 'Alles zurück auf den Start: Übersicht, Zeit, Maßstab, Gruppen (Taste Pos1/Home)' });
   const actions = el('div', { className: 'vis-actions' });
   actions.append(calm, all, home);
   body.append(actions);
@@ -97,10 +99,6 @@ export function createVisibilityPanel(
     onChange(toggleCalm(hidden, availableGroups(exo, sandbox)));
   };
   const showAllGroups = () => onChange(showAll());
-  const goHome = () => {
-    showAllGroups();
-    onHome();
-  };
   const update = () => {
     const { hidden, sandbox } = state();
     const available = availableGroups(exo, sandbox);
@@ -121,7 +119,7 @@ export function createVisibilityPanel(
   });
   calm.addEventListener('click', toggleCalmState);
   all.addEventListener('click', showAllGroups);
-  home.addEventListener('click', goHome);
+  home.addEventListener('click', onHome);
   window.addEventListener('keydown', (e) => {
     // Nach einem Klick hat ein Bedienelement des Abschnitts den Fokus: dort gilt `H` weiter
     const inControl = isFormControl(e.target) && !section.contains(e.target as Node);
@@ -132,10 +130,16 @@ export function createVisibilityPanel(
     else if (action === 'showAll') showAllGroups();
     else if (action === 'home') {
       e.preventDefault(); // sonst scrollt das Körper-Panel an den Anfang
-      goHome();
+      onHome();
     }
   });
   list.before(section);
   update();
-  return { update };
+  return {
+    update,
+    close() {
+      open = false;
+      update();
+    },
+  };
 }

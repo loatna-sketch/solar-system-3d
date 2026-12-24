@@ -26,6 +26,8 @@ export const onWidthChange = (phone: boolean): PanelState => initialPanels(phone
 export interface Panels {
   openList(): void;
   afterSelect(): void;
+  /** Startzustand der aktuellen Breite */
+  reset(): void;
 }
 
 /**
@@ -68,5 +70,6 @@ export function createPanels(listPanel: HTMLElement, timePanel: HTMLElement): Pa
   return {
     openList: () => set({ ...state, list: true }),
     afterSelect: () => set(afterSelect(state)),
+    reset: () => set(initialPanels(mq.matches)),
   };
 }

@@ -104,6 +104,10 @@ Stand `main` nach M12.5, aus dem Code gelesen (nicht gemessen).
   (User-Entscheidung per Card, gegen den Vorschlag „nur Kamera“). `Esc`/`0`/„Übersicht“ lassen die Gruppen unverändert.
 - Anders als `Esc`/`0` wirkt die Taste auch, wenn ein Button den Fokus hat; Eingabefelder und Auswahllisten behalten sie.
 
+**Geändert in M13.7** (Wunsch 2026-12-24): „Home“ setzt alles Wählbare auf den Stand beim Laden ohne Link (`src/ui/home.ts`, `initialState()` aus den
+Standardwerten des Teilen-Links): zusätzlich Zeit („jetzt“, weil auch der Start `clock.jd` aus „jetzt“ bildet), Geschwindigkeit, Richtung, Pause, Maßstab,
+Sandbox, Suche, aufgeklappte Gruppen/Abschnitte und Handy-Panels. System (`?system=`), Galaxiekarte und Qualitätsstufe bleiben. „Alle einblenden“ ist unverändert.
+
 ## Inkremente
 
 | # | Neues Konzept | Plan |

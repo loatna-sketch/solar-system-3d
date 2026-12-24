@@ -112,6 +112,8 @@ export interface EventList {
   invalidate(): void;
   /** Aus in Sandbox und Exosystem */
   setEnabled(on: boolean): void;
+  /** Liste zuklappen wie beim Start */
+  close(): void;
 }
 
 /** Button „Ereignisse“ + aufklappbare Liste im Zeitpanel. `onJump` führt Uhr, Geschwindigkeit und Fokus nach. */
@@ -170,6 +172,10 @@ export function createEventList(root: HTMLElement, getBodies: () => readonly Bod
     },
     setEnabled(on) {
       enabled = on;
+      sync();
+    },
+    close() {
+      open = false;
       sync();
     },
   };

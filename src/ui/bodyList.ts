@@ -18,7 +18,7 @@ export function createBodyList(
   isSelectable: (id: string) => boolean = () => true,
   /** Ausgeblendete Gruppen und trotzdem gezeigte IDs: nicht sichtbare Einträge sind abgedunkelt (ADR 0010); Änderung mit redraw() */
   visibility: () => { hidden: HiddenGroups; reveal: ReadonlySet<string> } = () => ({ hidden: new Set(), reveal: new Set() }),
-): { redraw(): void; setActive(id: string | null): void; setBelt(belt: BeltIndex): void; setSpacecraft(crafts: { id: string; name: string }[]): void; refresh(): void } {
+): { redraw(): void; setActive(id: string | null): void; setBelt(belt: BeltIndex): void; setSpacecraft(crafts: { id: string; name: string }[]): void; refresh(): void; reset(): void } {
   /** Körper plus (nach dem Laden) die Raumsonden; alle Funktionen unten arbeiten auf dieser Liste */
   let bodies: TreeBody[] = planetsAndMoons;
   const planets = bodies.filter((b) => b.type === 'planet');
@@ -182,6 +182,15 @@ export function createBodyList(
     refresh() {
       if (input.value.trim()) hits = search();
       highlight = 0;
+      render();
+    },
+    /** „Home“: Suche leer, alle Gruppen zugeklappt */
+    reset() {
+      input.value = '';
+      input.blur();
+      hits = [];
+      highlight = 0;
+      dwarfsOpen = craftsOpen = cometsOpen = false;
       render();
     },
     /** Gürtel ist geladen: Asteroiden-Treffer nachreichen, falls schon gesucht wird */
