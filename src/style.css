@@ -529,6 +529,11 @@ body {
   align-self: flex-start;
 }
 
+/* `display: flex` überstimmt sonst `hidden`: die Liste ließe sich nicht zuklappen */
+.tc-events[hidden] {
+  display: none;
+}
+
 .tc-events {
   display: flex;
   flex-direction: column;

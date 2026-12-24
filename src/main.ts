@@ -74,6 +74,7 @@ import { createInfoPanel, encounterLabel, formatLightYears, type CraftInfo } fro
 import { createPanels } from './ui/panels';
 import { createEventList } from './ui/eventList';
 import { createTimeControls } from './ui/timeControls';
+import { goHome, initialState } from './ui/home';
 import { SPEEDS, nearestSpeed, parseShareState, shareSearch, shareTFromJd, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
 import { formatHide, isShown, type HiddenGroups } from './visibility';
 import { createVisibilityPanel } from './ui/visibilityPanel';
@@ -257,7 +258,7 @@ const bodies = allBodies.filter((b) => !b.parent);
 if (exo) {
   const hud = document.getElementById('hud');
   const n = bodies.filter((b) => b.type === 'planet').length;
-  if (hud) hud.textContent = `Klick/1–${n}: Planet fokussieren · Esc: Übersicht · Pos1: Home · Ziehen: drehen · Rad: zoomen · M: Maßstab`;
+  if (hud) hud.textContent = `Klick/1–${n}: Planet fokussieren · Esc: Übersicht · Pos1: alles zurücksetzen · Ziehen: drehen · Rad: zoomen · M: Maßstab`;
 }
 
 /** Habitable Zone (nur Exosysteme, ADR 0006): Ring in der Bezugsebene, folgt dem Maßstab */
@@ -707,7 +708,31 @@ const bodyList = createBodyList(
   // Asteroiden-Treffer heißen 'asteroid:N', das Fokusobjekt 'asteroid'
   () => ({ hidden, reveal: focusId === asteroid.data.id && asteroid.num !== null ? new Set([...reveal, asteroidId(asteroid.num)]) : reveal }),
 );
-const visibilityPanel = createVisibilityPanel(document.getElementById('body-list')!, exo !== null, () => ({ hidden, sandbox: sandbox.active }), setHidden, () => select(null)); // Kamera-Teil von „Home“; Zeit und Maßstab bleiben
+const visibilityPanel = createVisibilityPanel(document.getElementById('body-list')!, exo !== null, () => ({ hidden, sandbox: sandbox.active }), setHidden, home);
+
+/** „Home“ (M13.7): nur aus Ereignissen aufgerufen, dann steht alles unten Deklarierte */
+function home(): void {
+  goHome(
+    {
+      clock,
+      scale: scaleTransition,
+      setSpeed: timeControls.setSpeed,
+      showScale: scaleToggle.setReal,
+      setSandbox,
+      setHidden,
+      onTimeJump,
+      select,
+      resetUi: () => {
+        bodyList.reset();
+        visibilityPanel.close();
+        eventList.close();
+        panels.reset();
+      },
+      syncUrl: () => syncShareUrl(performance.now(), true),
+    },
+    initialState(shareCtx, dateToJd(new Date())),
+  );
+}
 
 function setHidden(next: HiddenGroups): void {
   hidden = next;

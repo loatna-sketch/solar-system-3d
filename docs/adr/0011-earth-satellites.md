@@ -131,6 +131,7 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
 - Link: `?focus=jwst` bleibt pending, bis Raumsonden **und** Satelliten geladen (oder gescheitert) sind. Heute verwirft schon das Laden der Raumsonden eine unbekannte ID.
 - Info-Zeilen L2: Typ „Weltraumteleskop“, Start, Ort „Lagrange-Punkt L2“, Entfernung zur Erde (km), Lichtlaufzeit (s), Entfernung zur Sonne (AU). Gaia zusätzlich „Betrieb: bis 27.03.2025“.
 - Info-Zeilen Erdorbiter (ab M14.5): Typ, Start, Höhe über Grund (km; bei Chandra/TESS Perigäum–Apogäum), Umlaufzeit, Bahngeschwindigkeit (vis-viva, km/s), Hinweis „Bahn: mittlere Bahn von 2025/26, Ort nur ungefähr“.
+- „Home“ (M13.7) klappt auch die Gruppe „Satelliten“ wieder zu (`craftsOpen`-Muster in `ui/bodyList.ts`).
 - README: Steuerungstabelle (Liste, Suche, Info-Panel, Gruppen, Teilen-Link).
 
 ### Nahfokus (M14.5)
