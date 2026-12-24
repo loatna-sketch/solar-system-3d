@@ -8,7 +8,7 @@ import { clampToCoverage, trackCoverage, lightTimeHours, spacecraftPosition, spa
 import { exoSystems, type ExoSystem } from '../data/exoplanets';
 import { toBodyData } from '../sim/exoplanet';
 import { exoRows, formatLightYears, formatYear, craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle, sandboxRows, satelliteInfo, satelliteRows } from './infoPanel';
-import type { Satellite, SatelliteEntry } from '../sim/satellites';
+import type { TrackSatellite, SatelliteEntry } from '../sim/satellites';
 
 const positions = heliocentricPositions(bodies, JD_J2000);
 const byId = (id: string) => bodies.find((b) => b.id === id)!;
@@ -214,7 +214,9 @@ describe('exoRows (M9.3)', () => {
 
 describe('Info-Zeilen eines L2-Teleskops (M14.3)', () => {
   const read = (file: string): unknown => JSON.parse(readFileSync(new URL(`../../public/data/satellites/${file}`, import.meta.url), 'utf8'));
-  const sats: Satellite[] = (read('index.json') as { satellites: SatelliteEntry[] }).satellites.map((e) => ({ ...e, track: read(`${e.id}.json`) as SpacecraftTrack }));
+  const sats: TrackSatellite[] = (read('index.json') as { satellites: SatelliteEntry[] }).satellites
+    .filter((e) => e.source === 'track')
+    .map((e) => ({ ...e, track: read(`${e.id}.json`) as SpacecraftTrack }));
   const info = (id: string, jd: number) => satelliteInfo(sats.find((s) => s.id === id)!, jd, [1, 0, 0]);
   const value = (rows: { key: string; value: string }[], key: string) => rows.find((r) => r.key === key)?.value;
 

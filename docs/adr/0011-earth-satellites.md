@@ -92,6 +92,7 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
   dezimiert mit ε = 2e-3 · d. Beginn 1 d nach dem Horizons-Beginn. Ende: JWST und Euclid = Horizons-Ende, Gaia 2025-03-27 (Abschaltung). Je Datei ≤ 60 KB.
 - **Elemente** (`OrbitalElements`, aber **geozentrisch-äquatorial**): `ELEMENTS`, `REF_PLANE=FRAME`, 1 d, letzte zwei Jahre. a, e, I = Median (Rate 0); Knoten entrollt, dann Ausgleichsgerade;
   bei e ≥ 0,01 ebenso das Perigäumsargument. Bei e < 0,01 gilt e = 0 und ϖ = Ω. L: Anschluss an die letzte Zeile, Rate aus der mittleren Bewegung (Median). `startJd` = Horizons-Beginn + 1 d, `endJd` = 2050-01-01.
+- Umgesetzt (M14.4): Zeilen mit |a − Median| > 5 % zählen als Ausreißer und gehen weder in den Knotenfit noch in den Anschluss von L ein (im Zeitraum 2024-12-24…2026-12-24: keine). Gegen 6 Horizons-Proben je Satellit: Bahnnormale ≤ 0,4° (ISS) bzw. 1,8° (Hubble), a ≤ 0,24 %.
 - Das Skript teilt sich Abfrage und Dezimierung nicht mit `fetch-spacecraft.mjs` (YAGNI: dessen Begegnungslogik fehlt hier); kopierte Funktionen sind erlaubt.
 - Fixture `src/sim/__fixtures__/horizons-satellites.json`: je Spur 12 Zeitpunkte neben dem Raster; je Elemente-Satellit 6 oskulierende Bahnnormalen und a im Fit-Zeitraum.
 
