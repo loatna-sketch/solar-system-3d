@@ -14,6 +14,8 @@ export interface ScaleConfig {
   moonDistanceExponent: number;
   /** Mondradius relativ zum Elternradius: r_Szene = R_p,Szene · (r/R_p)^q */
   moonRadiusExponent: number;
+  /** Jenseits der Mondbahn um die Erde wächst der Szenenabstand nur noch mit (d/L)^q (ADR 0011, L2); real 1 */
+  farDistanceExponent: number;
 }
 
 export const COMPRESSED: ScaleConfig = {
@@ -23,6 +25,7 @@ export const COMPRESSED: ScaleConfig = {
   distanceExponent: 0.5,
   moonDistanceExponent: 0.5,
   moonRadiusExponent: 0.5,
+  farDistanceExponent: 0.15,
 };
 
 export { AU_KM };
@@ -38,6 +41,7 @@ export const REAL: ScaleConfig = {
   distanceExponent: 1,
   moonDistanceExponent: 1,
   moonRadiusExponent: 1,
+  farDistanceExponent: 1,
 };
 
 /** a von Neptun (AU): Der äußerste Planet eines Exosystems liegt im Szenenmaßstab dort, wo im Sonnensystem Neptun liegt (ADR 0006) */
@@ -79,6 +83,7 @@ export function blendScale(a: ScaleConfig, b: ScaleConfig, t: number): ScaleConf
     distanceExponent: lin(a.distanceExponent, b.distanceExponent),
     moonDistanceExponent: lin(a.moonDistanceExponent, b.moonDistanceExponent),
     moonRadiusExponent: lin(a.moonRadiusExponent, b.moonRadiusExponent),
+    farDistanceExponent: lin(a.farDistanceExponent, b.farDistanceExponent),
   };
 }
 
@@ -143,6 +148,30 @@ export function sceneMoonOffset([x, y, z]: Vec3, parentRadiusKm: number, cfg: Sc
   out[0] = x * k;
   out[1] = z * k;
   out[2] = 0 - y * k; // 0 − … statt −…: kein −0
+  return out;
+}
+
+export const EARTH_RADIUS_KM = 6371;
+/** L: Mond-Apogäum; bis hier gilt um die Erde das Mondgesetz */
+export const LUNAR_APOGEE_KM = 405_500;
+
+/**
+ * Abstand eines Erdsatelliten von der Erdmitte in Szenen-Einheiten (Abstand in AU; ADR 0011):
+ * bis zum Mond-Apogäum das Mondgesetz, darüber stärker gestaucht, damit L2 knapp hinter dem Mond liegt. Real exakt linear.
+ */
+export function sceneEarthDistance(distanceAu: number, cfg: ScaleConfig = COMPRESSED): number {
+  const km = distanceAu * AU_KM;
+  if (km <= LUNAR_APOGEE_KM) return sceneMoonDistance(distanceAu, EARTH_RADIUS_KM, cfg);
+  return sceneMoonDistance(LUNAR_APOGEE_KM / AU_KM, EARTH_RADIUS_KM, cfg) * Math.pow(km / LUNAR_APOGEE_KM, cfg.farDistanceExponent);
+}
+
+/** Erdsatellit relativ zur Erde (ekliptikal, AU) → Versatz in Szenen-Einheiten (Szenenachsen), Richtung exakt */
+export function sceneEarthOffset([x, y, z]: Vec3, cfg: ScaleConfig = COMPRESSED, out: Vec3 = [0, 0, 0]): Vec3 {
+  const r = Math.hypot(x, y, z);
+  const k = r === 0 ? 0 : sceneEarthDistance(r, cfg) / r;
+  out[0] = x * k;
+  out[1] = z * k;
+  out[2] = 0 - y * k;
   return out;
 }
 

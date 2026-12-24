@@ -1,0 +1,33 @@
+{
+ "source": "JPL Horizons (ssd.jpl.nasa.gov), geocentric, ecliptic J2000, AU, AU/d, TDB",
+ "fetched": "2026-12-24",
+ "satellites": [
+  {
+   "id": "jwst",
+   "name": "James Webb (JWST)",
+   "kind": "telescope",
+   "source": "track",
+   "horizons": "-170",
+   "startJd": 2459575.083333,
+   "endJd": 2463221.5
+  },
+  {
+   "id": "euclid",
+   "name": "Euclid",
+   "kind": "telescope",
+   "source": "track",
+   "horizons": "-680",
+   "startJd": 2460128.166667,
+   "endJd": 2463144.5
+  },
+  {
+   "id": "gaia",
+   "name": "Gaia",
+   "kind": "telescope",
+   "source": "track",
+   "horizons": "-139479",
+   "startJd": 2456646.916667,
+   "endJd": 2460761.5
+  }
+ ]
+}

@@ -9,6 +9,10 @@ import {
   AU_KM,
   blendScale,
   COMPRESSED,
+  EARTH_RADIUS_KM,
+  LUNAR_APOGEE_KM,
+  sceneEarthDistance,
+  sceneEarthOffset,
   overviewRadius,
   REAL,
   sceneDistance,
@@ -24,6 +28,7 @@ import {
   toSceneDirection,
   type ScaleConfig,
 } from './scale';
+import type { Vec3 } from './sim/kepler';
 
 type Body = (typeof bodies)[number];
 const semiMajorAxis = (b: Body) => b.orbit?.a[0] ?? 0;
@@ -188,8 +193,8 @@ describe('Mondmaßstab', () => {
   });
 
   it('blendScale: Endpunkte exakt inkl. Mondexponenten, Mitte linear', () => {
-    expect(blendScale(COMPRESSED, REAL, 0)).toMatchObject({ moonDistanceExponent: 0.5, moonRadiusExponent: 0.5 });
-    expect(blendScale(COMPRESSED, REAL, 1)).toMatchObject({ moonDistanceExponent: 1, moonRadiusExponent: 1 });
+    expect(blendScale(COMPRESSED, REAL, 0)).toMatchObject({ moonDistanceExponent: 0.5, moonRadiusExponent: 0.5, farDistanceExponent: 0.15 });
+    expect(blendScale(COMPRESSED, REAL, 1)).toMatchObject({ moonDistanceExponent: 1, moonRadiusExponent: 1, farDistanceExponent: 1 });
     expect(blendScale(COMPRESSED, REAL, 0.5)).toMatchObject({ moonDistanceExponent: 0.75, moonRadiusExponent: 0.75 });
   });
 
@@ -237,5 +242,61 @@ describe('systemScales (ADR 0006)', () => {
     for (const cfg of [compressed, real]) {
       expect(sceneDistance(exo[1].orbit!.a[0], cfg)).toBeGreaterThan(10 * sceneRadius(exo[0].radiusKm, cfg));
     }
+  });
+});
+
+describe('Erdnah-Gesetz (ADR 0011)', () => {
+  const au = (km: number) => km / AU_KM;
+  const rel = (a: number, b: number) => Math.abs(a / b - 1);
+  const cfgs = [0, 0.25, 0.5, 0.75, 1].map((t) => blendScale(COMPRESSED, REAL, t));
+
+  it('rechnet mit dem Erdradius aus den Körperdaten', () => {
+    expect(EARTH_RADIUS_KM).toBe(allBodies.find((b) => b.id === 'earth')!.radiusKm);
+  });
+
+  it('ist bis zum Mond-Apogäum das Mondgesetz und dort stetig', () => {
+    for (const cfg of cfgs) {
+      for (const km of [6793, 26_560, 42_164, 384_400, LUNAR_APOGEE_KM]) {
+        expect(sceneEarthDistance(au(km), cfg)).toBe(sceneMoonDistance(au(km), EARTH_RADIUS_KM, cfg));
+      }
+      expect(rel(sceneEarthDistance(au(LUNAR_APOGEE_KM * (1 + 1e-14)), cfg), sceneEarthDistance(au(LUNAR_APOGEE_KM), cfg))).toBeLessThan(1e-12);
+    }
+  });
+
+  it('ist streng monoton, auch im Übergang', () => {
+    for (const cfg of cfgs) {
+      let last = 0;
+      for (let km = 6500; km < 3e6; km *= 1.05) {
+        const d = sceneEarthDistance(au(km), cfg);
+        expect(d).toBeGreaterThan(last);
+        last = d;
+      }
+    }
+  });
+
+  it('staucht komprimiert L2 auf 9,3–10,0 Erdradien; der Mond bleibt davor', () => {
+    const r = sceneRadius(EARTH_RADIUS_KM);
+    for (const km of [1.2e6, 1.5e6, 1.75e6]) {
+      expect(sceneEarthDistance(au(km)) / r).toBeGreaterThanOrEqual(9.3);
+      expect(sceneEarthDistance(au(km)) / r).toBeLessThanOrEqual(10);
+    }
+    expect(sceneEarthDistance(au(LUNAR_APOGEE_KM))).toBeLessThan(sceneEarthDistance(au(1.2e6)));
+  });
+
+  it('ist real exakt linear', () => {
+    for (const km of [6793, 384_400, LUNAR_APOGEE_KM, 1.5e6, 3e6]) {
+      expect(rel(sceneEarthDistance(au(km), REAL), sceneRadius(km, REAL))).toBeLessThan(1e-12);
+    }
+  });
+
+  it('Versatz: Richtung exakt (Achsentausch), Länge nach dem Gesetz, Nullvektor bleibt null', () => {
+    const v: Vec3 = [au(9e5), au(-1.2e6), au(3e5)];
+    const o = sceneEarthOffset(v);
+    const len = Math.hypot(...v);
+    const k = sceneEarthDistance(len) / len;
+    [v[0] * k, v[2] * k, -v[1] * k].forEach((x, i) => expect(o[i]).toBeCloseTo(x, 12));
+    expect(sceneEarthOffset([0, 0, 0])).toEqual([0, 0, 0]);
+    const out: Vec3 = [1, 1, 1];
+    expect(sceneEarthOffset(v, REAL, out)).toBe(out);
   });
 });
