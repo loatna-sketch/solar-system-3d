@@ -636,13 +636,10 @@ button.galaxy-label-link {
 }
 
 @media (max-width: 600px) {
-  /* #body-panel ist durchlässig: Auswahl und Link müssen selbst tippbar sein; die Zeile bleibt so schmal wie ihr Inhalt */
+  /* #body-panel ist durchlässig: die Zeile nimmt Tipps selbst an (auch in ihren Lücken, sonst träfen sie verdeckte Einträge) und bleibt so schmal wie ihr Inhalt */
   #system-row {
     align-self: flex-start;
     padding-right: 8px;
-  }
-  #system-switch,
-  #galaxy-link {
     pointer-events: auto;
   }
 }
