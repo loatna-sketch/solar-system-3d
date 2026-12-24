@@ -920,8 +920,8 @@ function setSandbox(on: boolean): void {
   if (on === sandbox.active) return;
   if (on) {
     pendingFocus = null; // Asteroid/Sonde sind in der Sandbox nicht wählbar
-    const focusId = cameraController.focused?.id;
-    if (focusId && !SANDBOX_IDS.has(focusId)) select(null); // Mond, Asteroid oder Sonde im Fokus: zurück zur Übersicht
+    const focusedId = cameraController.focused?.id;
+    if (focusedId && !SANDBOX_IDS.has(focusedId)) select(null); // Mond, Asteroid oder Sonde im Fokus: zurück zur Übersicht
     sandbox.enter(clock.jd);
     trails.clear();
   } else {
