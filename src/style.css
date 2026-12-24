@@ -124,6 +124,7 @@ body {
   gap: 4px;
   max-height: calc(100% - 40px); /* mit offenem „Anzeige“ und Monden länger als das Fenster; unten bleibt das HUD frei */
   overflow-y: auto;
+  scroll-padding-top: 34px; /* fokussierte Einträge nicht unter die angeheftete System-Zeile schieben */
 }
 
 #system-switch,
@@ -615,6 +616,11 @@ button.galaxy-label-link {
 }
 
 #system-row {
+  position: sticky; /* bleibt beim Scrollen der Liste erreichbar */
+  top: 0;
+  z-index: 1;
+  background: rgb(10 14 24);
+  border-radius: 4px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -627,4 +633,16 @@ button.galaxy-label-link {
 
 #galaxy-scale[hidden] {
   display: none;
+}
+
+@media (max-width: 600px) {
+  /* #body-panel ist durchlässig: Auswahl und Link müssen selbst tippbar sein; die Zeile bleibt so schmal wie ihr Inhalt */
+  #system-row {
+    align-self: flex-start;
+    padding-right: 8px;
+  }
+  #system-switch,
+  #galaxy-link {
+    pointer-events: auto;
+  }
 }
