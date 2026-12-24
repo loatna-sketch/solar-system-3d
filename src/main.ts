@@ -481,8 +481,10 @@ function updateLabelVisibility(): void {
     rect.priority = labelPriority(root === asteroid.root ? 'asteroid' : craft ? 'spacecraft' : data.type, data.radiusKm, data.id === focusedId);
   });
   const show = declutter(labelRects);
+  // `labels` erst nach dem Declutter: `rect.visible` bleibt, die Körper sind weiter per Raycast und Toleranz wählbar (ADR 0010)
+  const noLabels = hidden.has('labels');
   labelEntries.forEach(({ label }, i) => {
-    if (label.visible && !show[i]) label.visible = false;
+    if (label.visible && (noLabels || !show[i])) label.visible = false;
   });
 }
 
@@ -533,7 +535,7 @@ function updatePositions(): void {
 function updateMoons(): void {
   for (const m of moons) {
     m.visible = m.root.visible && !sandbox.active && isMoonDetailVisible(camera.position.distanceTo(m.parentRoot.position), m.detailRadius, m.parent.id === focusedSystem);
-    m.line.visible = m.visible;
+    m.line.visible = m.visible && !hidden.has('orbits');
     if (!m.visible) continue;
     if (moonLineStale(clock.jd, m.epochJd, m.rebuildDays)) {
       m.epochJd = clock.jd;
@@ -828,7 +830,7 @@ function craftShown(id: string): boolean {
 }
 
 function updateSpacecraft(): void {
-  spacecraft?.update({ jd: clock.jd, cfg: scaleCfg, scaleStamp, anchor: orbitAnchor, planetAt, planet: planetFrame, shown: craftShown });
+  spacecraft?.update({ jd: clock.jd, cfg: scaleCfg, scaleStamp, anchor: orbitAnchor, planetAt, planet: planetFrame, shown: craftShown, tracks: !hidden.has('orbits') });
 }
 
 // Hit-Test (ADR 0004): Labelrechteck → Raycast → nächster projizierter Körper; Labels selbst sind durchlässig
@@ -899,8 +901,8 @@ const trails = createTrails(
 scene.add(trails.group);
 
 /**
- * Einzige Stelle, die Körper, Bahnlinien, Gürtel, Sonden und Spuren schaltet (Sandbox und Objektgruppen, ADR 0010).
- * Mondlinien folgen `updateMoons`, Labels `updateLabelVisibility`, Sondenmarker `SpacecraftContext.shown`, das Fokus-Asteroidenobjekt `asteroidFocus`.
+ * Einzige Stelle, die Körper, Bahnlinien, Gürtel, Sonden, Spuren, habitable Zone und Vergleichsbahnen schaltet (Sandbox und Gruppen, ADR 0010).
+ * Mondlinien folgen `updateMoons`, Labels `updateLabelVisibility`, Sondenmarker und -spuren dem `SpacecraftContext`, Kugel und Label des Fokus-Asteroiden `asteroidFocus`.
  */
 function applyVisibility(): void {
   const on = sandbox.active;
@@ -910,10 +912,15 @@ function applyVisibility(): void {
     root.visible = (!on || SANDBOX_IDS.has(data.id)) && isShown(data, hidden, reveal, moonById.get(data.id)?.parent);
   }
   visitor.root.visible = on && sandbox.hasVisitor;
-  for (const o of orbiting) if (o.line !== asteroid.line) o.line.visible = !on && o.root.visible;
+  const orbitLines = !hidden.has('orbits');
+  for (const o of orbiting) o.line.visible = orbitLines && !on && o.root.visible;
   if (belt) belt.points.visible = !on && !hidden.has('belt');
   if (spacecraft) spacecraft.group.visible = !on;
-  trails.setVisible(on);
+  // Sandbox-Spur = Bahnlinie des Körpers; der Besucherstern hat keine Gruppe (und kein Fokusziel)
+  trails.setVisible((id) => on && orbitLines && (id === VISITOR_ID || focusTargets.get(id)!.object.visible));
+  if (habitable) habitable.mesh.visible = !hidden.has('hz');
+  const showGhosts = !hidden.has('ghosts');
+  ghosts?.setVisible(showGhosts, showGhosts && !hidden.has('labels'));
 }
 
 function setSandbox(on: boolean): void {

@@ -232,6 +232,8 @@ export interface SpacecraftContext {
   planet(bodyId: string): PlanetFrame | undefined;
   /** Sichtbarkeit der Sonde (Objektgruppen, ADR 0010) */
   shown(id: string): boolean;
+  /** Spuren zeichnen (`orbits`); der Marker bleibt davon unberührt */
+  tracks: boolean;
 }
 
 export interface SpacecraftObject {
@@ -402,13 +404,14 @@ function updateCraft(craft: Craft, ctx: SpacecraftContext): void {
   const { jd } = ctx;
   obj.active = jd >= coverage[0] && jd <= coverage[1] && ctx.shown(obj.id);
   obj.root.visible = obj.active;
-  craft.past.visible = craft.future.visible = obj.active;
+  craft.past.visible = craft.future.visible = obj.active && ctx.tracks;
   for (const l of craft.locals) l.past.visible = l.future.visible = false;
   if (!obj.active) return;
 
   // Marker
   const p = markerScenePosition(track, jd, ctx.cfg, ctx.planetAt, ctx.planet, markerPos);
   if (p) obj.root.position.set(p[0], p[1], p[2]);
+  if (!ctx.tracks) return;
 
   // Planetenlokale Spuren; ihr Begegnungsabschnitt verschwindet aus der heliozentrischen Spur
   let maskChanged = false;

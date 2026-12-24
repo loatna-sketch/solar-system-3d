@@ -175,3 +175,36 @@ describe('createTrails: inkrementelles Schreiben (M8.9)', () => {
     for (let k = 0; k < ref.length; k++) expect(Math.abs(w[k] - ref[k])).toBeLessThan(1e-6);
   });
 });
+
+describe('createTrails: Sichtbarkeit je Körper (ADR 0010, M13.3)', () => {
+  type L = import('three').Line;
+  const specs = [{ id: 'earth', color: '#4f8fd6', periodDays: 365.25 }, { id: 'pluto', color: '#ccbbaa', periodDays: 90560 }];
+  const spacing = trailSpacingDays(365.25);
+  const at = (i: number) => new Map<string, Vec3>([['earth', [1 + 0.01 * i, 0, 0]], ['pluto', [30 + i, 0, 0]]]);
+
+  it('verborgene Spur zeichnet weiter auf und ist nach dem Einblenden vollständig (ganzer Puffer wird übertragen)', () => {
+    const run = (hideEarth: boolean) => {
+      const trails = createTrails(specs);
+      const [earth, pluto] = trails.group.children as L[];
+      trails.setVisible(() => true);
+      for (let i = 0; i < 20; i++) {
+        if (i === 5) trails.setVisible((id) => !hideEarth || id !== 'earth');
+        if (i === 15) {
+          expect([earth.visible, pluto.visible]).toEqual([!hideEarth, true]);
+          trails.setVisible(() => true);
+        }
+        trails.update(i * spacing, at(i), COMPRESSED, 0, [0, 0, 0]);
+        if (i === 15 && hideEarth) expect((earth.geometry.getAttribute('position') as import('three').BufferAttribute).updateRanges).toEqual([]);
+      }
+      const { start, count } = earth.geometry.drawRange;
+      return Array.from((earth.geometry.getAttribute('position').array as Float32Array).subarray(3 * start, 3 * (start + count)));
+    };
+    const hiddenInBetween = run(true);
+    expect(hiddenInBetween).toEqual(run(false));
+    expect(hiddenInBetween).toHaveLength(3 * 21);
+  });
+
+  it('ohne setVisible sind alle Spuren aus', () => {
+    expect(createTrails(specs).group.children.map((l) => l.visible)).toEqual([false, false]);
+  });
+});

@@ -87,6 +87,8 @@ interface Trail {
   n: number;
   /** Maßstab/Anker wechselte, während für diese Spur keine Position vorlag: beim nächsten Update neu abbilden */
   stale: boolean;
+  /** seit dem Verbergen nicht hochgeladen: beim nächsten sichtbaren Update den ganzen Puffer übertragen */
+  unsent: boolean;
   /** wiederverwendetes Update-Range-Objekt (keine Allokation pro Frame) */
   range: { start: number; count: number };
 }
@@ -97,13 +99,12 @@ export interface TrailSet {
   update(jd: number, positions: ReadonlyMap<string, Vec3>, cfg: ScaleConfig, scaleStamp: number, anchor: Vec3): void;
   /** Alle Spuren leeren (Neustart), mit `id` nur die eine (Besucherstern ersetzt) */
   clear(id?: string): void;
-  /** Sichtbarkeit der Linien */
-  setVisible(visible: boolean): void;
+  /** Sichtbarkeit je Spur (Sandbox, `orbits`, Objektgruppen); verborgene Spuren zeichnen weiter auf */
+  setVisible(visible: (id: string) => boolean): void;
 }
 
 export function createTrails(specs: TrailSpec[]): TrailSet {
   const group = new THREE.Group();
-  group.visible = false;
   const trails: Trail[] = specs.map((spec) => {
     const geometry = new THREE.BufferGeometry();
     const attr = new THREE.BufferAttribute(new Float32Array(3 * VERTICES), 3);
@@ -112,8 +113,9 @@ export function createTrails(specs: TrailSpec[]): TrailSet {
     const material = new THREE.LineBasicMaterial({ color: spec.color, transparent: true, opacity: TRAIL_OPACITY, depthWrite: false });
     const line = new THREE.Line(geometry, material);
     line.frustumCulled = false; // Begrenzungskugel wird nicht nachgeführt
+    line.visible = false;
     group.add(line);
-    return { spec, spacing: trailSpacingDays(spec.periodDays), buffer: new TrailBuffer(), line, attr, start: 0, n: 0, stale: false, range: { start: 0, count: 0 } };
+    return { spec, spacing: trailSpacingDays(spec.periodDays), buffer: new TrailBuffer(), line, attr, start: 0, n: 0, stale: false, unsent: false, range: { start: 0, count: 0 } };
   });
 
   let stamp = -1;
@@ -177,6 +179,12 @@ export function createTrails(specs: TrailSpec[]): TrailSet {
         } else first = t.start + t.n; // nur der Live-Vertex
         const live = t.start + t.n;
         write(arr, live, p, cfg, anchor);
+        // Verborgene Linien lädt three nicht hoch: Teilbereiche gingen verloren, daher danach alles übertragen
+        if (!t.line.visible) t.unsent = true;
+        else if (t.unsent) {
+          t.unsent = false;
+          first = -1;
+        }
         if (first >= 0) {
           t.range.start = 3 * first;
           t.range.count = 3 * (live - first + 1);
@@ -197,7 +205,7 @@ export function createTrails(specs: TrailSpec[]): TrailSet {
       }
     },
     setVisible(visible) {
-      group.visible = visible;
+      for (const t of trails) t.line.visible = visible(t.spec.id);
     },
   };
 }
