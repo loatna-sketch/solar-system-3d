@@ -1,11 +1,10 @@
 import type { BodyData } from '../data/bodies';
 import type { ExoPlanet, ExoSystem } from '../data/exoplanets';
-import { AU_KM } from './kepler';
+import { AU_KM, EARTH_RADIUS_KM } from './kepler';
 
 const DEG = Math.PI / 180;
 const J2000 = 2451545.0;
 const SUN_RADIUS_KM = 695_700;
-const EARTH_RADIUS_KM = 6371;
 
 /** Pol = Ekliptik-Nordpol (RA/Dec, ICRF): die Achse steht senkrecht auf der Bezugsebene, rotation.ts bleibt unverändert (ADR 0006) */
 const ECLIPTIC_POLE = { ra: 270, dec: 66.5607 };

@@ -18,6 +18,8 @@ export interface ElementsAtEpoch {
 
 /** Astronomische Einheit in km (IAU 2012) */
 export const AU_KM = 149_597_870.7;
+/** Mittlerer Erdradius (km), gleich `radiusKm` der Erde in bodies.json */
+export const EARTH_RADIUS_KM = 6371;
 
 const DEG = Math.PI / 180;
 
