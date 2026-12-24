@@ -2,17 +2,17 @@
 import type { BodyData } from './data/bodies';
 
 /** Feste Reihenfolge; der Name ist zugleich der Wert im Link (`hide=`) */
-export const GROUP_IDS = ['moons', 'dwarfs', 'belt', 'comets', 'crafts', 'orbits', 'labels', 'hz', 'ghosts'] as const;
+export const GROUP_IDS = ['moons', 'dwarfs', 'belt', 'comets', 'crafts', 'sats', 'orbits', 'labels', 'hz', 'ghosts'] as const;
 
 export type GroupId = (typeof GROUP_IDS)[number];
 
 export type HiddenGroups = ReadonlySet<GroupId>;
 
-const SOLAR: readonly GroupId[] = ['moons', 'dwarfs', 'belt', 'comets', 'crafts', 'orbits', 'labels'];
+const SOLAR: readonly GroupId[] = ['moons', 'dwarfs', 'belt', 'comets', 'crafts', 'sats', 'orbits', 'labels'];
 const SANDBOX: readonly GroupId[] = ['dwarfs', 'orbits', 'labels'];
 const EXO: readonly GroupId[] = ['orbits', 'labels', 'hz', 'ghosts'];
 /** „Ruhig“, soweit verfügbar */
-const CALM: readonly GroupId[] = ['dwarfs', 'belt', 'comets', 'crafts', 'ghosts'];
+const CALM: readonly GroupId[] = ['dwarfs', 'belt', 'comets', 'crafts', 'sats', 'ghosts'];
 
 /** Verfügbare Schalter; Exosysteme kennen keine Sandbox */
 export function availableGroups(exo: boolean, sandbox: boolean): readonly GroupId[] {

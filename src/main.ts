@@ -33,6 +33,7 @@ import {
   type SpacecraftScene,
 } from './scene/spacecraft';
 import { createCraftModels } from './scene/spacecraftModel';
+import { createSatelliteScene, loadSatellites, type SatelliteScene } from './scene/satellites';
 import { createCometTail, type CometTail } from './scene/cometTail';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
@@ -221,6 +222,8 @@ let scaleStamp = 0;
 let belt: BeltPoints | null = null;
 /** Raumsonden (lazy, ADR 0005), sobald `data/spacecraft/` geladen ist */
 let spacecraft: SpacecraftScene | null = null;
+/** L2-Teleskope (lazy, ADR 0011), sobald `data/satellites/` geladen ist */
+let satellites: SatelliteScene | null = null;
 /** Wählbare Raumsonden (M8.3) und ihre Fokusziele (Pseudo-Radius 1000 km), sobald die Daten geladen sind */
 interface CraftRecord {
   entry: SpacecraftIndexEntry;
@@ -408,11 +411,13 @@ interface LabelEntry {
   others: Sphere[];
   ringsOthers: RingDisc[];
   moon: MoonBody | undefined;
-  data: { id: string; type: BodyType | 'spacecraft'; radiusKm: number };
-  /** Raumsonden: nur mit Abdeckung sichtbar */
+  data: { id: string; type: BodyType | 'spacecraft' | 'satellite'; radiusKm: number };
+  /** Raumsonden und Satelliten: nur sichtbar, wenn aktiv */
   craft?: { active: boolean };
   /** Besucherstern: nur sichtbar, solange er in der Sandbox existiert */
   visitor?: boolean;
+  /** `false`: nicht wählbar (Besucherstern; Satelliten bis zu ihrem Auswahl-Inkrement, ADR 0011) */
+  pickable?: boolean;
 }
 /** Verdeckende Kugel eines Fokusziels; `center` ist eine Referenz auf root.position, `radius` ein Getter (Maßstab, Gruppen: verborgen verdeckt nichts) */
 function occluder(t: FocusTarget): Sphere {
@@ -457,7 +462,7 @@ function addLabelEntry(entry: LabelEntry): void {
   const others: Sphere[] = [...focusTargets.values()].map(occluder);
   const visitorSphere: Sphere = { center: visitor.root.position, get radius() { return visitor.root.visible ? visitorTarget.radius : 0; } };
   for (const e of labelEntries) e.others.push(visitorSphere); // Planeten hinter dem Besucher werden verdeckt
-  addLabelEntry({ root: visitor.root, label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: VISITOR_DATA, visitor: true });
+  addLabelEntry({ root: visitor.root, label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: VISITOR_DATA, visitor: true, pickable: false });
 }
 function updateLabelVisibility(): void {
   const width = renderer.domElement.clientWidth;
@@ -480,7 +485,7 @@ function updateLabelVisibility(): void {
     const size = labelSize(label.element);
     rect.w = size.w;
     rect.h = size.h;
-    rect.priority = labelPriority(root === asteroid.root ? 'asteroid' : craft ? 'spacecraft' : data.type, data.radiusKm, data.id === focusedId);
+    rect.priority = labelPriority(root === asteroid.root ? 'asteroid' : data.type, data.radiusKm, data.id === focusedId);
   });
   const show = declutter(labelRects);
   // `labels` erst nach dem Declutter: `rect.visible` bleibt, die Körper sind weiter per Raycast und Toleranz wählbar (ADR 0010)
@@ -684,6 +689,17 @@ if (!exo) void loadBelt().then((data) => {
   if (pendingFocus && parseAsteroidId(pendingFocus) !== null) resolvePendingFocus(data.num.includes(parseAsteroidId(pendingFocus)!));
 });
 
+if (!exo) void loadSatellites().then((data) => {
+  if (!data) return;
+  const satelliteScene = createSatelliteScene(data);
+  scene.add(satelliteScene.group);
+  for (const sat of satelliteScene.satellites) {
+    const others: Sphere[] = [...focusTargets.values()].map(occluder);
+    addLabelEntry({ root: sat.root, label: sat.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: sat.id, type: 'satellite', radiusKm: 0 }, craft: sat, pickable: false });
+  }
+  satellites = satelliteScene;
+});
+
 /** Link-Fokus auf Asteroid/Sonde, jetzt geladen: auswählen (`found`) oder verwerfen */
 function resolvePendingFocus(found: boolean): void {
   const id = pendingFocus;
@@ -864,6 +880,23 @@ function craftShown(id: string): boolean {
   return !hidden.has('crafts') || reveal.has(id);
 }
 
+/** In beiden Zweigen der Hauptschleife: in der Sandbox blendet die Szene sich selbst aus */
+function updateSatellites(): void {
+  const earth = satellites && planetFrame('earth');
+  if (!earth) return;
+  satellites!.update({
+    jd: clock.jd,
+    cfg: scaleCfg,
+    scaleStamp,
+    earth: earth.position,
+    detail: earth.detail,
+    focusId,
+    group: !hidden.has('sats'),
+    sandbox: sandbox.active,
+    tracks: !hidden.has('orbits'),
+  });
+}
+
 function updateSpacecraft(): void {
   spacecraft?.update({ jd: clock.jd, cfg: scaleCfg, scaleStamp, anchor: orbitAnchor, planetAt, planet: planetFrame, shown: craftShown, tracks: !hidden.has('orbits') });
 }
@@ -879,15 +912,15 @@ function pickAt(clientX: number, clientY: number, pointerType: string): string |
   const height = renderer.domElement.clientHeight;
   const labels: ScreenLabel[] = [];
   const bodies: ScreenBody[] = [];
-  labelEntries.forEach(({ root, label, visitor: isVisitor }, i) => {
-    if (isVisitor) return; // Besucherstern ist nicht wählbar: kein Treffer, kein Zeiger-Cursor, verdrängt keinen Planeten
+  labelEntries.forEach(({ root, label, pickable }, i) => {
+    // Nicht wählbare Einträge: kein Treffer, kein Zeiger-Cursor, verdrängen keinen Planeten
     const rect = labelRects[i];
     const id = label.element.dataset.id!; // wie beim Label-Klick zuvor: das Asteroiden-Label trägt die Nummer ('asteroid:N'), nicht die Fokus-ID
-    if (label.visible) labels.push({ id, x: rect.x, y: rect.y, w: rect.w, h: rect.h, priority: rect.priority }); // vom Declutter ausgeblendete Labels sind nicht trefferbar
+    if (label.visible) labels.push({ id, x: rect.x, y: rect.y, w: rect.w, h: rect.h, priority: rect.priority, pickable }); // vom Declutter ausgeblendete Labels sind nicht trefferbar
     if (!rect.visible) return; // Verdeckung/Detailstufe (vor Declutter): der Körper selbst bleibt trefferbar
     bodyPoint.copy(root.position).project(camera);
     if (bodyPoint.z < -1 || bodyPoint.z > 1) return;
-    bodies.push({ id, x: (bodyPoint.x * 0.5 + 0.5) * width, y: (-bodyPoint.y * 0.5 + 0.5) * height });
+    bodies.push({ id, x: (bodyPoint.x * 0.5 + 0.5) * width, y: (-bodyPoint.y * 0.5 + 0.5) * height, pickable });
   });
   const radius = coarsePointer.matches || pointerType === 'touch' ? PICK_RADIUS_COARSE_PX : PICK_RADIUS_PX;
   return pickScreen(point, labels, () => raycastPick(clientX, clientY), bodies, radius);
@@ -1180,6 +1213,7 @@ renderer.setAnimationLoop((timeMs: number) => {
     updateCraftSystem();
     updateSpacecraft();
   }
+  updateSatellites();
   updateOrientations(dt);
 
   // Reihenfolge: erst Positionen, dann Kamera mitführen, dann Nutzereingaben (OrbitControls)

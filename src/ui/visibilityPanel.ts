@@ -8,6 +8,7 @@ export const GROUP_LABELS: Record<GroupId, string> = {
   belt: 'Asteroidengürtel',
   comets: 'Kometen',
   crafts: 'Raumsonden',
+  sats: 'Satelliten',
   orbits: 'Bahnlinien',
   labels: 'Labels',
   hz: 'Habitable Zone',

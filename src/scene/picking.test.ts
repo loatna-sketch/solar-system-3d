@@ -153,4 +153,9 @@ describe('pickScreen', () => {
   it('nicht übergebene (verborgene/hinter der Kamera liegende) Körper und Labels werden nie getroffen', () => {
     expect(pickScreen({ x: 100, y: 100 }, [], never, [], 24)).toBeNull();
   });
+  it('`pickable: false` wird nie getroffen und verdeckt keinen anderen Treffer (ADR 0011)', () => {
+    const off = { id: 'jwst', x: 100, y: 100, w: 60, h: 20, priority: 0, pickable: false };
+    expect(pickScreen({ x: 100, y: 100 }, [off], () => null, [{ id: 'jwst', x: 100, y: 100, pickable: false }], 8)).toBeNull();
+    expect(pickScreen({ x: 100, y: 100 }, [off, { ...off, id: 'earth', priority: 1, pickable: true }], () => null, [], 8)).toBe('earth');
+  });
 });

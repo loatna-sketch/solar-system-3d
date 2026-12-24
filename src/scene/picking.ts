@@ -22,17 +22,20 @@ export interface ScreenLabel {
   h: number;
   /** kleiner = wichtiger */
   priority: number;
+  /** `false`: nicht wählbar (Standard wahr) */
+  pickable?: boolean;
 }
 
 export interface ScreenBody {
   id: string;
   x: number;
   y: number;
+  pickable?: boolean;
 }
 
 /**
  * Hit-Test eines Klicks (ADR 0004): (1) sichtbares Labelrechteck, bei mehreren das mit höchster Priorität,
- * (2) Raycast, (3) nächster Körpermittelpunkt innerhalb `radiusPx`. Übergeben werden nur sichtbare Labels/Körper.
+ * (2) Raycast, (3) nächster Körpermittelpunkt innerhalb `radiusPx`. Übergeben werden nur sichtbare Labels/Körper; nicht wählbare (`pickable: false`) werden nie getroffen.
  */
 export function pickScreen(
   point: { x: number; y: number },
@@ -43,7 +46,7 @@ export function pickScreen(
 ): string | null {
   let label: ScreenLabel | null = null;
   for (const l of labels) {
-    if (Math.abs(point.x - l.x) <= l.w / 2 && Math.abs(point.y - l.y) <= l.h / 2 && (!label || l.priority < label.priority)) label = l;
+    if (l.pickable !== false && Math.abs(point.x - l.x) <= l.w / 2 && Math.abs(point.y - l.y) <= l.h / 2 && (!label || l.priority < label.priority)) label = l;
   }
   if (label) return label.id;
   const hit = raycast();
@@ -52,7 +55,7 @@ export function pickScreen(
   let bestDist = Infinity;
   for (const b of bodies) {
     const d = Math.hypot(point.x - b.x, point.y - b.y);
-    if (d <= radiusPx && d < bestDist) {
+    if (b.pickable !== false && d <= radiusPx && d < bestDist) {
       best = b.id;
       bestDist = d;
     }
