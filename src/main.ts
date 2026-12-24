@@ -75,6 +75,7 @@ import { createPanels } from './ui/panels';
 import { createEventList } from './ui/eventList';
 import { createTimeControls } from './ui/timeControls';
 import { SPEEDS, nearestSpeed, parseShareState, shareSearch, shareTFromJd, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
+import { formatHide } from './visibility';
 import { isFormControl } from './ui/dom';
 import { MASS_LEVELS, VISITOR_ID } from './sim/nbody';
 import { SANDBOX_IDS, createSandbox, isSelectableIn, createSandboxControls, massLabel } from './ui/sandbox';
@@ -148,6 +149,10 @@ if (link.t) clock.jd = jdFromShareT(link.t)!;
 clock.rate = SPEEDS.find((s) => s.key === link.speed)!.daysPerSecond;
 clock.direction = link.direction;
 clock.paused = link.paused;
+/** Ausgeblendete Objektgruppen (ADR 0010); bis M13.2 nur durchgereicht */
+const hidden = link.hide;
+/** `hide=`-Wert; nur beim Schalten neu berechnen (M13.4), die Sets werden nie mutiert */
+const hideKey = formatHide(hidden);
 /** Sonden-IDs kennt `parseShareState` erst nach dem Laden: ein unbekannter, plausibler Wert bleibt pending, Asteroiden ebenso */
 let pendingFocus: string | null = null;
 let shareKey = '';
@@ -990,7 +995,7 @@ function shareFocus(): string | null {
 }
 
 /** Schlüssel des diskreten Zustands aus Primitiven (pro Frame, ohne Allokation außer dem String) */
-const shareKeyNow = (): string => `${shareFocus()}|${nearestSpeed(clock.rate).key}|${clock.direction}|${clock.paused}|${scaleTransition.target}|${sandbox.active}`;
+const shareKeyNow = (): string => `${shareFocus()}|${nearestSpeed(clock.rate).key}|${clock.direction}|${clock.paused}|${scaleTransition.target}|${sandbox.active}|${hideKey}`;
 
 function currentShareState(): ShareState {
   return {
@@ -1001,6 +1006,7 @@ function currentShareState(): ShareState {
     paused: clock.paused,
     real: scaleTransition.target === 1,
     sandbox: sandbox.active,
+    hide: hidden,
   };
 }
 
