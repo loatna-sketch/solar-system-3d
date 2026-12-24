@@ -1,5 +1,5 @@
-/** Abschnitt „Anzeige“ im Körper-Panel (ADR 0010): eine Checkbox je Objektgruppe, „Ruhig“ (Taste `H`) */
-import { availableGroups, hiddenCount, isCalm, toggleCalm, toggleGroup, type GroupId, type HiddenGroups } from '../visibility';
+/** Abschnitt „Anzeige“ im Körper-Panel (ADR 0010): eine Checkbox je Objektgruppe, „Ruhig“ (`H`), „Alle einblenden“ (`Shift+H`) und „Home“ (`Pos1`, blendet ein und geht zur Übersicht) */
+import { availableGroups, hiddenCount, isCalm, showAll, toggleCalm, toggleGroup, type GroupId, type HiddenGroups } from '../visibility';
 import { el, isFormControl } from './dom';
 
 export const GROUP_LABELS: Record<GroupId, string> = {
@@ -33,10 +33,22 @@ export function groupRows(hidden: HiddenGroups, exo: boolean, sandbox: boolean):
   return availableGroups(exo, false).map((id) => ({ id, label: GROUP_LABELS[id], checked: !hidden.has(id), disabled: !available.includes(id) }));
 }
 
-/** Taste `H` = „Ruhig“, außer mit Modifikator, bei Wiederholung oder in Formularfeldern */
-export function isCalmKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; repeat: boolean }, inFormControl: boolean): boolean {
-  if (inFormControl || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return false;
-  return e.key === 'h' || e.key === 'H';
+export type PanelKey = 'calm' | 'showAll' | 'home';
+
+/**
+ * `H` = „Ruhig“, `Shift+H` = „Alle einblenden“, `Home` (Pos1) = alles einblenden und Übersicht; nie mit Strg/Meta/Alt oder bei Wiederholung.
+ * `inControl`: ein fremdes Bedienelement hat den Fokus (gilt für `H`). `inField`: Eingabefeld oder Auswahl, die `Home` selbst brauchen –
+ * auf Buttons wirkt `Home` dagegen, sonst griffe es nach einem Klick in der Liste nicht.
+ */
+export function panelKey(
+  e: { key: string; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean; repeat: boolean },
+  inControl: boolean,
+  inField: boolean,
+): PanelKey | null {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return null;
+  if (e.key === 'Home') return inField || e.shiftKey ? null : 'home';
+  if (inControl || (e.key !== 'h' && e.key !== 'H')) return null;
+  return e.shiftKey ? 'showAll' : 'calm'; // shiftKey statt Großbuchstabe: Feststelltaste ändert nichts
 }
 
 export interface VisibilityPanel {
@@ -50,6 +62,7 @@ export function createVisibilityPanel(
   exo: boolean,
   state: () => { hidden: HiddenGroups; sandbox: boolean },
   onChange: (hidden: HiddenGroups) => void,
+  onHome: () => void,
 ): VisibilityPanel {
   let open = false;
   const head = el('button', { type: 'button', className: 'vis-head', title: 'Anzeige ein-/ausklappen' });
@@ -73,11 +86,20 @@ export function createVisibilityPanel(
     boxes.set(id, box);
   }
   const calm = el('button', { type: 'button', className: 'vis-calm', textContent: 'Ruhig', title: 'Nur das Wesentliche (Taste H)' });
-  body.append(calm);
+  const all = el('button', { type: 'button', className: 'vis-all', textContent: 'Alle einblenden', title: 'Alle Gruppen wieder zeigen (Shift+H)' });
+  const home = el('button', { type: 'button', className: 'vis-home', textContent: 'Home', title: 'Übersicht und alles einblenden (Taste Pos1/Home); Zeit und Maßstab bleiben' });
+  const actions = el('div', { className: 'vis-actions' });
+  actions.append(calm, all, home);
+  body.append(actions);
 
   const toggleCalmState = () => {
     const { hidden, sandbox } = state();
     onChange(toggleCalm(hidden, availableGroups(exo, sandbox)));
+  };
+  const showAllGroups = () => onChange(showAll());
+  const goHome = () => {
+    showAllGroups();
+    onHome();
   };
   const update = () => {
     const { hidden, sandbox } = state();
@@ -98,10 +120,20 @@ export function createVisibilityPanel(
     update();
   });
   calm.addEventListener('click', toggleCalmState);
+  all.addEventListener('click', showAllGroups);
+  home.addEventListener('click', goHome);
   window.addEventListener('keydown', (e) => {
     // Nach einem Klick hat ein Bedienelement des Abschnitts den Fokus: dort gilt `H` weiter
-    const inForm = isFormControl(e.target) && !section.contains(e.target as Node);
-    if (isCalmKey(e, inForm)) toggleCalmState();
+    const inControl = isFormControl(e.target) && !section.contains(e.target as Node);
+    const t = e.target;
+    const inField = t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && t.type !== 'checkbox');
+    const action = panelKey(e, inControl, inField);
+    if (action === 'calm') toggleCalmState();
+    else if (action === 'showAll') showAllGroups();
+    else if (action === 'home') {
+      e.preventDefault(); // sonst scrollt das Körper-Panel an den Anfang
+      goHome();
+    }
   });
   list.before(section);
   update();

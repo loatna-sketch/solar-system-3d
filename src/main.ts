@@ -257,7 +257,7 @@ const bodies = allBodies.filter((b) => !b.parent);
 if (exo) {
   const hud = document.getElementById('hud');
   const n = bodies.filter((b) => b.type === 'planet').length;
-  if (hud) hud.textContent = `Klick/1–${n}: Planet fokussieren · Esc: Übersicht · Ziehen: drehen · Rad: zoomen · M: Maßstab`;
+  if (hud) hud.textContent = `Klick/1–${n}: Planet fokussieren · Esc: Übersicht · Pos1: Home · Ziehen: drehen · Rad: zoomen · M: Maßstab`;
 }
 
 /** Habitable Zone (nur Exosysteme, ADR 0006): Ring in der Bezugsebene, folgt dem Maßstab */
@@ -707,7 +707,7 @@ const bodyList = createBodyList(
   // Asteroiden-Treffer heißen 'asteroid:N', das Fokusobjekt 'asteroid'
   () => ({ hidden, reveal: focusId === asteroid.data.id && asteroid.num !== null ? new Set([...reveal, asteroidId(asteroid.num)]) : reveal }),
 );
-const visibilityPanel = createVisibilityPanel(document.getElementById('body-list')!, exo !== null, () => ({ hidden, sandbox: sandbox.active }), setHidden);
+const visibilityPanel = createVisibilityPanel(document.getElementById('body-list')!, exo !== null, () => ({ hidden, sandbox: sandbox.active }), setHidden, () => select(null)); // Kamera-Teil von „Home“; Zeit und Maßstab bleiben
 
 function setHidden(next: HiddenGroups): void {
   hidden = next;

@@ -33,6 +33,19 @@ describe('CameraController', () => {
     expect(camera.position.length()).toBeCloseTo(fitDistance(OVERVIEW_RADIUS, 50, 16 / 9));
   });
 
+  it('Home: die Übersicht aus dem Follow endet bei Ziel und Abstand der Startansicht', () => {
+    const { camera, target, controller, focus } = setup();
+    const start = camera.position.clone();
+    controller.focus(focus);
+    run(controller, 30, 0.06);
+    controller.overview();
+    run(controller, 30, 0.06);
+    expect(controller.mode).toBe('overview');
+    expect(controller.focused).toBeNull();
+    expect(target.length()).toBeCloseTo(0);
+    expect(camera.position.distanceTo(start)).toBeCloseTo(0);
+  });
+
   it('fliegt zum Körper und folgt ihm danach', () => {
     const { camera, target, controller, planet, focus } = setup();
     controller.focus(focus);
