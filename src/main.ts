@@ -239,7 +239,7 @@ interface CraftRecord {
   encounters: CraftInfo['encounters'];
 }
 const crafts = new Map<string, CraftRecord>();
-/** Wählbare Satelliten: L2-Teleskope (M14.3), ISS und Hubble (M14.5) */
+/** Wählbare Satelliten: L2-Teleskope (M14.3), ISS und Hubble (M14.5), Chandra und TESS (M14.8) */
 const satelliteRecords = new Map<string, Satellite>();
 /** Fokusziele der Marker (Sonden und Satelliten, Pseudo-Radius 1000 km; Erdorbiter siehe `satelliteFocusRadius`) */
 const markerTargets = new Map<string, FocusTarget>();

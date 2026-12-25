@@ -1,8 +1,8 @@
-// Einmalig ausführen: node scripts/fetch-satellites.mjs   (ADR 0011, M14.1, M14.4)
+// Einmalig ausführen: node scripts/fetch-satellites.mjs   (ADR 0011, M14.1, M14.4, M14.8)
 // (hinter einem HTTP-Proxy: NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=<ca-bundle> voranstellen)
 // Lädt die Bahnen der L2-Teleskope aus JPL Horizons (VECTORS, geozentrisch 500@399, ekliptikal J2000, AU, AU/d, TDB),
 // Raster 1 h in den ersten 10 Tagen, danach 12 h, gierig dezimiert (kubische Hermite-Interpolation, ε = 2e-3 · Erdabstand)
-// Für die Erdorbiter (ISS, Hubble) statt einer Spur mittlere geozentrisch-äquatoriale Kepler-Elemente (ELEMENTS, REF_PLANE=FRAME, 1 d, zwei Jahre).
+// Für die Erdorbiter (ISS, Hubble, Chandra, TESS) statt einer Spur mittlere geozentrisch-äquatoriale Kepler-Elemente (ELEMENTS, REF_PLANE=FRAME, 1 d, zwei Jahre).
 //  → public/data/satellites/index.json + <id>.json (nur Spuren) und die Fixture src/sim/__fixtures__/horizons-satellites.json.
 // Die CI nutzt nur die committeten Dateien.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -20,6 +20,8 @@ const SATELLITES = [
   { id: 'gaia', name: 'Gaia', kind: 'telescope', horizons: '-139479', end: '2025-03-27' },
   { id: 'iss', name: 'ISS', kind: 'station', horizons: '-125544', elements: true },
   { id: 'hubble', name: 'Hubble', kind: 'telescope', horizons: '-48', elements: true },
+  { id: 'chandra', name: 'Chandra', kind: 'telescope', horizons: '-151', elements: true },
+  { id: 'tess', name: 'TESS', kind: 'telescope', horizons: '-95', elements: true },
 ];
 /** Fit-Zeitraum der mittleren Elemente (Tage bis heute) und Ende ihrer Abdeckung */
 const FIT_DAYS = 730;
@@ -98,7 +100,7 @@ function parseElements(command, result) {
   if (!block) throw new Error(`${command}: keine Daten\n${result.slice(0, 600)}`);
   return block.trim().split('\n').map((line) => {
     const f = line.split(',').map((s) => s.trim());
-    return { jd: Number(f[0]), e: Number(f[2]), I: Number(f[4]), om: Number(f[5]), w: Number(f[6]), n: Number(f[8]), ma: Number(f[9]), a: Number(f[11]) };
+    return { jd: Number(f[0]), e: Number(f[2]), I: Number(f[4]), om: Number(f[5]), w: Number(f[6]), n: Number(f[8]), ma: Number(f[9]), ta: Number(f[10]), a: Number(f[11]) };
   });
 }
 const elementsQuery = async (command, params) =>
@@ -124,30 +126,62 @@ function fitLine(xs, ys) {
 const mod360 = (x) => ((x % 360) + 360) % 360;
 const centuries = (jd) => (jd - 2451545) / 36525;
 
-/** Mittlere Elemente für nahezu kreisförmige Bahnen (e < 0,01 → e = 0, ϖ = Ω; ADR 0011) */
+/** Mittlere Anomalie aus der wahren (Grad) */
+function meanFromTrue(nu, e) {
+  const half = (nu * Math.PI) / 360;
+  const E = 2 * Math.atan2(Math.sqrt(1 - e) * Math.sin(half), Math.sqrt(1 + e) * Math.cos(half));
+  return ((E - e * Math.sin(E)) * 180) / Math.PI;
+}
+
+/** Stetig entrollte Winkelfolge (Grad) */
+function unwrap(xs) {
+  let prev = xs[0];
+  return xs.map((x) => (prev = x - 360 * Math.round((x - prev) / 360)));
+}
+
+/**
+ * Mittlere Elemente (ADR 0011): a, e, I als Median, Knoten als Gerade. Ab e ≥ 0,01 bekommt auch das Perigäumsargument
+ * eine Gerade (M14.8); darunter gilt e = 0 und ϖ = Ω.
+ */
 async function meanElements({ horizons: command }, today) {
   const rows = await elementsQuery(command, {
     REF_PLANE: 'FRAME', START_TIME: `'JD ${today - FIT_DAYS}'`, STOP_TIME: `'JD ${today}'`, STEP_SIZE: "'1 d'",
   });
   const a = median(rows.map((r) => r.a));
   const e = median(rows.map((r) => r.e));
-  if (e >= 0.01) throw new Error(`${command}: e = ${e}, exzentrische Bahnen kommen erst mit M14.8`);
+  const eccentric = e >= 0.01;
   const good = rows.filter((r) => Math.abs(r.a / a - 1) <= OUTLIER_A);
-  let prev = good[0].om;
-  const node = good.map((r) => (prev = r.om - 360 * Math.round((r.om - prev) / 360)));
   const T = good.map((r) => centuries(r.jd));
-  const [node0, nodeRate] = fitLine(T, node);
+  const line = (key) => {
+    const ys = unwrap(good.map((r) => r[key]));
+    const [y0, rate] = fitLine(T, ys);
+    return { y0, rate, maxRes: Math.max(...T.map((t, i) => Math.abs(ys[i] - y0 - rate * t))) };
+  };
+  const node = line('om');
+  const peri = eccentric ? line('w') : { y0: 0, rate: 0, maxRes: 0 };
   const lRate = median(rows.map((r) => r.n)) * 36525;
   const last = good[good.length - 1];
-  const l0 = mod360(last.om + last.w + last.ma - lRate * centuries(last.jd));
-  const longNode = [sig(mod360(node0)), sig(nodeRate)];
-  const maxRes = Math.max(...T.map((t, i) => Math.abs(node[i] - node0 - nodeRate * t)));
-  console.log(`${command}: a = ${(a * AU_KM).toFixed(0)} km, e = ${e.toFixed(4)}, Knoten ${(nodeRate / 36525).toFixed(3)}°/d (Rest ≤ ${maxRes.toFixed(1)}°), ${rows.length - good.length} Ausreißer`);
+  const tLast = centuries(last.jd);
+  // Anschluss an die letzte Zeile, so dass die Richtung dort stimmt: kreisförmig über die mittlere Länge; exzentrisch über
+  // die wahre Länge, denn e und ω der Zeile weichen weit von den Mittelwerten ab (TESS: e = 0,37…0,60)
+  let lastL = last.om + last.w + last.ma;
+  if (eccentric) {
+    const longPeriLast = node.y0 + peri.y0 + (node.rate + peri.rate) * tLast;
+    lastL = longPeriLast + meanFromTrue(last.om + last.w + last.ta - longPeriLast, e);
+  }
+  const l0 = mod360(lastL - lRate * tLast);
+  const longNode = [sig(mod360(node.y0)), sig(node.rate)];
+  const longPeri = eccentric ? [sig(mod360(node.y0 + peri.y0)), sig(node.rate + peri.rate)] : longNode;
+  console.log(
+    `${command}: a = ${(a * AU_KM).toFixed(0)} km, e = ${e.toFixed(4)}, Knoten ${(node.rate / 36525).toFixed(3)}°/d (Rest ≤ ${node.maxRes.toFixed(1)}°)` +
+      (eccentric ? `, Perigäumsargument ${(peri.rate / 36525).toFixed(3)}°/d (Rest ≤ ${peri.maxRes.toFixed(1)}°)` : '') +
+      `, ${rows.length - good.length} Ausreißer`,
+  );
   return {
-    a: [sig(a), 0], e: [0, 0], I: [sig(median(rows.map((r) => r.I))), 0],
+    a: [sig(a), 0], e: [eccentric ? sig(e) : 0, 0], I: [sig(median(rows.map((r) => r.I))), 0],
     // Rate von L in Grad/Jahrhundert ≈ 2e8: nicht kürzen, sonst wandert der Ort
     L: [Number(l0.toFixed(6)), Number(lRate.toPrecision(12))],
-    longPeri: longNode, longNode,
+    longPeri, longNode,
   };
 }
 

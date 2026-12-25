@@ -273,6 +273,17 @@ describe('Info-Zeilen eines Erdorbiters (M14.5)', () => {
     for (const s of sats.filter((e) => e.source === 'elements')) expect(LAUNCH_DATES[s.id]).toBeDefined();
   });
 
+  it('Chandra und TESS: Höhe als Spanne Perigäum–Apogäum, mit 3D-Modell (M14.8)', () => {
+    for (const [id, start] of [['chandra', '23.07.1999'], ['tess', '18.04.2018']]) {
+      const r = rows(id);
+      expect(r.type).toBe('Weltraumteleskop');
+      expect(r.start).toBe(start);
+      const [low, high] = r.height!.replace(' km', '').split('–').map((v) => Number(v.replace(/\D/g, '')));
+      expect(high).toBeGreaterThan(2 * low);
+      expect(r.model).toBe('NASA (nicht maßstäblich)');
+    }
+  });
+
   it('Hubble: Teleskop, Start am 24.04.1990', () => {
     expect(rows('hubble').type).toBe('Weltraumteleskop');
     expect(rows('hubble').start).toBe('24.04.1990');

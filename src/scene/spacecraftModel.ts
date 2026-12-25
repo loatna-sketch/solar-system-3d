@@ -52,6 +52,9 @@ export const MODEL_SPECS: Readonly<Record<string, ModelSpec>> = {
   hubble: satellite('hubble', [0, -1, 0], Z, 340.5, { pointTo: 'sun', visibleRadii: ORBITER_VISIBLE_RADII }),
   // Reichweite 28: in Ruhe 27,3, mit gedrehten Flügeln etwas mehr
   iss: satellite('iss', [1, 0, 0], Y, 28, { visibleRadii: ORBITER_VISIBLE_RADII, sunWings: true, glow: ISS_GLOW }),
+  // M14.8: Zellenseite der Paneele (−Y) zur Sonne; Chandra-Rohr (X) bzw. TESS-Schüssel (+Z) als Rollreferenz
+  chandra: satellite('chandra', [0, -1, 0], [1, 0, 0], 10.8, { pointTo: 'sun', visibleRadii: ORBITER_VISIBLE_RADII }),
+  tess: satellite('tess', [0, -1, 0], Z, 3.82, { pointTo: 'sun', visibleRadii: ORBITER_VISIBLE_RADII }),
 };
 
 /** 4 Modelleinheiten (m) entsprechen dem Pseudo-Radius der Sonde */

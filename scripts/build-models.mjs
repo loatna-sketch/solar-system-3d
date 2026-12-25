@@ -24,9 +24,13 @@ const SOURCES = {
   jwst: 'cds/3d/resources/model/james-webb-space-telescope-(b)/James%20Webb%20Space%20Telescope%20(B).glb',
   hubble: 'cds/3d/resources/model/hubble-space-telescope-(a)/Hubble%20Space%20Telescope%20(A).glb',
   iss: 'cds/3d/resources/model/international-space-station-(iss)-(b)/International%20Space%20Station%20(ISS)%20(B).glb',
+  chandra: 'cds/3d/resources/model/chandra-x-ray-observatory/Chandra%20X-ray%20Observatory.glb',
+  tess: 'cds/3d/resources/model/transiting-exoplanet-survey-satellite-(tess)-(b)/Transiting%20Exoplanet%20Survey%20Satellite%20(TESS)%20(B).glb',
 };
-// Satelliten (M14.7): Ursprung in die Mitte, damit die Reichweite (= Fokusradius) klein bleibt; ohne Hilfswürfel.
-const SATELLITES = new Set(['jwst', 'hubble', 'iss']);
+// Satelliten (M14.7): Ursprung in die Mitte, damit die Reichweite (= Fokusradius) klein bleibt.
+const SATELLITES = new Set(['jwst', 'hubble', 'iss', 'chandra', 'tess']);
+// Quellen ohne den transparenten Würfel der VTAD-Modelle
+const WITHOUT_CUBE = new Set(['pioneer', 'jwst', 'hubble', 'iss', 'tess']);
 const MAX_TRIANGLES = 60_000;
 // ISS: sieben Scheiben schweben 18 Einheiten abseits der Station (verdoppeln fast die Reichweite), sie fallen weg.
 const STRAY_NODES = { iss: ['bendedtru1', 'bendedtru2', 'bendedtru3', 'bendedtrus', 'pCylinder1', 'pCylinder2', 'pCylinder8'] };
@@ -48,6 +52,9 @@ const KEEP_NODES = {
 const BLANKET_MATERIAL = 'lambert7SG.001';
 const WING_Z = [-21.2, -14.7, 14.7, 21.2];
 const BLANKET_COLOR = [0.42, 0.24, 0.08, 1];
+// TESS: die Quelle hängt bei zwei Materialien die Normal-Map als Grundfarbe ein (violettblau); sie kommt an ihren
+// Platz, die Fläche bekommt eine Farbe (linear).
+const NORMAL_AS_COLOR = { tess: { foil_silver: [0.55, 0.55, 0.57, 1], reflector: [0.35, 0.35, 0.37, 1] } };
 const MAX_FILE_BYTES = 700_000;
 // Texturgröße je Modell: 1024², bei Überschreiten des Budgets 512² (Juno mit 1024²: 965 KB).
 const TEXTURE_SIZE = { juno: 512 };
@@ -165,7 +172,7 @@ for (const [file, path] of Object.entries(SOURCES)) {
   const document = await io.readBinary(new Uint8Array(await response.arrayBuffer()));
   const root = document.getRoot();
 
-  removeHelperCube(root, file === 'pioneer' || SATELLITES.has(file) ? 0 : 1);
+  removeHelperCube(root, WITHOUT_CUBE.has(file) ? 0 : 1);
   // Die ISS bringt Animationen mit (Ausklappen der Paneele); gezeigt wird die Ruhelage.
   for (const animation of root.listAnimations()) animation.dispose();
   for (const name of STRAY_NODES[file] ?? []) {
@@ -175,6 +182,11 @@ for (const [file, path] of Object.entries(SOURCES)) {
   }
   if (file === 'iss') splitWings(document);
   renameNodes(root, KEEP_NODES[file] ?? {});
+  for (const [name, color] of Object.entries(NORMAL_AS_COLOR[file] ?? {})) {
+    const material = root.listMaterials().find((m) => m.getName() === name);
+    if (!material?.getBaseColorTexture()) throw new Error(`Material ohne Textur in der Quelle: ${name}`);
+    material.setNormalTexture(material.getBaseColorTexture()).setBaseColorTexture(null).setBaseColorFactor(color);
+  }
   for (const material of root.listMaterials()) {
     material.setMetallicFactor(Math.min(material.getMetallicFactor(), MAX_METALLIC));
     material.setRoughnessFactor(Math.max(material.getRoughnessFactor(), MIN_ROUGHNESS));

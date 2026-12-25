@@ -178,6 +178,14 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
 - **Größe beim Startabstand:** bleibt Reichweite = Fokusradius (nie in der Erdkugel). Die Kamera startet 40–230 Fokusradien entfernt, das Modell ist dort klein (≈ 8–40 px bei 720 px Höhe) und ersetzt
   den Punkt ab `visibleRadii` = 250 (Sonden und JWST: 60). Heranzoomen (bis 1,5 Fokusradien) zeigt es groß. Eine Mindestgröße in Pixeln wäre die Alternative (Look-Card).
 
+- **Umgesetzt (M14.8):** Chandra a = 80 802 km, e = 0,814, Knoten −0,036°/d, Perigäumsargument +0,002°/d; TESS a = 242 292 km, e = 0,460, Knoten −0,037°/d, Perigäumsargument −0,073°/d (5 Ausreißer).
+  Gegen 6 Horizons-Proben: Bahnnormale höchstens 6,5° bzw. 3,1°. Die große Halbachse schwankt bei beiden durch die Mondstörung; die ± 1 % aus M14.4 gelten nur für die Kreisbahnen.
+  Anschluss von L bei exzentrischen Bahnen über die **wahre Länge** der letzten Zeile (nicht über ihre mittlere Anomalie): TESS hatte dort e = 0,60 statt 0,46 und lag sonst 23° daneben.
+  Der Ring wird nach der schnelleren der Raten von Knoten und Perigäum neu gebaut. Fokusradius komprimiert: Chandra 0,089 (halbe Perigäumshöhe), TESS 0,158. Kamera und Bremsen ohne neuen Code.
+- **Modelle (M14.8):** Chandra 346 KB; 30 120 Dreiecke, Reichweite 10,8 · TESS 358 KB; 16 161 Dreiecke, Reichweite 3,82. Alle zehn Modelle 4,25 MB.
+  Achsen (orthografisch gerendert): bei beiden schaut die Zellenseite der Paneele nach −Y → Sonne; Rollreferenz Chandra +X (Rohr), TESS +Z (Schüssel).
+  TESS: `foil_silver` und `reflector` hatten in der Quelle eine Normal-Map als Grundfarbe (violettblau), `build-models.mjs` korrigiert das.
+
 ### ESA-Modelle (M14.9)
 - **Zuerst die Lizenz:** `www.esa.int` per `update_environment` anfragen und die Bedingungen im Original lesen. Erlauben sie Umwandlung und Weitergabe in einem öffentlichen, nicht kommerziellen Repo nicht ausdrücklich, entscheidet eine Card:
   ESA anfragen (der User schreibt, Text vorbereiten) oder beim Punkt mit Label bleiben. Ohne Klärung kommt keine Datei ins Repo.

@@ -21,13 +21,15 @@ const norm = (v: Vec3) => Math.hypot(v[0], v[1], v[2]);
 const jdOfDate = (iso: string) => Date.parse(iso) / 86_400_000 + 2440587.5;
 
 describe('Dateien', () => {
-  it('index.json: drei L2-Spuren (Abdeckung = Spur, ein geozentrischer Abschnitt), ISS und Hubble als Elemente', () => {
+  it('index.json: drei L2-Spuren (Abdeckung = Spur, ein geozentrischer Abschnitt), vier Erdorbiter als Elemente', () => {
     expect(index.satellites.map((s) => [s.id, s.name, s.kind, s.source])).toEqual([
       ['jwst', 'James Webb (JWST)', 'telescope', 'track'],
       ['euclid', 'Euclid', 'telescope', 'track'],
       ['gaia', 'Gaia', 'telescope', 'track'],
       ['iss', 'ISS', 'station', 'elements'],
       ['hubble', 'Hubble', 'telescope', 'elements'],
+      ['chandra', 'Chandra', 'telescope', 'elements'],
+      ['tess', 'TESS', 'telescope', 'elements'],
     ]);
     for (const s of tracks) {
       expect(trackCoverage(s.track)).toEqual([s.startJd, s.endJd]);
@@ -86,44 +88,63 @@ describe('satellitePosition', () => {
 describe('Erdorbiter (mittlere Elemente, M14.4)', () => {
   const angleDeg = (a: Vec3, b: Vec3) => (Math.acos(Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / norm(a) / norm(b))) * 180) / Math.PI;
 
-  it('Bahnnormale < 10° und a ± 1 % gegen Horizons im Fit-Zeitraum', () => {
+  /** Chandra und TESS (M14.8) schwanken stärker: Grenze 12°, keine Grenze für a (Störungen durch den Mond) */
+  const circular = (s: ElementSatellite) => s.elements.e[0] === 0;
+
+  it('nur Chandra und TESS sind exzentrisch, mit eigener Perigäumsrate', () => {
+    expect(orbiters.filter((s) => !circular(s)).map((s) => s.id)).toEqual(['chandra', 'tess']);
+    for (const s of orbiters) expect(s.elements.longPeri[1] === s.elements.longNode[1], s.id).toBe(circular(s));
+  });
+
+  it('Bahnnormale < 10° bzw. 12° (exzentrisch), bei Kreisbahnen a ± 1 %, gegen Horizons im Fit-Zeitraum', () => {
     for (const s of orbiters) {
       const truth = fixture.orbits.filter((x) => x.id === s.id);
       expect(truth).toHaveLength(6);
       for (const x of truth) {
         const n = orbitNormal(s, x.jd);
         expect(norm(n)).toBeCloseTo(1, 12);
-        expect(angleDeg(n, x.normal as Vec3), `${s.id} ${x.jd}`).toBeLessThan(10);
-        expect(Math.abs(s.elements.a[0] / x.a - 1), `${s.id} a`).toBeLessThan(0.01);
+        expect(angleDeg(n, x.normal as Vec3), `${s.id} ${x.jd}`).toBeLessThan(circular(s) ? 10 : 12);
+        if (circular(s)) expect(Math.abs(s.elements.a[0] / x.a - 1), `${s.id} a`).toBeLessThan(0.01);
       }
     }
   });
 
   it('Phase: kurz nach der Anschlusszeile < 10° neben Horizons', () => {
-    expect(fixture.phases.map((x) => x.id)).toEqual(['iss', 'hubble']);
+    expect(fixture.phases.map((x) => x.id)).toEqual(['iss', 'hubble', 'chandra', 'tess']);
     for (const x of fixture.phases) {
       const s = sat(x.id) as ElementSatellite;
       expect(angleDeg(satellitePosition(s, x.jd)!, x.r as Vec3), x.id).toBeLessThan(10);
     }
   });
 
-  it('Ort liegt auf dem Ring, senkrecht zur Bahnnormale; Umlaufzeit ≈ 93–95 min', () => {
+  it('Umlaufzeit: ISS und Hubble 90–98 min, Chandra ≈ 63,5 h, TESS ≈ 330 h', () => {
+    const hours = (id: string) => orbitPeriodDays(sat(id) as ElementSatellite) * 24;
+    for (const id of ['iss', 'hubble']) {
+      expect(hours(id) * 60).toBeGreaterThan(90);
+      expect(hours(id) * 60).toBeLessThan(98);
+    }
+    expect(Math.abs(hours('chandra') / 63.5 - 1)).toBeLessThan(0.01);
+    expect(Math.abs(hours('tess') / 329.8 - 1)).toBeLessThan(0.01);
+  });
+
+  it('Ort liegt auf dem Ring, senkrecht zur Bahnnormale; Abstand zwischen Perigäum und Apogäum', () => {
     for (const s of orbiters) {
       const jd = s.startJd + 9000.3;
       const p = satellitePosition(s, jd)!;
       const n = orbitNormal(s, jd);
       expect(Math.abs(p[0] * n[0] + p[1] * n[1] + p[2] * n[2]) / norm(p)).toBeLessThan(1e-9);
-      expect(norm(p) / s.elements.a[0]).toBeCloseTo(1, 9);
-      for (const q of satelliteOrbit(s, jd)) expect(norm(q) / norm(p)).toBeCloseTo(1, 9);
-      expect(orbitPeriodDays(s) * 24 * 60).toBeGreaterThan(90);
-      expect(orbitPeriodDays(s) * 24 * 60).toBeLessThan(98);
+      const [a, e] = [s.elements.a[0], s.elements.e[0]];
+      for (const q of [p, ...satelliteOrbit(s, jd)]) {
+        expect(norm(q) / a).toBeGreaterThan(1 - e - 1e-9);
+        expect(norm(q) / a).toBeLessThan(1 + e + 1e-9);
+      }
     }
   });
 
   it('in beiden Maßstäben über der Erdkugel', () => {
     for (const cfg of [COMPRESSED, REAL]) {
       for (const s of orbiters) {
-        expect(s.elements.a[0] * AU_KM).toBeGreaterThan(EARTH_RADIUS_KM);
+        expect(s.elements.a[0] * (1 - s.elements.e[0]) * AU_KM).toBeGreaterThan(EARTH_RADIUS_KM);
         for (const q of satelliteOrbit(s, s.startJd + 100)) {
           expect(sceneEarthDistance(norm(q), cfg)).toBeGreaterThan(sceneRadius(EARTH_RADIUS_KM, cfg));
         }
