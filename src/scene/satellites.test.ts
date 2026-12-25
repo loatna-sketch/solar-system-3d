@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AU_KM, COMPRESSED, EARTH_RADIUS_KM, REAL, sceneEarthOffset, sceneRadius } from '../scale';
 import type { Vec3 } from '../sim/kepler';
-import { orbitNormal, satelliteOrbit, satellitePosition, type ElementSatellite, type Satellite, type SatelliteEntry } from '../sim/satellites';
+import { orbitNormal, orbitPeriodDays, satelliteOrbit, satellitePosition, type ElementSatellite, type Satellite, type SatelliteEntry } from '../sim/satellites';
 import type { SpacecraftTrack } from '../sim/spacecraft';
-import { createSatelliteScene, SATELLITE_WINDOW_DAYS, type SatelliteContext } from './satellites';
+import { CameraController, type FocusTarget } from './cameraController';
+import { createSatelliteScene, orbitViewDirection, satelliteFocusRadius, SATELLITE_WINDOW_DAYS, type SatelliteContext } from './satellites';
 import { subdivideSection } from './spacecraft';
 
 const DIR = new URL('../../public/data/satellites/', import.meta.url);
@@ -153,6 +154,17 @@ describe('Bahnringe der Erdorbiter (M14.4)', () => {
     }
   });
 
+  it('fokussiert: Neubau bei jeder Drift, der Marker bleibt auf dem Ring', () => {
+    const s = scene([iss]);
+    s.update(ctx({ focusId: 'iss' }));
+    const attr = ringOf(s).geometry.getAttribute('position') as THREE.BufferAttribute;
+    const version = attr.version;
+    s.update(ctx({ focusId: 'iss' }));
+    expect(attr.version).toBe(version);
+    s.update(ctx({ focusId: 'iss', jd: jd + 0.01 }));
+    expect(attr.version).toBeGreaterThan(version);
+  });
+
   it('Neubau bei Maßstabswechsel oder Knotendrift > 1°; bei sehr schnellem Knoten bleibt der Ring stehen', () => {
     const s = scene([iss]);
     s.update(ctx());
@@ -176,5 +188,54 @@ describe('Bahnringe der Erdorbiter (M14.4)', () => {
     expect(rebuilt({ jd: jd + 100, scaleStamp: 3 })).toBe(true);
     const n = new THREE.Vector3(...sceneEarthOffset(orbitNormal(iss, jd + 100), REAL)).normalize();
     for (const p of verts(ringOf(s))) expect(Math.abs(p.normalize().dot(n))).toBeLessThan(1e-5);
+  });
+});
+
+describe('Nahfokus auf Erdorbiter (M14.5)', () => {
+  it('Fokusradius = halbe Höhe, höchstens 1000 km; L2 unverändert', () => {
+    for (const cfg of [COMPRESSED, REAL]) {
+      const r = sceneRadius(EARTH_RADIUS_KM, cfg);
+      for (const sat of [iss, hubble]) {
+        const height = new THREE.Vector3(...sceneEarthOffset(satellitePosition(sat, jd)!, cfg)).length() - r;
+        expect(satelliteFocusRadius(sat, cfg)).toBeCloseTo(height / 2, 12);
+        expect(satelliteFocusRadius(sat, cfg)).toBeLessThan(sceneRadius(1000, cfg));
+      }
+      expect(satelliteFocusRadius(jwst, cfg)).toBe(sceneRadius(1000, cfg));
+    }
+    expect(satelliteFocusRadius(iss, COMPRESSED)).toBeCloseTo(0.0055, 4);
+  });
+
+  it('Anflug entlang der Bahnnormale: über einen Umlauf nie in der Erde, Horizont nahe der Bildmitte', () => {
+    for (const cfg of [COMPRESSED, REAL]) {
+      for (const sat of [iss, hubble]) {
+        for (const side of [1, -1]) {
+          const earth = new THREE.Vector3(8, 0, 1);
+          const marker = new THREE.Object3D();
+          const at = (t: number) => marker.position.set(...sceneEarthOffset(satellitePosition(sat, t)!, cfg)).add(earth);
+          at(jd);
+          const camera = new THREE.PerspectiveCamera();
+          const normal = new THREE.Vector3(...sceneEarthOffset(orbitNormal(sat, jd), REAL)).normalize();
+          camera.position.copy(marker.position).addScaledVector(normal, side);
+          const direction = orbitViewDirection(sat, jd, marker.position, camera.position);
+          expect(direction.dot(normal)).toBeCloseTo(side, 9);
+          const controller = new CameraController(camera, new THREE.Vector3(), 45);
+          const focus: FocusTarget = { id: sat.id, object: marker, radius: satelliteFocusRadius(sat, cfg) };
+          controller.focus(focus, direction);
+          controller.update(10);
+          const r = sceneRadius(EARTH_RADIUS_KM, cfg);
+          const period = orbitPeriodDays(sat);
+          for (let i = 1; i <= 40; i++) {
+            at(jd + (period * i) / 40);
+            controller.update(1 / 60);
+            const distance = camera.position.distanceTo(earth);
+            expect(distance).toBeGreaterThan(r);
+            // Winkel zwischen Bildmitte (Satellit) und Horizont
+            const toEarth = earth.clone().sub(camera.position);
+            const horizon = toEarth.angleTo(marker.position.clone().sub(camera.position)) - Math.asin(r / distance);
+            expect(Math.abs(horizon)).toBeLessThan((20 * Math.PI) / 180);
+          }
+        }
+      }
+    }
   });
 });

@@ -147,6 +147,7 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
 - **Stufe „1 Minute/s“** (`minute`, 1/1440 d/s) zwischen `realtime` und `hour` in `SPEEDS`; ein ISS-Umlauf dauert dann 93 s.
 - **Bremsen:** Bei Auswahl durch den User (Liste, Suche, Klick) gilt die schnellste Stufe mit ≤ 0,1 Umläufen/s, aber nie schneller als die aktuelle: ISS und Hubble „1 Minute/s“, Chandra „1 Stunde/s“, TESS „1 Tag/s“. Richtung und Pause bleiben.
   Ein Link bremst nicht, er stellt die gespeicherte Ansicht her. L2-Teleskope bremsen nie.
+- Umgesetzt (M14.5): Fokusradius ISS komprimiert 0,0055, Kamera 1,038 R von der Erdmitte. Der Ring des fokussierten Satelliten wird bei jeder Knotendrift neu gebaut (bei 1° läge der Punkt im Nahfokus sichtbar neben der Linie), sonst bleibt die Schwelle 1°. Starttage von ISS (1998-11-20) und Hubble (1990-04-24) stehen in `ui/infoPanel.ts`, weil die Daten später beginnen. Die Info-Zeile heißt „Geschwindigkeit“ („Bahngeschwindigkeit“ sprengte das Panel).
 
 ### GPS und GEO (M14.6)
 - GPS: 24 Punkte (`THREE.Points`, 3 px), 6 Kreisbahnen (Knoten alle 60°, i = 55°, a = 26 560 km), je 4 Satelliten im Abstand 90°, Versatz 15° je Ebene. Idealisiert, nicht die echte Belegung. Periode aus a. Ab 1995-07-17 (Vollausbau). Ein Label „GPS“ am nördlichsten Punkt der ersten Ebene.

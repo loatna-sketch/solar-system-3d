@@ -8,7 +8,7 @@ import { clampToCoverage, trackCoverage, lightTimeHours, spacecraftPosition, spa
 import { exoSystems, type ExoSystem } from '../data/exoplanets';
 import { toBodyData } from '../sim/exoplanet';
 import { exoRows, formatLightYears, formatYear, craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle, sandboxRows, satelliteInfo, satelliteRows } from './infoPanel';
-import type { TrackSatellite, SatelliteEntry } from '../sim/satellites';
+import type { ElementSatellite, TrackSatellite, SatelliteEntry } from '../sim/satellites';
 
 const positions = heliocentricPositions(bodies, JD_J2000);
 const byId = (id: string) => bodies.find((b) => b.id === id)!;
@@ -244,5 +244,28 @@ describe('Info-Zeilen eines L2-Teleskops (M14.3)', () => {
     const jd = clampToCoverage(trackCoverage(gaia.track), 2461400);
     expect(formatDate(jd)).toBe('26.03.2025');
     expect(info('gaia', jd)).not.toBeNull();
+  });
+});
+
+describe('Info-Zeilen eines Erdorbiters (M14.5)', () => {
+  const file = new URL('../../public/data/satellites/index.json', import.meta.url);
+  const sats = (JSON.parse(readFileSync(file, 'utf8')) as { satellites: SatelliteEntry[] }).satellites;
+  const rows = (id: string) =>
+    Object.fromEntries(satelliteRows(satelliteInfo(sats.find((s) => s.id === id) as ElementSatellite, 2461400, [1, 0, 0])!).map((r) => [r.key, r.value]));
+
+  it('ISS: Höhe, Umlaufzeit, Geschwindigkeit, Hinweis', () => {
+    const r = rows('iss');
+    expect(r.type).toBe('Raumstation');
+    expect(r.start).toBe('20.11.1998');
+    expect(r.height).toBe('426 km');
+    expect(r.period).toBe('1,549 h');
+    expect(r.speed).toBe('7,66 km/s');
+    expect(r.orbit).toContain('Ort nur ungefähr');
+    expect(r.earth).toBeUndefined();
+  });
+
+  it('Hubble: Teleskop, Start am 24.04.1990', () => {
+    expect(rows('hubble').type).toBe('Weltraumteleskop');
+    expect(rows('hubble').start).toBe('24.04.1990');
   });
 });

@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { sceneEarthOffset, type ScaleConfig } from '../scale';
+import { EARTH_RADIUS_KM, sceneEarthDistance, sceneEarthOffset, sceneRadius, toSceneDirection, type ScaleConfig } from '../scale';
 import type { Vec3 } from '../sim/kepler';
 import {
-  orbitPeriodDays, satelliteOrbit, satellitePosition, turnsPerSecond, RING_SEGMENTS,
+  orbitNormal, orbitPeriodDays, satelliteOrbit, satellitePosition, turnsPerSecond, RING_SEGMENTS,
   type ElementSatellite, type Satellite, type SatelliteEntry, type TrackSatellite,
 } from '../sim/satellites';
 import type { SpacecraftTrack } from '../sim/spacecraft';
 import { DAYS_PER_CENTURY } from '../sim/time';
 import { anchorPoints } from './orbitAnchor';
-import { localRanges, MARKER_PX, OPACITY_FUTURE, OPACITY_PAST, subdivideSection } from './spacecraft';
+import { CRAFT_FOCUS_RADIUS_KM, localRanges, MARKER_PX, OPACITY_FUTURE, OPACITY_PAST, subdivideSection } from './spacecraft';
 
 /** Marker und Spur (ADR 0011, M14.2); Raumsonden sind blau, Satelliten grün */
 export const SATELLITE_MARKER_COLOR = '#c8f7c5';
@@ -20,6 +20,23 @@ export const SATELLITE_WINDOW_DAYS = 90;
 export const SATELLITE_RING_OPACITY = 0.5;
 /** Neubau des Rings ab dieser Knotendrift (Grad) */
 export const RING_DRIFT_DEG = 1;
+
+/**
+ * Fokusradius (ADR 0011, M14.5): 1000 km wie die Raumsonden, bei Erdorbitern höchstens die halbe Szenenhöhe
+ * des Perigäums über der Erdkugel. Daraus folgen Flugabstand (6 ×) und Zoomgrenze (1,5 ×).
+ */
+export function satelliteFocusRadius(sat: Satellite, cfg: ScaleConfig): number {
+  const max = sceneRadius(CRAFT_FOCUS_RADIUS_KM, cfg);
+  if (sat.source !== 'elements') return max;
+  const perigeeAu = sat.elements.a[0] * (1 - sat.elements.e[0]);
+  return Math.min(max, (sceneEarthDistance(perigeeAu, cfg) - sceneRadius(EARTH_RADIUS_KM, cfg)) / 2);
+}
+
+/** Anflugrichtung (Ziel → Kamera) eines Erdorbiters: ± Bahnnormale, auf der Seite der Kamera `eye` */
+export function orbitViewDirection(sat: ElementSatellite, jd: number, target: THREE.Vector3, eye: THREE.Vector3): THREE.Vector3 {
+  const normal = new THREE.Vector3(...toSceneDirection(orbitNormal(sat, jd)));
+  return eye.clone().sub(target).dot(normal) < 0 ? normal.negate() : normal;
+}
 
 export async function loadSatellites(): Promise<Satellite[] | null> {
   try {
@@ -175,11 +192,14 @@ function updateTrack(item: TrackItem, ctx: SatelliteContext): void {
   future.geometry.setDrawRange(range.futureStart, range.futureCount);
 }
 
-/** Ring neu bauen bei Maßstabswechsel oder Knotendrift > 1°; dreht der Knoten schneller als 1×/s, bleibt die Lage stehen */
+/**
+ * Ring neu bauen bei Maßstabswechsel oder Knotendrift > 1°, beim fokussierten Satelliten bei jeder Drift
+ * (im Nahfokus läge der Punkt sonst sichtbar neben seinem Ring); dreht der Knoten schneller als 1×/s, bleibt die Lage stehen.
+ */
 function updateRing(item: RingItem, ctx: SatelliteContext): void {
   const nodeDegPerDay = item.sat.elements.longNode[1] / DAYS_PER_CENTURY;
   const frozen = turnsPerSecond(360 / Math.abs(nodeDegPerDay), ctx.simDaysPerSecond) > 1;
-  const drifted = !frozen && Math.abs(nodeDegPerDay * (ctx.jd - item.builtJd)) > RING_DRIFT_DEG;
+  const drifted = !frozen && Math.abs(nodeDegPerDay * (ctx.jd - item.builtJd)) > (ctx.focusId === item.obj.id ? 0 : RING_DRIFT_DEG);
   if (item.builtStamp === ctx.scaleStamp && !drifted) return;
   if (!frozen || Number.isNaN(item.builtJd)) item.builtJd = ctx.jd;
   satelliteOrbit(item.sat, item.builtJd).forEach((p, i) => sceneEarthOffset(p, ctx.cfg, item.pts[i]));
