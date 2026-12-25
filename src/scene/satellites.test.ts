@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AU_KM, COMPRESSED, EARTH_RADIUS_KM, REAL, sceneEarthOffset, sceneRadius } from '../scale';
 import type { Vec3 } from '../sim/kepler';
-import { orbitNormal, orbitPeriodDays, satelliteOrbit, satellitePosition, type ElementSatellite, type Satellite, type SatelliteEntry } from '../sim/satellites';
+import { gpsPosition, orbitNormal, orbitPeriodDays, GEO, GPS, satelliteOrbit, satellitePosition, type ElementSatellite, type Satellite, type SatelliteEntry } from '../sim/satellites';
 import type { SpacecraftTrack } from '../sim/spacecraft';
 import { CameraController, type FocusTarget } from './cameraController';
 import { hidesTarget } from './occluderFade';
-import { createSatelliteScene, satelliteFocusRadius, SATELLITE_WINDOW_DAYS, type SatelliteContext } from './satellites';
+import { createReferenceOrbits, createSatelliteScene, satelliteFocusRadius, SATELLITE_WINDOW_DAYS, type SatelliteContext } from './satellites';
 import { subdivideSection } from './spacecraft';
 
 const DIR = new URL('../../public/data/satellites/', import.meta.url);
@@ -252,5 +252,92 @@ describe('Nahfokus auf Erdorbiter (M14.5)', () => {
         }
       }
     }
+  });
+});
+
+describe('GPS-Punkte und GEO-Ring (M14.6)', () => {
+  const make = () => {
+    scene(); // stubbt `document`
+    return createReferenceOrbits();
+  };
+  const loops = (s: ReturnType<typeof make>) => s.group.children.filter((c): c is THREE.LineLoop => c instanceof THREE.LineLoop);
+  const dots = (s: ReturnType<typeof make>) => s.group.children.find((c): c is THREE.Points => c instanceof THREE.Points)!;
+  const now = 2461400; // 2026/27
+
+  it('6 GPS-Ringe + GEO-Ring mit Deckkraft 0,2, 24 Punkte zu 3 px, je ein Label', () => {
+    const s = make();
+    s.update(ctx({ jd: now }));
+    expect(loops(s)).toHaveLength(7);
+    for (const l of loops(s)) {
+      expect(l.visible).toBe(true);
+      expect((l.material as THREE.LineBasicMaterial).opacity).toBe(0.2);
+      expect(l.position.toArray()).toEqual([8, 0, 1]);
+    }
+    expect(dots(s).geometry.getAttribute('position').count).toBe(24);
+    expect((dots(s).material as THREE.PointsMaterial).size).toBe(3);
+    expect(s.orbits.map((o) => [o.id, o.label.element.textContent])).toEqual([['gps', 'GPS'], ['geo', 'Geostationäre Bahn']]);
+  });
+
+  it('nur in Erdnähe mit Gruppe, nicht in der Sandbox; der Fokus zählt nicht; `orbits` nur für Ringe', () => {
+    const s = make();
+    const shown = (over: Partial<SatelliteContext>) => {
+      s.update(ctx({ jd: now, ...over }));
+      expect(s.orbits[0].active).toBe(s.orbits[1].active);
+      for (const o of s.orbits) expect(o.root.visible).toBe(o.active);
+      return s.orbits[0].active;
+    };
+    expect(shown({})).toBe(true);
+    for (const over of [{ detail: false }, { group: false }, { sandbox: true }, { detail: false, focusId: 'gps' }]) {
+      expect(shown(over)).toBe(false);
+      expect(dots(s).visible || loops(s).some((l) => l.visible)).toBe(false);
+    }
+    expect(shown({ tracks: false })).toBe(true);
+    expect(dots(s).visible).toBe(true);
+    expect(loops(s).every((l) => !l.visible)).toBe(true);
+  });
+
+  it('ab GPS-Vollausbau 1995-07-17 und Syncom 3 (1964-08-19)', () => {
+    const s = make();
+    const active = (jd: number) => {
+      s.update(ctx({ jd }));
+      return s.orbits.map((o) => o.active);
+    };
+    expect(active(GEO.startJd - 1)).toEqual([false, false]);
+    expect(active(GEO.startJd)).toEqual([false, true]);
+    expect(dots(s).visible).toBe(false);
+    expect(active(GPS.startJd)).toEqual([true, true]);
+  });
+
+  it('schnelle Zeit: ab „1 Tag/s“ nur Ringe, die Labels bleiben', () => {
+    const s = make();
+    s.update(ctx({ jd: now, simDaysPerSecond: 1 / 24 }));
+    expect(dots(s).visible).toBe(true);
+    s.update(ctx({ jd: now, simDaysPerSecond: 1 }));
+    expect(dots(s).visible).toBe(false);
+    expect(s.orbits[0].root.visible && loops(s)[0].visible).toBe(true);
+  });
+
+  it('beide Maßstäbe: Punkte = Versatz, Label am nördlichsten Ringpunkt, alles über der Erdkugel', () => {
+    for (const [cfg, scaleStamp] of [[COMPRESSED, 1], [REAL, 2]] as const) {
+      const s = make();
+      s.update(ctx({ jd: now, cfg, scaleStamp }));
+      const attr = dots(s).geometry.getAttribute('position') as THREE.BufferAttribute;
+      const want = new THREE.Vector3(...sceneEarthOffset(gpsPosition(2, 3, now), cfg));
+      expect(new THREE.Vector3().fromBufferAttribute(attr, 2 * 4 + 3).distanceTo(want)).toBeLessThan(1e-6);
+      const [gps, geo] = s.orbits;
+      for (const [orbit, ring] of [[gps, loops(s)[0]], [geo, loops(s)[6]]] as const) {
+        const pos = ring.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const pts = Array.from({ length: pos.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(pos, i));
+        const rel = orbit.root.position.clone().sub(new THREE.Vector3(8, 0, 1));
+        expect(rel.y).toBeCloseTo(Math.max(...pts.map((p) => p.y)), 6);
+        expect(Math.min(...pts.map((p) => p.length()))).toBeGreaterThan(sceneRadius(EARTH_RADIUS_KM, cfg));
+      }
+    }
+  });
+
+  it('nicht pickbar, und kein Eintrag in den Satellitendaten (Liste und Suche speisen sich daraus)', () => {
+    const { orbits } = make();
+    expect(orbits.map((o) => o.pickable)).toEqual([false, false]);
+    for (const o of orbits) expect(sats.map((x) => x.id)).not.toContain(o.id);
   });
 });
