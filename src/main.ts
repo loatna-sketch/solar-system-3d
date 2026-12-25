@@ -33,7 +33,7 @@ import {
   type SpacecraftScene,
 } from './scene/spacecraft';
 import { createCraftModels } from './scene/spacecraftModel';
-import { createSatelliteScene, loadSatellites, satelliteFocusRadius, type SatelliteScene } from './scene/satellites';
+import { createReferenceOrbits, createSatelliteScene, loadSatellites, satelliteFocusRadius, type SatelliteScene } from './scene/satellites';
 import { orbitPeriodDays, type Satellite } from './sim/satellites';
 import { createCometTail, type CometTail } from './scene/cometTail';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
@@ -229,6 +229,8 @@ let belt: BeltPoints | null = null;
 let spacecraft: SpacecraftScene | null = null;
 /** Satelliten (lazy, ADR 0011), sobald `data/satellites/` geladen ist */
 let satellites: SatelliteScene | null = null;
+/** GPS-Punkte und GEO-Ring (M14.6): ohne Daten, reine Anzeige */
+const referenceOrbits = exo ? null : createReferenceOrbits();
 /** Wählbare Raumsonden (M8.3), sobald die Daten geladen sind */
 interface CraftRecord {
   entry: SpacecraftIndexEntry;
@@ -476,6 +478,14 @@ function addLabelEntry(entry: LabelEntry): void {
   const visitorSphere: Sphere = { center: visitor.root.position, get radius() { return visitor.root.visible ? visitorTarget.radius : 0; } };
   for (const e of labelEntries) e.others.push(visitorSphere); // Planeten hinter dem Besucher werden verdeckt
   addLabelEntry({ root: visitor.root, label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: VISITOR_DATA, visitor: true, pickable: false });
+}
+if (referenceOrbits) {
+  scene.add(referenceOrbits.group);
+  const others: Sphere[] = [...focusTargets.values()].map(occluder);
+  for (const orbit of referenceOrbits.orbits) {
+    // Nicht wählbar (ADR 0011): kein Fokus, kein Listeneintrag
+    addLabelEntry({ root: orbit.root, label: orbit.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: orbit.id, type: 'satellite', radiusKm: -1 }, craft: orbit, pickable: false }); // −1: weicht den wählbaren Satelliten aus
+  }
 }
 function updateLabelVisibility(): void {
   const width = renderer.domElement.clientWidth;
@@ -926,9 +936,9 @@ function craftShown(id: string): boolean {
 
 /** In beiden Zweigen der Hauptschleife: in der Sandbox blendet die Szene sich selbst aus */
 function updateSatellites(): void {
-  const earth = satellites && planetFrame('earth');
+  const earth = (satellites || referenceOrbits) && planetFrame('earth');
   if (!earth) return;
-  satellites!.update({
+  const ctx = {
     jd: clock.jd,
     cfg: scaleCfg,
     scaleStamp,
@@ -939,7 +949,9 @@ function updateSatellites(): void {
     sandbox: sandbox.active,
     tracks: !hidden.has('orbits'),
     simDaysPerSecond: clock.paused ? 0 : clock.rate,
-  });
+  };
+  satellites?.update(ctx);
+  referenceOrbits?.update(ctx);
 }
 
 function updateSpacecraft(): void {

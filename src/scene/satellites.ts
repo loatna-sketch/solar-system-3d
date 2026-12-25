@@ -3,7 +3,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { EARTH_RADIUS_KM, sceneEarthDistance, sceneEarthOffset, sceneRadius, type ScaleConfig } from '../scale';
 import type { Vec3 } from '../sim/kepler';
 import {
-  orbitPeriodDays, satelliteOrbit, satellitePosition, turnsPerSecond, RING_SEGMENTS,
+  geoOrbit, gpsOrbit, gpsPosition, orbitPeriodDays, satelliteOrbit, satellitePosition, turnsPerSecond, GEO, GPS, GPS_PERIOD_DAYS, RING_SEGMENTS,
   type ElementSatellite, type Satellite, type SatelliteEntry, type TrackSatellite,
 } from '../sim/satellites';
 import type { SpacecraftTrack } from '../sim/spacecraft';
@@ -20,6 +20,9 @@ export const SATELLITE_WINDOW_DAYS = 90;
 export const SATELLITE_RING_OPACITY = 0.5;
 /** Neubau des Rings ab dieser Knotendrift (Grad) */
 export const RING_DRIFT_DEG = 1;
+/** Bahnringe von GPS und GEO (M14.6), reine Anzeige */
+export const REFERENCE_RING_OPACITY = 0.2;
+export const GPS_POINT_PX = 3;
 /** Schwelle beim fokussierten Satelliten: ≈ 0,4 km Versatz bei der ISS, ≈ 1 Neubau/s bei „1 Minute/s“ */
 export const RING_DRIFT_FOCUS_DEG = 0.003;
 
@@ -129,16 +132,20 @@ function lineOf<T extends THREE.Line>(Type: new (g: THREE.BufferGeometry, m: THR
   return line;
 }
 
+function createLabel(id: string, text: string): CSS2DObject {
+  const div = document.createElement('div');
+  div.className = 'label label-craft';
+  div.textContent = text;
+  div.dataset.id = id;
+  return new CSS2DObject(div);
+}
+
 function createMarker(sat: Satellite, group: THREE.Group): Base {
   const marker = new THREE.PointsMaterial({ color: SATELLITE_MARKER_COLOR, size: MARKER_PX, sizeAttenuation: false });
   const root = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)), marker);
   root.frustumCulled = false;
   root.visible = false;
-  const div = document.createElement('div');
-  div.className = 'label label-craft';
-  div.textContent = sat.name;
-  div.dataset.id = sat.id;
-  const label = new CSS2DObject(div);
+  const label = createLabel(sat.id, sat.name);
   root.add(label);
   group.add(root);
   return { obj: { id: sat.id, name: sat.name, root, label, active: false }, marker };
@@ -235,6 +242,107 @@ export function createSatelliteScene(satellites: readonly Satellite[]): Satellit
     satellites: items.map((i) => i.obj),
     update(ctx) {
       for (const i of items) updateItem(i, ctx);
+    },
+  };
+}
+
+export interface ReferenceOrbit {
+  id: 'gps' | 'geo';
+  /** Sitzt am ekliptisch nördlichsten Ringpunkt und trägt das Label */
+  root: THREE.Object3D;
+  label: CSS2DObject;
+  active: boolean;
+}
+
+export interface ReferenceOrbitScene {
+  group: THREE.Group;
+  orbits: ReferenceOrbit[];
+  update(ctx: SatelliteContext): void;
+}
+
+interface ReferenceItem {
+  obj: ReferenceOrbit;
+  startJd: number;
+  au: Vec3[][];
+  pts: Vec3[][];
+  rings: THREE.LineLoop[];
+  /** Nördlichster Punkt des ersten Rings, relativ zur Erde */
+  top: Vec3;
+  builtStamp: number;
+}
+
+function createReferenceItem(id: ReferenceOrbit['id'], text: string, startJd: number, au: Vec3[][], group: THREE.Group): ReferenceItem {
+  const root = new THREE.Object3D();
+  root.visible = false;
+  const label = createLabel(id, text);
+  root.add(label);
+  group.add(root);
+  return {
+    obj: { id, root, label, active: false },
+    startJd,
+    au,
+    pts: au.map((ring) => ring.map(() => [0, 0, 0] as Vec3)),
+    rings: au.map(() => lineOf(THREE.LineLoop, dynamicAttribute(RING_SEGMENTS), REFERENCE_RING_OPACITY, group)),
+    top: [0, 0, 0],
+    builtStamp: -1,
+  };
+}
+
+/** Ringe relativ zur Erde: idealisiert und ohne Präzession, daher nur bei Maßstabswechsel neu */
+function buildRings(item: ReferenceItem, ctx: SatelliteContext): void {
+  item.au.forEach((ring, k) => {
+    ring.forEach((p, i) => sceneEarthOffset(p, ctx.cfg, item.pts[k][i]));
+    const attr = item.rings[k].geometry.getAttribute('position') as THREE.BufferAttribute;
+    anchorPoints(item.pts[k], [0, 0, 0], attr.array as Float32Array);
+    attr.needsUpdate = true;
+  });
+  item.top = item.pts[0].reduce((best, p) => (p[1] > best[1] ? p : best));
+  item.builtStamp = ctx.scaleStamp;
+}
+
+/**
+ * GPS-Punkte und GEO-Ring (ADR 0011, M14.6): nur Anzeige, unabhängig von den geladenen Satellitendaten,
+ * nie fokussiert (`focusId` zählt nicht), Gruppe `sats` und Detailstufe der Erde wie die Satelliten.
+ */
+export function createReferenceOrbits(): ReferenceOrbitScene {
+  const group = new THREE.Group();
+  const gps = createReferenceItem('gps', 'GPS', GPS.startJd, Array.from({ length: GPS.planes }, (_, k) => gpsOrbit(k)), group);
+  const geo = createReferenceItem('geo', 'Geostationäre Bahn', GEO.startJd, [geoOrbit()], group);
+  const attr = dynamicAttribute(GPS.planes * GPS.perPlane);
+  const dots = new THREE.Points(
+    new THREE.BufferGeometry().setAttribute('position', attr),
+    new THREE.PointsMaterial({ color: SATELLITE_MARKER_COLOR, size: GPS_POINT_PX, sizeAttenuation: false }),
+  );
+  dots.frustumCulled = false;
+  dots.visible = false;
+  group.add(dots);
+  const items = [gps, geo];
+  return {
+    group,
+    orbits: items.map((i) => i.obj),
+    update(ctx) {
+      const shown = !ctx.sandbox && ctx.group && ctx.detail;
+      for (const item of items) {
+        const { obj, rings } = item;
+        obj.active = shown && ctx.jd >= item.startJd;
+        obj.root.visible = obj.active;
+        for (const ring of rings) ring.visible = obj.active && ctx.tracks;
+        if (!obj.active) continue;
+        if (item.builtStamp !== ctx.scaleStamp) buildRings(item, ctx);
+        for (const ring of rings) ring.position.set(...ctx.earth);
+        obj.root.position.set(ctx.earth[0] + item.top[0], ctx.earth[1] + item.top[1], ctx.earth[2] + item.top[2]);
+      }
+      // Schneller als 1 Umlauf/s (ab „1 Tag/s“): nur die Ringe (ADR 0011)
+      dots.visible = gps.obj.active && turnsPerSecond(GPS_PERIOD_DAYS, ctx.simDaysPerSecond) <= 1;
+      if (!dots.visible) return;
+      dots.position.set(...ctx.earth);
+      for (let plane = 0; plane < GPS.planes; plane++) {
+        for (let slot = 0; slot < GPS.perPlane; slot++) {
+          sceneEarthOffset(gpsPosition(plane, slot, ctx.jd), ctx.cfg, offset);
+          attr.setXYZ(plane * GPS.perPlane + slot, offset[0], offset[1], offset[2]);
+        }
+      }
+      attr.needsUpdate = true;
     },
   };
 }

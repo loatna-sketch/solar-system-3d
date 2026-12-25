@@ -154,6 +154,7 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
 - GPS: 24 Punkte (`THREE.Points`, 3 px), 6 Kreisbahnen (Knoten alle 60°, i = 55°, a = 26 560 km), je 4 Satelliten im Abstand 90°, Versatz 15° je Ebene. Idealisiert, nicht die echte Belegung. Periode aus a. Ab 1995-07-17 (Vollausbau). Ein Label „GPS“ am nördlichsten Punkt der ersten Ebene.
 - GEO: ein Kreis in der Äquatorebene, Radius 42 164 km, Label „Geostationäre Bahn“ am nördlichsten Punkt. Keine Punkte. Ab 1964-08-19 (Syncom 3).
 - Ringe mit Deckkraft 0,2. Die Regel für schnelle Zeit gilt auch für die GPS-Punkte (ab „1 Tag/s“ nur Ringe). Kein Listeneintrag, keine Suche, kein Fokus.
+- Umgesetzt (M14.6): eigene Fabrik `createReferenceOrbits` ohne geladene Daten; Ringe nur bei Maßstabswechsel neu; die beiden Labels weichen bei Überlappung allen wählbaren Satelliten aus.
 
 ### Modelle (M14.7, M14.8)
 - `build-models.mjs` um die Quellen aus dem Kernbefund erweitern; Schritte und Materialgrenzen wie ADR 0009. Animationen entfernen. Mehr als 60 000 Dreiecke: `simplify` (`MeshoptSimplifier`) auf ≤ 60 000.
