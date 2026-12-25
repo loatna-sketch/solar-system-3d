@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { clampToCoverage, trackCoverage, lightTimeHours, spacecraftPosition, spacecraftSpeedKmS, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
 import { exoSystems, type ExoSystem } from '../data/exoplanets';
 import { toBodyData } from '../sim/exoplanet';
-import { exoRows, formatLightYears, formatYear, craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle, sandboxRows, satelliteInfo, satelliteRows } from './infoPanel';
+import { LAUNCH_DATES, exoRows, formatLightYears, formatYear, craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle, sandboxRows, satelliteInfo, satelliteRows } from './infoPanel';
 import type { ElementSatellite, TrackSatellite, SatelliteEntry } from '../sim/satellites';
 
 const positions = heliocentricPositions(bodies, JD_J2000);
@@ -262,6 +262,10 @@ describe('Info-Zeilen eines Erdorbiters (M14.5)', () => {
     expect(r.speed).toBe('7,66 km/s');
     expect(r.orbit).toContain('Ort nur ungefähr');
     expect(r.earth).toBeUndefined();
+  });
+
+  it('jeder Erdorbiter hat einen Starttag (sonst gälte die Spur-Regel)', () => {
+    for (const s of sats.filter((e) => e.source === 'elements')) expect(LAUNCH_DATES[s.id]).toBeDefined();
   });
 
   it('Hubble: Teleskop, Start am 24.04.1990', () => {

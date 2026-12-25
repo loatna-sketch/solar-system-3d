@@ -59,7 +59,7 @@ export interface SatelliteInfo {
 }
 
 /** Starttage der Erdorbiter (UTC); ihre Bahndaten beginnen erst danach */
-const LAUNCH_DATES: Readonly<Record<string, string>> = { iss: '1998-11-20', hubble: '1990-04-24' };
+export const LAUNCH_DATES: Readonly<Record<string, string>> = { iss: '1998-11-20', hubble: '1990-04-24' };
 /** Gravitationsparameter der Erde (km³/s²) */
 const MU_EARTH_KM3_S2 = 398_600.4418;
 

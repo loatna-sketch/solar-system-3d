@@ -20,6 +20,8 @@ export const SATELLITE_WINDOW_DAYS = 90;
 export const SATELLITE_RING_OPACITY = 0.5;
 /** Neubau des Rings ab dieser Knotendrift (Grad) */
 export const RING_DRIFT_DEG = 1;
+/** Schwelle beim fokussierten Satelliten: ≈ 0,4 km Versatz bei der ISS, ≈ 1 Neubau/s bei „1 Minute/s“ */
+export const RING_DRIFT_FOCUS_DEG = 0.003;
 
 /**
  * Fokusradius (ADR 0011, M14.5): 1000 km wie die Raumsonden, bei Erdorbitern höchstens die halbe Szenenhöhe
@@ -193,13 +195,13 @@ function updateTrack(item: TrackItem, ctx: SatelliteContext): void {
 }
 
 /**
- * Ring neu bauen bei Maßstabswechsel oder Knotendrift > 1°, beim fokussierten Satelliten bei jeder Drift
+ * Ring neu bauen bei Maßstabswechsel oder Knotendrift > 1°, beim fokussierten Satelliten schon ab 0,003°
  * (im Nahfokus läge der Punkt sonst sichtbar neben seinem Ring); dreht der Knoten schneller als 1×/s, bleibt die Lage stehen.
  */
 function updateRing(item: RingItem, ctx: SatelliteContext): void {
   const nodeDegPerDay = item.sat.elements.longNode[1] / DAYS_PER_CENTURY;
   const frozen = turnsPerSecond(360 / Math.abs(nodeDegPerDay), ctx.simDaysPerSecond) > 1;
-  const drifted = !frozen && Math.abs(nodeDegPerDay * (ctx.jd - item.builtJd)) > (ctx.focusId === item.obj.id ? 0 : RING_DRIFT_DEG);
+  const drifted = !frozen && Math.abs(nodeDegPerDay * (ctx.jd - item.builtJd)) > (ctx.focusId === item.obj.id ? RING_DRIFT_FOCUS_DEG : RING_DRIFT_DEG);
   if (item.builtStamp === ctx.scaleStamp && !drifted) return;
   if (!frozen || Number.isNaN(item.builtJd)) item.builtJd = ctx.jd;
   satelliteOrbit(item.sat, item.builtJd).forEach((p, i) => sceneEarthOffset(p, ctx.cfg, item.pts[i]));

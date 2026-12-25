@@ -6,6 +6,7 @@ import type { Vec3 } from '../sim/kepler';
 import { orbitNormal, orbitPeriodDays, satelliteOrbit, satellitePosition, type ElementSatellite, type Satellite, type SatelliteEntry } from '../sim/satellites';
 import type { SpacecraftTrack } from '../sim/spacecraft';
 import { CameraController, type FocusTarget } from './cameraController';
+import { hidesTarget } from './occluderFade';
 import { createSatelliteScene, orbitViewDirection, satelliteFocusRadius, SATELLITE_WINDOW_DAYS, type SatelliteContext } from './satellites';
 import { subdivideSection } from './spacecraft';
 
@@ -154,12 +155,12 @@ describe('Bahnringe der Erdorbiter (M14.4)', () => {
     }
   });
 
-  it('fokussiert: Neubau bei jeder Drift, der Marker bleibt auf dem Ring', () => {
+  it('fokussiert: Neubau ab 0,003° Knotendrift', () => {
     const s = scene([iss]);
     s.update(ctx({ focusId: 'iss' }));
     const attr = ringOf(s).geometry.getAttribute('position') as THREE.BufferAttribute;
     const version = attr.version;
-    s.update(ctx({ focusId: 'iss' }));
+    s.update(ctx({ focusId: 'iss', jd: jd + 0.0005 })); // ≈ 0,0025°
     expect(attr.version).toBe(version);
     s.update(ctx({ focusId: 'iss', jd: jd + 0.01 }));
     expect(attr.version).toBeGreaterThan(version);
@@ -229,6 +230,7 @@ describe('Nahfokus auf Erdorbiter (M14.5)', () => {
             controller.update(1 / 60);
             const distance = camera.position.distanceTo(earth);
             expect(distance).toBeGreaterThan(r);
+            expect(hidesTarget(camera.position, marker.position, focus.radius / 2, { center: earth, radius: r })).toBe(false); // Erde bleibt deckend
             // Winkel zwischen Bildmitte (Satellit) und Horizont
             const toEarth = earth.clone().sub(camera.position);
             const horizon = toEarth.angleTo(marker.position.clone().sub(camera.position)) - Math.asin(r / distance);
