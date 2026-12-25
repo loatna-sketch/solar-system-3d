@@ -33,8 +33,8 @@ import {
   type SpacecraftScene,
 } from './scene/spacecraft';
 import { createCraftModels } from './scene/spacecraftModel';
-import { createSatelliteScene, loadSatellites, type SatelliteScene } from './scene/satellites';
-import type { TrackSatellite } from './sim/satellites';
+import { createSatelliteScene, loadSatellites, satelliteFocusRadius, type SatelliteScene } from './scene/satellites';
+import { orbitPeriodDays, type Satellite } from './sim/satellites';
 import { createCometTail, type CometTail } from './scene/cometTail';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
@@ -77,7 +77,7 @@ import { createPanels } from './ui/panels';
 import { createEventList } from './ui/eventList';
 import { createTimeControls } from './ui/timeControls';
 import { goHome, initialState } from './ui/home';
-import { SPEEDS, nearestSpeed, parseShareState, pendingMarkerFocus, shareSearch, shareTFromJd, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
+import { SPEEDS, nearestSpeed, parseShareState, pendingMarkerFocus, shareSearch, shareTFromJd, slowedSpeed, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
 import { formatHide, isShown, type HiddenGroups } from './visibility';
 import { createVisibilityPanel } from './ui/visibilityPanel';
 import { isFormControl } from './ui/dom';
@@ -97,6 +97,9 @@ const MAX_ZOOM_FACTOR = 4;
  */
 const CAMERA_NEAR = 1e-7;
 const CAMERA_FAR = 1e4;
+const AMBIENT = 0.06;
+/** Im Fokus eines Erdorbiters (M14.5): Die Nachtseite bleibt erkennbar, man sieht, worüber er fliegt */
+const AMBIENT_ORBITER = 0.4;
 
 const container = document.getElementById('app')!;
 
@@ -128,7 +131,8 @@ controls.enableDamping = true;
 
 // Sonne als einzige Lichtquelle; decay 0, damit äußere Planeten im komprimierten Maßstab sichtbar bleiben
 scene.add(new THREE.PointLight(0xffffff, 3, 0, 0));
-scene.add(new THREE.AmbientLight(0xffffff, 0.06));
+const ambient = new THREE.AmbientLight(0xffffff, AMBIENT);
+scene.add(ambient);
 
 /** Gewähltes Exosystem (`?system=`, ADR 0006); `null` = Sonnensystem. Ein Wechsel lädt die Seite neu */
 const exo = systemFromSearch(window.location.search, exoSystems);
@@ -233,9 +237,9 @@ interface CraftRecord {
   encounters: CraftInfo['encounters'];
 }
 const crafts = new Map<string, CraftRecord>();
-/** Wählbare L2-Teleskope (M14.3); ISS und Hubble sind noch nicht wählbar (M14.5) */
-const satelliteRecords = new Map<string, TrackSatellite>();
-/** Fokusziele der Marker (Sonden und Satelliten, Pseudo-Radius 1000 km) */
+/** Wählbare Satelliten: L2-Teleskope (M14.3), ISS und Hubble (M14.5) */
+const satelliteRecords = new Map<string, Satellite>();
+/** Fokusziele der Marker (Sonden und Satelliten, Pseudo-Radius 1000 km; Erdorbiter siehe `satelliteFocusRadius`) */
 const markerTargets = new Map<string, FocusTarget>();
 /** Geladene (oder gescheiterte) Datensätze für den Link-Fokus */
 const loaded = { crafts: false, satellites: false };
@@ -403,7 +407,10 @@ function applyRadii(): void {
     }
     if (moon) moon.detailRadius = moonDetailRadius(data.orbit!, moon.parent.radiusKm, scaleCfg);
   }
-  for (const t of markerTargets.values()) t.radius = sceneRadius(CRAFT_FOCUS_RADIUS_KM, scaleCfg);
+  for (const t of markerTargets.values()) {
+    const sat = satelliteRecords.get(t.id);
+    t.radius = sat ? satelliteFocusRadius(sat, scaleCfg) : sceneRadius(CRAFT_FOCUS_RADIUS_KM, scaleCfg);
+  }
   // Raumsonden-Begegnungen: Detailstufe des Planetensystems = größter Mond-Detailradius, mindestens 10 Radien
   for (const b of bodies) {
     detailRadii.set(b.id, Math.max(10 * sceneRadius(b.radiusKm, scaleCfg), ...moons.filter((m) => m.parent.id === b.id).map((m) => m.detailRadius)));
@@ -501,11 +508,12 @@ function updateLabelVisibility(): void {
   });
 }
 
-/** Referenzradius für den Linien-Anker: bei Mond-Fokus der Elternkörper (sonst Neuverankerung jeden Frame, Mond ≪ Planetenbewegung) */
+/** Referenzradius für den Linien-Anker: bei Mond- und Erdorbiter-Fokus der Elternkörper (sonst Neuverankerung jeden Frame, Radius ≪ Bewegung) */
 function anchorReferenceRadius(): number {
   const focused = cameraController.focused ?? sunTarget;
   const moon = moonById.get(focused.id);
-  return (moon ? focusTargets.get(moon.parent.id)! : focused).radius;
+  const parent = moon?.parent.id ?? (satelliteRecords.get(focused.id)?.source === 'elements' ? 'earth' : undefined);
+  return (parent ? focusTargets.get(parent)! : focused).radius;
 }
 
 const moonRel: Vec3 = [0, 0, 0];
@@ -709,10 +717,10 @@ if (!exo) void loadSatellites().then((data) => {
   satelliteScene.satellites.forEach((obj, i) => {
     const sat = data[i];
     const others: Sphere[] = [...focusTargets.values()].map(occluder);
-    addLabelEntry({ root: obj.root, label: obj.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: obj.id, type: 'satellite', radiusKm: 0 }, craft: obj, pickable: sat.source === 'track' });
-    if (sat.source !== 'track') return; // ISS, Hubble: kein Fokusziel, keine Liste (ADR 0011)
+    addLabelEntry({ root: obj.root, label: obj.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: obj.id, type: 'satellite', radiusKm: 0 }, craft: obj });
     satelliteRecords.set(obj.id, sat);
-    markerTargets.set(obj.id, { id: obj.id, object: obj.root, radius: 0 });
+    // Erdorbiter: Blick senkrecht von oben auf die ganze Erde, die Kamera dreht mit (M14.5)
+    markerTargets.set(obj.id, { id: obj.id, object: obj.root, radius: 0, center: sat.source === 'elements' ? focusTargets.get('earth')! : undefined });
   });
   applyRadii();
   bodyList.setSatellites([...satelliteRecords.values()]);
@@ -731,7 +739,7 @@ function resolveMarkerFocus(): void {
 function resolvePendingFocus(found: boolean): void {
   const id = pendingFocus;
   pendingFocus = null;
-  if (id && found) select(id);
+  if (id && found) select(id, false);
 }
 
 // --- Kamera & Auswahl -------------------------------------------------------------------------
@@ -813,7 +821,8 @@ function showAsteroid(num: number): string | null {
   return asteroid.data.id;
 }
 
-function select(requested: string | null): void {
+/** `brake`: Auswahl durch den User; ein Link stellt nur die gespeicherte Ansicht her (ADR 0011, M14.5) */
+function select(requested: string | null, brake = true): void {
   pendingFocus = null; // eine Auswahl des Nutzers verwirft den noch nicht geladenen Link-Fokus
   if (requested && !isSelectableIn(sandbox.active, requested)) return; // Monde, Gürtel, Sonden: in der Sandbox aus (Liste/Suche bieten sie dort nicht an)
   const num = requested ? parseAsteroidId(requested) : null;
@@ -825,7 +834,7 @@ function select(requested: string | null): void {
   const craft = id ? crafts.get(id) : undefined;
   const sat = id ? satelliteRecords.get(id) : undefined;
   // Außerhalb der Abdeckung → nächstes abgedecktes Datum
-  const coverage = craft?.coverage ?? (sat ? trackCoverage(sat.track) : undefined);
+  const coverage = craft?.coverage ?? (sat && (sat.source === 'track' ? trackCoverage(sat.track) : [sat.startJd, sat.endJd] as [number, number]));
   if (coverage) {
     // Satellit hinter dem Datenende (Gaia abgeschaltet): anhalten, sonst wäre er sofort wieder weg
     if (sat && clock.jd > coverage[1]) clock.paused = true;
@@ -835,6 +844,8 @@ function select(requested: string | null): void {
       onTimeJump();
     }
   }
+  // Erdorbiter bremsen (vor `updateSatellites`: bei schneller Zeit säße der Marker am Ringpunkt)
+  if (brake && sat?.source === 'elements') timeControls.setSpeed(slowedSpeed(clock.rate, orbitPeriodDays(sat)));
   const target = id ? (focusTargets.get(id) ?? markerTargets.get(id)) : undefined;
   // Sichtbarkeit vor der Sondenposition: ein gewähltes ausgeblendetes Objekt erscheint allein, der Marker muss vor dem Flug stehen (ADR 0010)
   focusId = target?.id ?? null;
@@ -844,8 +855,8 @@ function select(requested: string | null): void {
   if (craft) updateSpacecraft();
   if (sat) updateSatellites(); // wie oben: Marker vor dem Flug
   craftModels.focus((craft && spacecraft?.crafts.find((c) => c.id === id)) || null);
-  // L2-Teleskope von außen anfliegen: Erde und Sonne liegen in Blickrichtung
-  if (target) cameraController.focus(target, sat && outwardViewDirection(target.object.position, focusTargets.get('earth')!.object.position));
+  // L2-Teleskope von außen anfliegen: Erde und Sonne liegen in Blickrichtung (Erdorbiter: senkrecht, `target.center`)
+  if (target) cameraController.focus(target, sat?.source === 'track' ? outwardViewDirection(target.object.position, focusTargets.get('earth')!.object.position) : undefined);
   else cameraController.overview();
   panels.afterSelect();
   bodyList.setActive(requested && num !== null && id ? requested : target ? target.id : null);
@@ -1075,12 +1086,14 @@ const sandboxControls = createSandboxControls(
  */
 function applyScale(): void {
   const focused = cameraController.focused;
-  const oldRadius = focused?.radius ?? 1;
+  // Erdorbiter: Der Ausschnitt hängt an der Erdkugel, nicht am Fokusradius
+  const framed = focused?.center ?? focused;
+  const oldRadius = framed?.radius ?? 1;
   scaleCfg = blendScale(scales.compressed, scales.real, transitionValue(scaleTransition));
   applyRadii();
   rebuildOrbitLines();
   if (habitable) updateHabitableZone(habitable.mesh, habitable.inner, habitable.outer, scaleCfg);
-  cameraController.rescale(overviewRadius, focused ? focused.radius / oldRadius : 1);
+  cameraController.rescale(overviewRadius, framed ? framed.radius / oldRadius : 1);
 }
 
 /** Adaptive Qualität (ADR 0004, M7.8): nur abwärts, keine UI; Stufe in console.info */
@@ -1160,7 +1173,7 @@ if (link.real) {
   applyScale();
 }
 if (link.sandbox) setSandbox(true);
-if (link.focus && (focusTargets.has(link.focus) || parseAsteroidId(link.focus) === null)) select(link.focus);
+if (link.focus && (focusTargets.has(link.focus) || parseAsteroidId(link.focus) === null)) select(link.focus, false);
 else if (link.focus) pendingFocus = link.focus; // Asteroid: nach dem Laden des Gürtels
 else if (!exo && !link.sandbox) {
   const raw = new URLSearchParams(window.location.search).get('focus');
@@ -1281,6 +1294,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   else updateInfoPanel();
   updateMoons();
   updateCraftModel();
+  ambient.intensity = focused?.center ? AMBIENT_ORBITER : AMBIENT;
   updateCraftFade();
   updateLabelVisibility();
   postProcessing.render();

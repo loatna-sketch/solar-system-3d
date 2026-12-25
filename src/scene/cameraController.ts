@@ -9,6 +9,11 @@ export interface FocusTarget {
   radius: number;
   /** Äußerster Radius inkl. Ringe; Standard = radius */
   extent?: number;
+  /**
+   * Zentralkörper eines Erdorbiters: Die Kamera fliegt senkrecht darüber an (Blick zur Mitte, die Kugel ganz im Bild)
+   * und dreht sich im Follow mit dem Ziel um diese Mitte, damit man sieht, worüber es gerade fliegt (ADR 0011, M14.5).
+   */
+  center?: FocusTarget;
 }
 
 export type CameraMode = 'overview' | 'flying' | 'following';
@@ -37,6 +42,10 @@ export class CameraController {
   private readonly lastTargetPosition = new THREE.Vector3();
   private readonly goal = new THREE.Vector3();
   private readonly offset = new THREE.Vector3();
+  /** Richtung Zentralkörper → Ziel: beim Flugstart bzw. beim letzten Follow-Schritt (nur mit `center`) */
+  private readonly lastRadial = new THREE.Vector3();
+  private readonly radial = new THREE.Vector3();
+  private readonly corotation = new THREE.Quaternion();
   private static readonly IDENTITY = new THREE.Quaternion();
   private static readonly ORIGIN = new THREE.Vector3();
 
@@ -61,14 +70,16 @@ export class CameraController {
     this.camera.position.copy(this.overviewOffset());
   }
 
-  /** `from`: Richtung Ziel → Kamera nach dem Anflug; ohne sie bleibt die aktuelle Blickrichtung */
+  /** `from`: Richtung Ziel → Kamera nach dem Anflug; ohne sie senkrecht über `center`, sonst bleibt die aktuelle Blickrichtung */
   focus(focusTarget: FocusTarget, from?: THREE.Vector3): void {
     const position = focusTarget.object.position;
     // Aus der aktuellen Blickrichtung anfliegen, damit der Flug möglichst geradlinig ist
-    const direction = from ? from.clone() : this.camera.position.clone().sub(position);
+    const zenith = focusTarget.center && position.clone().sub(focusTarget.center.object.position);
+    if (zenith) this.lastRadial.copy(zenith).normalize();
+    const direction = from?.clone() ?? zenith ?? this.camera.position.clone().sub(position);
     if (direction.lengthSq() === 0) direction.copy(OVERVIEW_DIRECTION);
     this.focused = focusTarget;
-    this.startFlight(direction.normalize().multiplyScalar(focusDistance(focusTarget.radius)));
+    this.startFlight(direction.normalize().multiplyScalar(this.approachDistance(focusTarget)));
   }
 
   overview(): void {
@@ -106,7 +117,7 @@ export class CameraController {
     if (this.mode === 'flying') {
       this.elapsed += Math.max(dtSeconds, 0);
       // Ziel-Abstand jedes Frame neu: Der Maßstab (und damit der Radius) kann sich während des Flugs ändern
-      const endLength = this.focused ? focusDistance(this.focused.radius) : this.overviewDistance();
+      const endLength = this.focused ? this.approachDistance(this.focused) : this.overviewDistance();
       const t = easeInOutCubic(this.elapsed / this.flightSeconds);
       // Ziel wird jedes Frame neu gelesen: Planeten bewegen sich während des Flugs weiter
       this.currentGoal(this.goal);
@@ -116,16 +127,24 @@ export class CameraController {
         .copy(this.fromDirection)
         .applyQuaternion(this.partialRotation)
         .multiplyScalar(THREE.MathUtils.lerp(this.fromLength, endLength, t));
+      // Das Ziel läuft während des Flugs weiter: Die Anflugrichtung dreht mit
+      if (this.turnSinceLast()) this.offset.applyQuaternion(this.corotation);
       this.camera.position.copy(this.target).add(this.offset);
       if (this.elapsed >= this.flightSeconds) {
         this.mode = this.focused ? 'following' : 'overview';
         this.lastTargetPosition.copy(this.goal);
+        if (this.focused?.center) this.lastRadial.copy(this.radial);
       }
     } else if (this.mode === 'following' && this.focused) {
       const delta = this.focused.object.position.clone().sub(this.lastTargetPosition);
       this.camera.position.add(delta);
       this.target.add(delta);
       this.lastTargetPosition.copy(this.focused.object.position);
+      // Mitdrehen: Kamera und (gepanntes) Target um das Ziel, Eingaben des Nutzers bleiben relativ zur Senkrechten
+      if (this.turnSinceLast()) {
+        for (const v of [this.camera.position, this.target]) v.sub(this.lastTargetPosition).applyQuaternion(this.corotation).add(this.lastTargetPosition);
+        this.lastRadial.copy(this.radial);
+      }
     }
   }
 
@@ -140,8 +159,24 @@ export class CameraController {
     this.mode = 'flying';
   }
 
+  /** Drehung von `lastRadial` zur jetzigen Senkrechten in `corotation`; `false` ohne Zentralkörper */
+  private turnSinceLast(): boolean {
+    const center = this.focused?.center;
+    if (!center) return false;
+    this.radial.subVectors(this.focused!.object.position, center.object.position).normalize();
+    this.corotation.setFromUnitVectors(this.lastRadial, this.radial);
+    return true;
+  }
+
   private currentGoal(out: THREE.Vector3): THREE.Vector3 {
     return this.focused ? out.copy(this.focused.object.position) : out.set(0, 0, 0);
+  }
+
+  /** Abstand Kamera–Ziel nach dem Anflug; mit `center` so, dass dessen Kugel ganz ins Bild passt */
+  private approachDistance({ object, radius, center }: FocusTarget): number {
+    if (!center) return focusDistance(radius);
+    const fromCenter = fitDistance(center.radius, this.camera.fov, this.camera.aspect);
+    return Math.max(fromCenter - object.position.distanceTo(center.object.position), focusDistance(radius));
   }
 
   private overviewDistance(): number {

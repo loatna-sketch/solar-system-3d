@@ -5,6 +5,7 @@ import { formatHide, parseHide, type HiddenGroups } from '../visibility';
 /** Geschwindigkeits-Presets der Zeitsteuerung (ADR 0007): Schlüssel für die URL, Label und Tage pro Sekunde */
 export const SPEEDS = [
   { key: 'realtime', label: 'Echtzeit', daysPerSecond: 1 / 86_400 },
+  { key: 'minute', label: '1 Minute/s', daysPerSecond: 1 / 1440 },
   { key: 'hour', label: '1 Stunde/s', daysPerSecond: 1 / 24 },
   { key: 'day', label: '1 Tag/s', daysPerSecond: 1 },
   { key: 'week', label: '1 Woche/s', daysPerSecond: 7 },
@@ -18,6 +19,18 @@ export type SpeedKey = (typeof SPEEDS)[number]['key'];
 export function nearestSpeed(daysPerSecond: number): (typeof SPEEDS)[number] {
   const distance = (rate: number) => Math.abs(Math.log(rate / daysPerSecond));
   return SPEEDS.reduce((best, s) => (distance(s.daysPerSecond) < distance(best.daysPerSecond) ? s : best));
+}
+
+/** Höchstes Tempo bei der Auswahl eines Erdorbiters (Umläufe je Sekunde, ADR 0011) */
+export const MAX_TURNS_PER_SECOND = 0.1;
+
+/**
+ * Tempo nach der Auswahl eines Erdorbiters durch den User (Tage je Sekunde): die schnellste Stufe mit höchstens
+ * `MAX_TURNS_PER_SECOND` Umläufen, aber nie schneller als das aktuelle Tempo. Richtung und Pause bleiben Sache der Uhr.
+ */
+export function slowedSpeed(daysPerSecond: number, periodDays: number): number {
+  const fits = SPEEDS.filter((s) => s.daysPerSecond <= MAX_TURNS_PER_SECOND * periodDays);
+  return Math.min(daysPerSecond, (fits.at(-1) ?? SPEEDS[0]).daysPerSecond);
 }
 
 /** Teilbarer Zustand der Ansicht. `null`/`false`/`1` = Default, der in der URL entfällt */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPEEDS, jdFromShareT, nearestSpeed, parseShareState, shareSearch, shareTFromJd, type ShareContext, type ShareState, pendingMarkerFocus } from './shareState';
+import { SPEEDS, jdFromShareT, nearestSpeed, parseShareState, shareSearch, shareTFromJd, type ShareContext, type ShareState, pendingMarkerFocus, slowedSpeed } from './shareState';
 
 const ctx: ShareContext = {
   ids: new Set(['sun', 'earth', 'saturn', 'moon']),
@@ -37,7 +37,7 @@ describe('shareState', () => {
   });
 
   it('Speed-Schlüssel ↔ Presets, je Richtung', () => {
-    expect(SPEEDS).toHaveLength(6);
+    expect(SPEEDS).toHaveLength(7);
     for (const s of SPEEDS) {
       expect(nearestSpeed(s.daysPerSecond).key).toBe(s.key);
       for (const direction of [1, -1] as const) {
@@ -86,5 +86,28 @@ describe('pendingMarkerFocus (M14.3)', () => {
   it('unbekannt: erst verwerfen, wenn alles geladen oder gescheitert (leer) ist', () => {
     expect(pendingMarkerFocus('nix', [new Set(), null])).toBe('wait');
     expect(pendingMarkerFocus('nix', [new Set(), new Set()])).toBe('drop');
+  });
+});
+
+describe('„1 Minute/s“ und Bremsen (M14.5)', () => {
+  const speed = (key: string) => SPEEDS.find((s) => s.key === key)!.daysPerSecond;
+  const PERIOD = { iss: 1.549 / 24, hubble: 1.572 / 24, chandra: 63.5 / 24, tess: 329.8 / 24 };
+
+  it('Stufe liegt zwischen Echtzeit und Stunde und steht im Link', () => {
+    expect(SPEEDS.map((s) => s.key).slice(0, 3)).toEqual(['realtime', 'minute', 'hour']);
+    expect(shareSearch({ ...base, speed: 'minute' }, '', 'week')).toBe('?speed=minute');
+    expect(parseShareState('?speed=minute', ctx).speed).toBe('minute');
+  });
+
+  it('bremst auf höchstens 0,1 Umläufe je Sekunde', () => {
+    expect(slowedSpeed(speed('week'), PERIOD.iss)).toBe(speed('minute'));
+    expect(slowedSpeed(speed('week'), PERIOD.hubble)).toBe(speed('minute'));
+    expect(slowedSpeed(speed('week'), PERIOD.chandra)).toBe(speed('hour'));
+    expect(slowedSpeed(speed('week'), PERIOD.tess)).toBe(speed('day'));
+  });
+
+  it('beschleunigt nie', () => {
+    expect(slowedSpeed(speed('realtime'), PERIOD.iss)).toBe(speed('realtime'));
+    expect(slowedSpeed(speed('minute'), PERIOD.tess)).toBe(speed('minute'));
   });
 });

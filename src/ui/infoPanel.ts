@@ -1,14 +1,14 @@
 import type { BodyData } from '../data/bodies';
 import type { Vec3 } from '../sim/kepler';
-import { AU_KM } from '../scale';
+import { AU_KM, EARTH_RADIUS_KM } from '../scale';
 import type { ExoSystem } from '../data/exoplanets';
 import { bodies as solarBodies } from '../data/bodies';
 import { formatLightYears, formatSig } from './format';
 import { equilibriumTempK, insolationEarth, planetType, resolvePlanets, starLuminositySun, type PlanetType } from '../sim/exoplanet';
-import { jdToDate } from '../sim/time';
+import { dateToJd, jdToDate } from '../sim/time';
 import { TAIL_MAX_AU, tailLengthAu } from '../sim/comet';
 import { el } from './dom';
-import { satellitePosition, type Satellite } from '../sim/satellites';
+import { orbitPeriodDays, satellitePosition, type ElementSatellite, type Satellite } from '../sim/satellites';
 import { C_KM_S } from '../sim/spacecraft';
 import { formatFactor } from './format';
 
@@ -42,7 +42,7 @@ export interface CraftInfo {
   encounters: { label: string; jd: number }[];
 }
 
-/** Weltraumteleskop im Fokus (ADR 0011, M14.3); Zahlen aus `satelliteInfo` */
+/** Satellit im Fokus (ADR 0011, M14.3, M14.5); Zahlen aus `satelliteInfo` */
 export interface SatelliteInfo {
   id: string;
   name: string;
@@ -53,24 +53,64 @@ export interface SatelliteInfo {
   /** Entfernung zur Erdmitte (km) und zur Sonne (AU) */
   earthKm: number;
   sunAu: number;
+  kind: 'telescope' | 'station';
+  /** Nur Erdorbiter: Höhe über Grund (Perigäum, Apogäum), Umlaufzeit und Bahngeschwindigkeit */
+  orbit?: { perigeeKm: number; apogeeKm: number; periodDays: number; speedKmS: number };
+}
+
+/** Starttage der Erdorbiter (UTC); ihre Bahndaten beginnen erst danach */
+export const LAUNCH_DATES: Readonly<Record<string, string>> = { iss: '1998-11-20', hubble: '1990-04-24' };
+/** Gravitationsparameter der Erde (km³/s²) */
+const MU_EARTH_KM3_S2 = 398_600.4418;
+
+/** `distanceKm` = Abstand zur Erdmitte; Geschwindigkeit nach vis-viva */
+function orbitInfo(sat: ElementSatellite, distanceKm: number): SatelliteInfo['orbit'] {
+  const aKm = sat.elements.a[0] * AU_KM;
+  const e = sat.elements.e[0];
+  return {
+    perigeeKm: aKm * (1 - e) - EARTH_RADIUS_KM,
+    apogeeKm: aKm * (1 + e) - EARTH_RADIUS_KM,
+    periodDays: orbitPeriodDays(sat),
+    speedKmS: Math.sqrt(MU_EARTH_KM3_S2 * (2 / distanceKm - 1 / aKm)),
+  };
 }
 
 /** `earthAu`: heliozentrische Erdposition bei jd; `null` außerhalb der Abdeckung */
 export function satelliteInfo(sat: Satellite, jd: number, earthAu: Vec3): SatelliteInfo | null {
   const r = satellitePosition(sat, jd);
   if (!r) return null;
+  const earthKm = Math.hypot(r[0], r[1], r[2]) * AU_KM;
+  const launch = LAUNCH_DATES[sat.id];
   return {
     id: sat.id,
     name: sat.name,
-    launchJd: sat.startJd - 1, // die Spur beginnt 1 d nach dem Horizons-Beginn = Starttag (ADR 0011)
+    kind: sat.kind,
+    // Spuren beginnen 1 d nach dem Horizons-Beginn = Starttag (ADR 0011)
+    launchJd: launch ? dateToJd(new Date(`${launch}T00:00:00Z`)) : sat.startJd - 1,
     endJd: sat.endJd,
-    earthKm: Math.hypot(r[0], r[1], r[2]) * AU_KM,
+    orbit: sat.source === 'elements' ? orbitInfo(sat, earthKm) : undefined,
+    earthKm,
     sunAu: Math.hypot(earthAu[0] + r[0], earthAu[1] + r[1], earthAu[2] + r[2]),
   };
 }
 
-/** Zeilen der L2-Teleskope; Gaia ist seit dem Ende der Daten abgeschaltet */
+/** Zeilen eines Erdorbiters; die Höhe ist bei exzentrischen Bahnen eine Spanne */
+function orbiterRows(s: SatelliteInfo, o: NonNullable<SatelliteInfo['orbit']>): InfoRow[] {
+  const low = formatSig(o.perigeeKm);
+  const high = formatSig(o.apogeeKm);
+  return [
+    { key: 'type', label: 'Typ', value: s.kind === 'station' ? 'Raumstation' : 'Weltraumteleskop' },
+    { key: 'start', label: 'Start', value: formatDate(s.launchJd) },
+    { key: 'height', label: 'Höhe über Grund', value: low === high ? `${low} km` : `${low}–${high} km` },
+    { key: 'period', label: 'Umlaufzeit', value: formatDuration(o.periodDays) },
+    { key: 'speed', label: 'Geschwindigkeit', value: `${formatSig(o.speedKmS)} km/s` },
+    { key: 'orbit', label: 'Bahn', value: 'mittlere Bahn von 2025/26, Ort nur ungefähr' },
+  ];
+}
+
+/** Zeilen eines Satelliten: Erdorbiter siehe `orbiterRows`, sonst L2-Teleskop (Gaia ist seit dem Ende der Daten abgeschaltet) */
 export function satelliteRows(s: SatelliteInfo): InfoRow[] {
+  if (s.orbit) return orbiterRows(s, s.orbit);
   const rows: InfoRow[] = [
     { key: 'type', label: 'Typ', value: 'Weltraumteleskop' },
     { key: 'start', label: 'Start', value: formatDate(s.launchJd) },
