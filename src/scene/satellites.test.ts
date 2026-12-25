@@ -1,22 +1,26 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AU_KM, COMPRESSED, REAL } from '../scale';
+import { AU_KM, COMPRESSED, EARTH_RADIUS_KM, REAL, sceneEarthOffset, sceneRadius } from '../scale';
 import type { Vec3 } from '../sim/kepler';
-import { satellitePosition, type Satellite, type SatelliteEntry } from '../sim/satellites';
+import { orbitNormal, satelliteOrbit, satellitePosition, type ElementSatellite, type Satellite, type SatelliteEntry } from '../sim/satellites';
 import type { SpacecraftTrack } from '../sim/spacecraft';
 import { createSatelliteScene, SATELLITE_WINDOW_DAYS, type SatelliteContext } from './satellites';
 import { subdivideSection } from './spacecraft';
 
 const DIR = new URL('../../public/data/satellites/', import.meta.url);
 const read = (file: string) => JSON.parse(readFileSync(new URL(file, DIR), 'utf8')) as unknown;
-const sats: Satellite[] = (read('index.json') as { satellites: SatelliteEntry[] }).satellites.map((e) => ({ ...e, track: read(`${e.id}.json`) as SpacecraftTrack }));
-const jwst = sats.find((s) => s.id === 'jwst')!;
+const sats: Satellite[] = (read('index.json') as { satellites: SatelliteEntry[] }).satellites.map((e) =>
+  e.source === 'track' ? { ...e, track: read(`${e.id}.json`) as SpacecraftTrack } : e,
+);
+const jwst = sats.find((s) => s.id === 'jwst') as Extract<Satellite, { source: 'track' }>;
+const iss = sats.find((s) => s.id === 'iss') as ElementSatellite;
+const hubble = sats.find((s) => s.id === 'hubble') as ElementSatellite;
 const jd = jwst.startJd + 500;
 
-const scene = () => {
+const scene = (list: Satellite[] = [jwst]) => {
   vi.stubGlobal('document', { createElement: () => ({ style: {}, dataset: {}, addEventListener() {}, removeEventListener() {}, setAttribute() {} }) });
-  return createSatelliteScene([jwst]);
+  return createSatelliteScene(list);
 };
 const ctx = (over: Partial<SatelliteContext> = {}): SatelliteContext => ({
   jd,
@@ -28,6 +32,7 @@ const ctx = (over: Partial<SatelliteContext> = {}): SatelliteContext => ({
   group: true,
   sandbox: false,
   tracks: true,
+  simDaysPerSecond: 0,
   ...over,
 });
 const lines = (s: ReturnType<typeof scene>) => s.group.children.filter((c): c is THREE.Line => c instanceof THREE.Line);
@@ -90,5 +95,86 @@ describe('Satellitenszene (ADR 0011)', () => {
       expect(Math.abs(t[i] - jd)).toBeLessThanOrEqual(SATELLITE_WINDOW_DAYS);
       expect(Math.abs(t[i] - edge)).toBeLessThan(5);
     }
+  });
+});
+
+describe('Bahnringe der Erdorbiter (M14.4)', () => {
+  const ringOf = (s: ReturnType<typeof scene>) => lines(s).find((l): l is THREE.LineLoop => l instanceof THREE.LineLoop)!;
+  const verts = (l: THREE.Line) => {
+    const a = l.geometry.getAttribute('position') as THREE.BufferAttribute;
+    return Array.from({ length: a.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(a, i));
+  };
+  const marker = (s: ReturnType<typeof scene>) => s.satellites[0].root;
+  const dot = (s: ReturnType<typeof scene>) => (marker(s).material as THREE.PointsMaterial).visible;
+  const HOUR = 1 / 24;
+
+  it('Ring mit 256 Segmenten an der Erde, Deckkraft 0,5; ohne Bahnlinien nur der Punkt', () => {
+    const s = scene([iss]);
+    s.update(ctx());
+    const ring = ringOf(s);
+    expect(ring.visible).toBe(true);
+    expect(ring.position.toArray()).toEqual([8, 0, 1]);
+    expect(verts(ring)).toHaveLength(256);
+    expect((ring.material as THREE.LineBasicMaterial).opacity).toBe(0.5);
+    s.update(ctx({ tracks: false }));
+    expect(ring.visible).toBe(false);
+    expect(marker(s).visible).toBe(true);
+    s.update(ctx({ detail: false }));
+    expect(ring.visible || marker(s).visible).toBe(false);
+  });
+
+  it('Schwelle: Pause und „1 Stunde/s“ Punkt, ab „1 Tag/s“ Ring mit Label am nördlichsten Ringpunkt', () => {
+    for (const sat of [iss, hubble]) {
+      const s = scene([sat]);
+      for (const rate of [0, HOUR]) {
+        s.update(ctx({ simDaysPerSecond: rate }));
+        expect(dot(s)).toBe(true);
+      }
+      s.update(ctx({ simDaysPerSecond: 1 }));
+      expect(dot(s)).toBe(false);
+      expect(marker(s).visible).toBe(true); // das Label hängt am Marker
+      const rel = marker(s).position.clone().sub(new THREE.Vector3(8, 0, 1));
+      const pts = verts(ringOf(s));
+      expect(Math.min(...pts.map((p) => p.distanceTo(rel)))).toBeLessThan(1e-6);
+      expect(rel.y).toBeCloseTo(Math.max(...pts.map((p) => p.y)), 6);
+      s.update(ctx({ simDaysPerSecond: 0 }));
+      expect(dot(s)).toBe(true);
+    }
+  });
+
+  it('real und komprimiert: Marker = Erde + Versatz, Ring über der Erdkugel', () => {
+    for (const cfg of [COMPRESSED, REAL]) {
+      const s = scene([iss]);
+      s.update(ctx({ cfg }));
+      const want = new THREE.Vector3(...sceneEarthOffset(satellitePosition(iss, jd)!, cfg)).add(new THREE.Vector3(8, 0, 1));
+      expect(marker(s).position.distanceTo(want)).toBeLessThan(1e-9);
+      const r = sceneRadius(EARTH_RADIUS_KM, cfg);
+      for (const p of verts(ringOf(s))) expect(p.length()).toBeGreaterThan(r);
+    }
+  });
+
+  it('Neubau bei Maßstabswechsel oder Knotendrift > 1°; bei sehr schnellem Knoten bleibt der Ring stehen', () => {
+    const s = scene([iss]);
+    s.update(ctx());
+    const attr = ringOf(s).geometry.getAttribute('position') as THREE.BufferAttribute;
+    let version = attr.version;
+    const rebuilt = (over: Partial<SatelliteContext>) => {
+      s.update(ctx(over));
+      const changed = attr.version > version;
+      version = attr.version;
+      return changed;
+    };
+    // ISS: Knoten ≈ −4,95°/d
+    expect(rebuilt({ jd: jd + 0.1 })).toBe(false);
+    expect(rebuilt({ jd: jd + 0.3 })).toBe(true);
+    expect(rebuilt({ jd: jd + 0.3, scaleStamp: 2 })).toBe(true);
+    // „1 Jahr/s“: Knoten dreht ≈ 5×/s → Lage bleibt, nur der Maßstab baut neu
+    expect(rebuilt({ jd: jd + 100, scaleStamp: 2, simDaysPerSecond: 365.25 })).toBe(false);
+    expect(rebuilt({ jd: jd + 100, scaleStamp: 3, simDaysPerSecond: 365.25 })).toBe(true);
+    const built = new THREE.Vector3(...sceneEarthOffset(satelliteOrbit(iss, jd + 0.3)[0], COMPRESSED));
+    expect(verts(ringOf(s))[0].distanceTo(built)).toBeLessThan(1e-6);
+    expect(rebuilt({ jd: jd + 100, scaleStamp: 3 })).toBe(true);
+    const n = new THREE.Vector3(...sceneEarthOffset(orbitNormal(iss, jd + 100), REAL)).normalize();
+    for (const p of verts(ringOf(s))) expect(Math.abs(p.normalize().dot(n))).toBeLessThan(1e-5);
   });
 });

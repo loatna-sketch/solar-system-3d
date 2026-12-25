@@ -34,7 +34,7 @@ import {
 } from './scene/spacecraft';
 import { createCraftModels } from './scene/spacecraftModel';
 import { createSatelliteScene, loadSatellites, type SatelliteScene } from './scene/satellites';
-import type { Satellite } from './sim/satellites';
+import type { TrackSatellite } from './sim/satellites';
 import { createCometTail, type CometTail } from './scene/cometTail';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
@@ -223,7 +223,7 @@ let scaleStamp = 0;
 let belt: BeltPoints | null = null;
 /** Raumsonden (lazy, ADR 0005), sobald `data/spacecraft/` geladen ist */
 let spacecraft: SpacecraftScene | null = null;
-/** L2-Teleskope (lazy, ADR 0011), sobald `data/satellites/` geladen ist */
+/** Satelliten (lazy, ADR 0011), sobald `data/satellites/` geladen ist */
 let satellites: SatelliteScene | null = null;
 /** Wählbare Raumsonden (M8.3), sobald die Daten geladen sind */
 interface CraftRecord {
@@ -233,8 +233,8 @@ interface CraftRecord {
   encounters: CraftInfo['encounters'];
 }
 const crafts = new Map<string, CraftRecord>();
-/** Wählbare L2-Teleskope (M14.3) */
-const satelliteRecords = new Map<string, Satellite>();
+/** Wählbare L2-Teleskope (M14.3); ISS und Hubble sind noch nicht wählbar (M14.5) */
+const satelliteRecords = new Map<string, TrackSatellite>();
 /** Fokusziele der Marker (Sonden und Satelliten, Pseudo-Radius 1000 km) */
 const markerTargets = new Map<string, FocusTarget>();
 /** Geladene (oder gescheiterte) Datensätze für den Link-Fokus */
@@ -705,17 +705,17 @@ if (!exo) void loadSatellites().then((data) => {
   }
   const satelliteScene = createSatelliteScene(data);
   scene.add(satelliteScene.group);
-  for (const sat of satelliteScene.satellites) {
-    const others: Sphere[] = [...focusTargets.values()].map(occluder);
-    addLabelEntry({ root: sat.root, label: sat.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: sat.id, type: 'satellite', radiusKm: 0 }, craft: sat });
-  }
   satellites = satelliteScene;
   satelliteScene.satellites.forEach((obj, i) => {
-    satelliteRecords.set(obj.id, data[i]);
+    const sat = data[i];
+    const others: Sphere[] = [...focusTargets.values()].map(occluder);
+    addLabelEntry({ root: obj.root, label: obj.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: obj.id, type: 'satellite', radiusKm: 0 }, craft: obj, pickable: sat.source === 'track' });
+    if (sat.source !== 'track') return; // ISS, Hubble: kein Fokusziel, keine Liste (ADR 0011)
+    satelliteRecords.set(obj.id, sat);
     markerTargets.set(obj.id, { id: obj.id, object: obj.root, radius: 0 });
   });
   applyRadii();
-  bodyList.setSatellites(data);
+  bodyList.setSatellites([...satelliteRecords.values()]);
   loaded.satellites = true;
   resolveMarkerFocus();
 });
@@ -927,6 +927,7 @@ function updateSatellites(): void {
     group: !hidden.has('sats'),
     sandbox: sandbox.active,
     tracks: !hidden.has('orbits'),
+    simDaysPerSecond: clock.paused ? 0 : clock.rate,
   });
 }
 

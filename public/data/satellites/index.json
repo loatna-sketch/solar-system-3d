@@ -1,5 +1,5 @@
 {
- "source": "JPL Horizons (ssd.jpl.nasa.gov), geocentric, ecliptic J2000, AU, AU/d, TDB",
+ "source": "JPL Horizons (ssd.jpl.nasa.gov), geocentric; tracks: ecliptic J2000, AU, AU/d, TDB; elements: equatorial (ICRF), AU, deg, deg/century",
  "fetched": "2026-12-24",
  "satellites": [
   {
@@ -28,6 +28,76 @@
    "horizons": "-139479",
    "startJd": 2456646.916667,
    "endJd": 2460761.5
+  },
+  {
+   "id": "iss",
+   "name": "ISS",
+   "kind": "station",
+   "source": "elements",
+   "horizons": "-125544",
+   "startJd": 2451138.2916666665,
+   "endJd": 2469807.5,
+   "elements": {
+    "a": [
+     0.0000454333239,
+     0
+    ],
+    "e": [
+     0,
+     0
+    ],
+    "I": [
+     51.6378162,
+     0
+    ],
+    "L": [
+     153.683898,
+     203725596.986
+    ],
+    "longPeri": [
+     260.991856,
+     -180821.706
+    ],
+    "longNode": [
+     260.991856,
+     -180821.706
+    ]
+   }
+  },
+  {
+   "id": "hubble",
+   "name": "Hubble",
+   "kind": "telescope",
+   "source": "elements",
+   "horizons": "-48",
+   "startJd": 2448007.625,
+   "endJd": 2469807.5,
+   "elements": {
+    "a": [
+     0.000045880343,
+     0
+    ],
+    "e": [
+     0,
+     0
+    ],
+    "I": [
+     28.4706768,
+     0
+    ],
+    "L": [
+     316.070703,
+     200755467.137
+    ],
+    "longPeri": [
+     339.348658,
+     -248622.617
+    ],
+    "longNode": [
+     339.348658,
+     -248622.617
+    ]
+   }
   }
  ]
 }

@@ -1,13 +1,15 @@
-// Einmalig ausführen: node scripts/fetch-satellites.mjs   (ADR 0011, M14.1)
+// Einmalig ausführen: node scripts/fetch-satellites.mjs   (ADR 0011, M14.1, M14.4)
 // (hinter einem HTTP-Proxy: NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=<ca-bundle> voranstellen)
 // Lädt die Bahnen der L2-Teleskope aus JPL Horizons (VECTORS, geozentrisch 500@399, ekliptikal J2000, AU, AU/d, TDB),
 // Raster 1 h in den ersten 10 Tagen, danach 12 h, gierig dezimiert (kubische Hermite-Interpolation, ε = 2e-3 · Erdabstand)
-//  → public/data/satellites/index.json + <id>.json und die Fixture src/sim/__fixtures__/horizons-satellites.json.
+// Für die Erdorbiter (ISS, Hubble) statt einer Spur mittlere geozentrisch-äquatoriale Kepler-Elemente (ELEMENTS, REF_PLANE=FRAME, 1 d, zwei Jahre).
+//  → public/data/satellites/index.json + <id>.json (nur Spuren) und die Fixture src/sim/__fixtures__/horizons-satellites.json.
 // Die CI nutzt nur die committeten Dateien.
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const MIN_PER_DAY = 1440;
 const MAX_ROWS = 20_000;
+const AU_KM = 149_597_870.7;
 /** Die ersten Tage nach dem Start: schneller, gekrümmter Abflug → 1-h-Raster */
 const EARLY_DAYS = 10;
 
@@ -16,15 +18,24 @@ const SATELLITES = [
   { id: 'euclid', name: 'Euclid', kind: 'telescope', horizons: '-680' },
   // Gaia wurde am 27.03.2025 abgeschaltet und driftet seither von L2 weg
   { id: 'gaia', name: 'Gaia', kind: 'telescope', horizons: '-139479', end: '2025-03-27' },
+  { id: 'iss', name: 'ISS', kind: 'station', horizons: '-125544', elements: true },
+  { id: 'hubble', name: 'Hubble', kind: 'telescope', horizons: '-48', elements: true },
 ];
+/** Fit-Zeitraum der mittleren Elemente (Tage bis heute) und Ende ihrer Abdeckung */
+const FIT_DAYS = 730;
+const ELEMENTS_END = '2050-01-01';
+/** Zeilen mit so weit vom Median abweichender Halbachse sind Horizons-Ausreißer (Knotenfit, Anschlusszeile) */
+const OUTLIER_A = 0.05;
 
 // ---- Horizons ----
 const jdOf = (min) => min / MIN_PER_DAY;
 async function horizons(params) {
-  const p = new URLSearchParams({
+  const all = {
     format: 'json', EPHEM_TYPE: 'VECTORS', CENTER: "'500@399'", REF_PLANE: 'ECLIPTIC', REF_SYSTEM: 'ICRF',
     OUT_UNITS: 'AU-D', VEC_TABLE: '2', CSV_FORMAT: 'YES', TIME_TYPE: 'TDB', ...params,
-  });
+  };
+  // `undefined` lässt einen Standard weg (ELEMENTS kennt VEC_TABLE und TIME_TYPE nicht)
+  const p = new URLSearchParams(Object.entries(all).filter(([, v]) => v !== undefined));
   for (let attempt = 0; ; attempt++) {
     try {
       const res = await fetch(`https://ssd.jpl.nasa.gov/api/horizons.api?${p}`);
@@ -80,6 +91,84 @@ async function coverage({ horizons: command, end }) {
   return { startMin: Math.ceil((first + 1) * 24) * 60, endMin: Math.floor(last * 24) * 60 };
 }
 
+// ---- Mittlere Elemente ----
+/** Oskulierende Elemente (AU, Grad, Grad/d): JDTDB, Datum, EC, QR, IN, OM, W, Tp, N, MA, TA, A, … */
+function parseElements(command, result) {
+  const block = result.split('$$SOE')[1]?.split('$$EOE')[0];
+  if (!block) throw new Error(`${command}: keine Daten\n${result.slice(0, 600)}`);
+  return block.trim().split('\n').map((line) => {
+    const f = line.split(',').map((s) => s.trim());
+    return { jd: Number(f[0]), e: Number(f[2]), I: Number(f[4]), om: Number(f[5]), w: Number(f[6]), n: Number(f[8]), ma: Number(f[9]), a: Number(f[11]) };
+  });
+}
+const elementsQuery = async (command, params) =>
+  parseElements(command, await horizons({ EPHEM_TYPE: 'ELEMENTS', COMMAND: `'${command}'`, VEC_TABLE: undefined, TIME_TYPE: undefined, ...params }));
+
+const median = (xs) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+/** Ausgleichsgerade y = v0 + rate · x */
+function fitLine(xs, ys) {
+  const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const my = ys.reduce((a, b) => a + b, 0) / ys.length;
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < xs.length; i++) {
+    num += (xs[i] - mx) * (ys[i] - my);
+    den += (xs[i] - mx) ** 2;
+  }
+  return [my - (num / den) * mx, num / den];
+}
+const mod360 = (x) => ((x % 360) + 360) % 360;
+const centuries = (jd) => (jd - 2451545) / 36525;
+
+/** Mittlere Elemente für nahezu kreisförmige Bahnen (e < 0,01 → e = 0, ϖ = Ω; ADR 0011) */
+async function meanElements({ horizons: command }, today) {
+  const rows = await elementsQuery(command, {
+    REF_PLANE: 'FRAME', START_TIME: `'JD ${today - FIT_DAYS}'`, STOP_TIME: `'JD ${today}'`, STEP_SIZE: "'1 d'",
+  });
+  const a = median(rows.map((r) => r.a));
+  const e = median(rows.map((r) => r.e));
+  if (e >= 0.01) throw new Error(`${command}: e = ${e}, exzentrische Bahnen kommen erst mit M14.8`);
+  const good = rows.filter((r) => Math.abs(r.a / a - 1) <= OUTLIER_A);
+  let prev = good[0].om;
+  const node = good.map((r) => (prev = r.om - 360 * Math.round((r.om - prev) / 360)));
+  const T = good.map((r) => centuries(r.jd));
+  const [node0, nodeRate] = fitLine(T, node);
+  const lRate = median(rows.map((r) => r.n)) * 36525;
+  const last = good[good.length - 1];
+  const l0 = mod360(last.om + last.w + last.ma - lRate * centuries(last.jd));
+  const longNode = [sig(mod360(node0)), sig(nodeRate)];
+  const maxRes = Math.max(...T.map((t, i) => Math.abs(node[i] - node0 - nodeRate * t)));
+  console.log(`${command}: a = ${(a * AU_KM).toFixed(0)} km, e = ${e.toFixed(4)}, Knoten ${(nodeRate / 36525).toFixed(3)}°/d (Rest ≤ ${maxRes.toFixed(1)}°), ${rows.length - good.length} Ausreißer`);
+  return {
+    a: [sig(a), 0], e: [0, 0], I: [sig(median(rows.map((r) => r.I))), 0],
+    // Rate von L in Grad/Jahrhundert ≈ 2e8: nicht kürzen, sonst wandert der Ort
+    L: [Number(l0.toFixed(6)), Number(lRate.toPrecision(12))],
+    longPeri: longNode, longNode,
+  };
+}
+
+/** Fixture: Ort 0,1 d nach der Anschlusszeile (ekliptikal J2000, AU) – prüft die Phase L */
+async function positionTruth({ horizons: command }, today) {
+  const [p] = parse(command, await horizons({ COMMAND: `'${command}'`, TLIST_TYPE: 'JD', TLIST: `'${(today + 0.1).toFixed(6)}'` }));
+  return { jd: p.jd, r: p.r };
+}
+
+/** Fixture: 6 oskulierende Bahnnormalen (ekliptikal J2000) und a neben dem Tagesraster */
+async function elementsTruth({ horizons: command }, today) {
+  const times = Array.from({ length: 6 }, (_, k) => today - FIT_DAYS + ((k + 0.5) / 6) * FIT_DAYS + 17 / MIN_PER_DAY);
+  const rows = await elementsQuery(command, { TLIST_TYPE: 'JD', TLIST: times.map((t) => `'${t.toFixed(6)}'`).join(' ') });
+  const rad = Math.PI / 180;
+  return rows.map((r) => ({
+    jd: r.jd,
+    normal: [Math.sin(r.I * rad) * Math.sin(r.om * rad), -Math.sin(r.I * rad) * Math.cos(r.om * rad), Math.cos(r.I * rad)].map(sig),
+    a: sig(r.a),
+  }));
+}
+
 // ---- Hermite / Dezimierung (wie fetch-spacecraft.mjs) ----
 function hermite(t0, r0, v0, t1, r1, v1, t) {
   const h = t1 - t0;
@@ -119,7 +208,20 @@ const dir = new URL('../public/data/satellites/', import.meta.url);
 mkdirSync(dir, { recursive: true });
 const index = [];
 const samples = [];
+const orbits = [];
+const phases = [];
+const today = Math.floor(jdOfDate(new Date().toISOString().slice(0, 10)));
 for (const sat of SATELLITES) {
+  if (sat.elements) {
+    // Nur den Beginn abfragen; das Ende der mittleren Elemente ist fest
+    const { startMin } = await coverage({ ...sat, end: ELEMENTS_END });
+    const elements = await meanElements(sat, today);
+    const { id, name, kind } = sat;
+    index.push({ id, name, kind, source: 'elements', horizons: sat.horizons, startJd: jdOf(startMin), endJd: jdOfDate(ELEMENTS_END), elements });
+    for (const x of await elementsTruth(sat, today)) orbits.push({ id, ...x });
+    phases.push({ id, ...(await positionTruth(sat, today)) });
+    continue;
+  }
   const { startMin, endMin } = await coverage(sat);
   const earlyEnd = Math.min(endMin, startMin + EARLY_DAYS * MIN_PER_DAY);
   const rows = await fetchGrid(sat.horizons, startMin, earlyEnd, 60, '1 h');
@@ -151,9 +253,9 @@ for (const sat of SATELLITES) {
 
 writeFileSync(
   new URL('index.json', dir),
-  JSON.stringify({ source: 'JPL Horizons (ssd.jpl.nasa.gov), geocentric, ecliptic J2000, AU, AU/d, TDB', fetched: new Date().toISOString().slice(0, 10), satellites: index }, null, 1) + '\n',
+  JSON.stringify({ source: 'JPL Horizons (ssd.jpl.nasa.gov), geocentric; tracks: ecliptic J2000, AU, AU/d, TDB; elements: equatorial (ICRF), AU, deg, deg/century', fetched: new Date().toISOString().slice(0, 10), satellites: index }, null, 1) + '\n',
 );
 writeFileSync(
   new URL('../src/sim/__fixtures__/horizons-satellites.json', import.meta.url),
-  `{"source": "JPL Horizons, geocentric, ecliptic J2000, AU, TDB; Zeitpunkte außerhalb des Datensatzes",\n"samples": [\n${samples.map((x) => JSON.stringify(x)).join(',\n')}\n]}\n`,
+  `{"source": "JPL Horizons, geocentric, ecliptic J2000, AU, TDB; Zeitpunkte außerhalb des Datensatzes",\n"samples": [\n${samples.map((x) => JSON.stringify(x)).join(',\n')}\n],\n"orbits": [\n${orbits.map((x) => JSON.stringify(x)).join(',\n')}\n],\n"phases": [\n${phases.map((x) => JSON.stringify(x)).join(',\n')}\n]}\n`,
 );
