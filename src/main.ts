@@ -807,9 +807,9 @@ const infoPanel = createInfoPanel(document.getElementById('info-panel')!, (jd) =
   clock.paused = false;
   timeControls.setSpeed(1 / 24);
   onTimeJump();
-});
+}, () => panels.afterDetails());
 createSystemSwitch(document.getElementById('body-panel')!, exo, exoSystems);
-const panels = createPanels(document.getElementById('body-panel')!, document.getElementById('time-controls')!);
+const panels = createPanels(document.getElementById('body-panel')!, document.getElementById('time-controls')!, () => infoPanel.collapse());
 
 /** Asteroid aus der Suche: Fokusobjekt umstellen (Kugel, Label, Bahnlinie wiederverwendet), Bahn in double neu bauen */
 function showAsteroid(num: number): string | null {

@@ -18,6 +18,9 @@ export const togglePanel = (s: PanelState, which: keyof PanelState): PanelState 
 /** Auswahl eines Körpers schließt die Liste (das Zeitpanel bleibt) */
 export const afterSelect = (s: PanelState): PanelState => ({ ...s, list: false });
 
+/** Aufgeklappte Info-Zeilen und Zeitpanel teilen sich am Handy den Platz: Aufklappen schließt das Zeitpanel */
+export const afterDetails = (s: PanelState): PanelState => ({ ...s, time: false });
+
 export const closeAll = (): PanelState => ({ list: false, time: false });
 
 /** Breitenwechsel setzt den Startzustand der neuen Breite (Zustand wird nicht gespeichert) */
@@ -26,6 +29,8 @@ export const onWidthChange = (phone: boolean): PanelState => initialPanels(phone
 export interface Panels {
   openList(): void;
   afterSelect(): void;
+  /** Info-Zeilen wurden aufgeklappt */
+  afterDetails(): void;
   /** Startzustand der aktuellen Breite */
   reset(): void;
 }
@@ -34,7 +39,7 @@ export interface Panels {
  * Handy-Layout: Buttons `≡` (Liste) und `⏱` (Zeitpanel) schalten die Panels per Klasse `collapsed`.
  * Das CSS wertet `collapsed` und die Buttons nur ≤ 600 px aus; darüber bleibt alles offen.
  */
-export function createPanels(listPanel: HTMLElement, timePanel: HTMLElement): Panels {
+export function createPanels(listPanel: HTMLElement, timePanel: HTMLElement, onTimeOpen: () => void): Panels {
   const mq = window.matchMedia(`(max-width: ${PHONE_MAX_WIDTH}px)`);
   let state = initialPanels(mq.matches);
 
@@ -57,6 +62,7 @@ export function createPanels(listPanel: HTMLElement, timePanel: HTMLElement): Pa
     timeBtn.setAttribute('aria-expanded', String(state.time));
   };
   const set = (s: PanelState) => {
+    if (s.time && !state.time) onTimeOpen();
     state = s;
     apply();
   };
@@ -70,6 +76,7 @@ export function createPanels(listPanel: HTMLElement, timePanel: HTMLElement): Pa
   return {
     openList: () => set({ ...state, list: true }),
     afterSelect: () => set(afterSelect(state)),
+    afterDetails: () => set(afterDetails(state)),
     reset: () => set(initialPanels(mq.matches)),
   };
 }

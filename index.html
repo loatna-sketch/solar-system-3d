@@ -8,11 +8,13 @@
   <body>
     <div id="app"></div>
     <div id="body-panel"><nav id="body-list" aria-label="Himmelskörper"></nav></div>
-    <div id="time-controls">
-      <a class="tc-credits" href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Texturen: Solar System Scope (CC BY 4.0)</a>
-      <span class="tc-credits">Mond-Texturen: USGS/NASA (gemeinfrei)</span>
+    <div id="right-column">
+      <div id="time-controls">
+        <a class="tc-credits" href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Texturen: Solar System Scope (CC BY 4.0)</a>
+        <span class="tc-credits">Mond-Texturen: USGS/NASA (gemeinfrei)</span>
+      </div>
+      <aside id="info-panel" aria-label="Info zum Fokus" hidden></aside>
     </div>
-    <aside id="info-panel" aria-label="Info zum Fokus" hidden></aside>
     <div id="hud">Klick/1–8: Planet fokussieren · Esc: Übersicht · Pos1: alles zurücksetzen · Ziehen: drehen · Rad: zoomen · M: Maßstab</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
