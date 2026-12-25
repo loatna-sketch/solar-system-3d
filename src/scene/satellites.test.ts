@@ -5,9 +5,10 @@ import { AU_KM, COMPRESSED, EARTH_RADIUS_KM, REAL, sceneEarthOffset, sceneRadius
 import type { Vec3 } from '../sim/kepler';
 import { gpsPosition, orbitNormal, orbitPeriodDays, GEO, GPS, satelliteOrbit, satellitePosition, type ElementSatellite, type Satellite, type SatelliteEntry } from '../sim/satellites';
 import type { SpacecraftTrack } from '../sim/spacecraft';
+import { slowedSpeed, SPEEDS } from '../ui/shareState';
 import { CameraController, type FocusTarget } from './cameraController';
 import { hidesTarget } from './occluderFade';
-import { createReferenceOrbits, createSatelliteScene, satelliteFocusRadius, SATELLITE_WINDOW_DAYS, type SatelliteContext } from './satellites';
+import { createReferenceOrbits, createSatelliteScene, orbitsTooFast, satelliteFocusRadius, SATELLITE_WINDOW_DAYS, type SatelliteContext } from './satellites';
 import { subdivideSection } from './spacecraft';
 
 const DIR = new URL('../../public/data/satellites/', import.meta.url);
@@ -18,6 +19,8 @@ const sats: Satellite[] = (read('index.json') as { satellites: SatelliteEntry[] 
 const jwst = sats.find((s) => s.id === 'jwst') as Extract<Satellite, { source: 'track' }>;
 const iss = sats.find((s) => s.id === 'iss') as ElementSatellite;
 const hubble = sats.find((s) => s.id === 'hubble') as ElementSatellite;
+const chandra = sats.find((s) => s.id === 'chandra') as ElementSatellite;
+const tess = sats.find((s) => s.id === 'tess') as ElementSatellite;
 const jd = jwst.startJd + 500;
 
 const scene = (list: Satellite[] = [jwst]) => {
@@ -208,7 +211,7 @@ describe('Nahfokus auf Erdorbiter (M14.5)', () => {
 
   it('Blick von oben: senkrecht über dem Satelliten, dreht über den Umlauf mit, nie in der Erde', () => {
     for (const cfg of [COMPRESSED, REAL]) {
-      for (const sat of [iss, hubble]) {
+      for (const sat of [iss, hubble, chandra, tess]) {
         const earth = new THREE.Object3D();
         earth.position.set(8, 0, 1);
         const r = sceneRadius(EARTH_RADIUS_KM, cfg);
@@ -252,6 +255,44 @@ describe('Nahfokus auf Erdorbiter (M14.5)', () => {
         }
       }
     }
+  });
+});
+
+describe('Exzentrische Bahnen: Chandra und TESS (M14.8)', () => {
+  const speed = (key: string) => SPEEDS.find((x) => x.key === key)!.daysPerSecond;
+
+  it('Ring über der Erdkugel (auch im Perigäum), Fokusradius höchstens 1000 km, in beiden Maßstäben', () => {
+    for (const cfg of [COMPRESSED, REAL]) {
+      const r = sceneRadius(EARTH_RADIUS_KM, cfg);
+      for (const sat of [chandra, tess]) {
+        for (const q of satelliteOrbit(sat, jd)) expect(new THREE.Vector3(...sceneEarthOffset(q, cfg)).length()).toBeGreaterThan(r);
+      }
+      // Chandra kommt im Perigäum nahe (halbe Höhe zählt), TESS bleibt weit draußen
+      expect(satelliteFocusRadius(chandra, cfg)).toBeLessThanOrEqual(sceneRadius(1000, cfg));
+      expect(satelliteFocusRadius(tess, cfg)).toBe(sceneRadius(1000, cfg));
+    }
+  });
+
+  it('die Auswahl bremst Chandra auf „1 Stunde/s“, TESS auf „1 Tag/s“', () => {
+    expect(slowedSpeed(speed('year'), orbitPeriodDays(chandra))).toBe(speed('hour'));
+    expect(slowedSpeed(speed('year'), orbitPeriodDays(tess))).toBe(speed('day'));
+  });
+
+  it('Punkt bzw. Ring: Chandra ab „1 Woche/s“, TESS ab „1 Monat/s“ nur Ring', () => {
+    expect([orbitsTooFast(chandra, speed('day')), orbitsTooFast(chandra, speed('week'))]).toEqual([false, true]);
+    expect([orbitsTooFast(tess, speed('week')), orbitsTooFast(tess, speed('month'))]).toEqual([false, true]);
+  });
+
+  it('TESS: die Drift des Perigäums allein baut den Ring neu', () => {
+    const s = scene([tess]);
+    const ring = () => Array.from((lines(s)[0].geometry.getAttribute('position').array as Float32Array).slice(0, 3));
+    // 10 d: Knoten ≈ 0,37°, Perigäum (ϖ) ≈ 1,09°
+    s.update(ctx({ jd }));
+    const before = ring();
+    s.update(ctx({ jd: jd + 8 }));
+    expect(ring()).toEqual(before);
+    s.update(ctx({ jd: jd + 10 }));
+    expect(ring()).not.toEqual(before);
   });
 });
 

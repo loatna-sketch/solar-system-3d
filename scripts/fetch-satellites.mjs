@@ -1,8 +1,8 @@
-// Einmalig ausführen: node scripts/fetch-satellites.mjs   (ADR 0011, M14.1, M14.4)
+// Einmalig ausführen: node scripts/fetch-satellites.mjs   (ADR 0011, M14.1, M14.4, M14.8)
 // (hinter einem HTTP-Proxy: NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=<ca-bundle> voranstellen)
 // Lädt die Bahnen der L2-Teleskope aus JPL Horizons (VECTORS, geozentrisch 500@399, ekliptikal J2000, AU, AU/d, TDB),
 // Raster 1 h in den ersten 10 Tagen, danach 12 h, gierig dezimiert (kubische Hermite-Interpolation, ε = 2e-3 · Erdabstand)
-// Für die Erdorbiter (ISS, Hubble) statt einer Spur mittlere geozentrisch-äquatoriale Kepler-Elemente (ELEMENTS, REF_PLANE=FRAME, 1 d, zwei Jahre).
+// Für die Erdorbiter (ISS, Hubble, Chandra, TESS) statt einer Spur mittlere geozentrisch-äquatoriale Kepler-Elemente (ELEMENTS, REF_PLANE=FRAME, 1 d, zwei Jahre).
 //  → public/data/satellites/index.json + <id>.json (nur Spuren) und die Fixture src/sim/__fixtures__/horizons-satellites.json.
 // Die CI nutzt nur die committeten Dateien.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -20,6 +20,8 @@ const SATELLITES = [
   { id: 'gaia', name: 'Gaia', kind: 'telescope', horizons: '-139479', end: '2025-03-27' },
   { id: 'iss', name: 'ISS', kind: 'station', horizons: '-125544', elements: true },
   { id: 'hubble', name: 'Hubble', kind: 'telescope', horizons: '-48', elements: true },
+  { id: 'chandra', name: 'Chandra', kind: 'telescope', horizons: '-151', elements: true },
+  { id: 'tess', name: 'TESS', kind: 'telescope', horizons: '-95', elements: true },
 ];
 /** Fit-Zeitraum der mittleren Elemente (Tage bis heute) und Ende ihrer Abdeckung */
 const FIT_DAYS = 730;
@@ -124,37 +126,72 @@ function fitLine(xs, ys) {
 const mod360 = (x) => ((x % 360) + 360) % 360;
 const centuries = (jd) => (jd - 2451545) / 36525;
 
-/** Mittlere Elemente für nahezu kreisförmige Bahnen (e < 0,01 → e = 0, ϖ = Ω; ADR 0011) */
+/** Stetig entrollte Winkelfolge (Grad) */
+function unwrap(xs) {
+  let prev = xs[0];
+  return xs.map((x) => (prev = x - 360 * Math.round((x - prev) / 360)));
+}
+
+/**
+ * Mittlere Elemente (ADR 0011): a, e, I als Median, Knoten als Gerade. Ab e ≥ 0,01 bekommt auch das Perigäumsargument
+ * eine Gerade (M14.8); darunter gilt e = 0 und ϖ = Ω.
+ */
 async function meanElements({ horizons: command }, today) {
   const rows = await elementsQuery(command, {
     REF_PLANE: 'FRAME', START_TIME: `'JD ${today - FIT_DAYS}'`, STOP_TIME: `'JD ${today}'`, STEP_SIZE: "'1 d'",
   });
   const a = median(rows.map((r) => r.a));
   const e = median(rows.map((r) => r.e));
-  if (e >= 0.01) throw new Error(`${command}: e = ${e}, exzentrische Bahnen kommen erst mit M14.8`);
+  const eccentric = e >= 0.01;
   const good = rows.filter((r) => Math.abs(r.a / a - 1) <= OUTLIER_A);
-  let prev = good[0].om;
-  const node = good.map((r) => (prev = r.om - 360 * Math.round((r.om - prev) / 360)));
   const T = good.map((r) => centuries(r.jd));
-  const [node0, nodeRate] = fitLine(T, node);
-  const lRate = median(rows.map((r) => r.n)) * 36525;
-  const last = good[good.length - 1];
-  const l0 = mod360(last.om + last.w + last.ma - lRate * centuries(last.jd));
-  const longNode = [sig(mod360(node0)), sig(nodeRate)];
-  const maxRes = Math.max(...T.map((t, i) => Math.abs(node[i] - node0 - nodeRate * t)));
-  console.log(`${command}: a = ${(a * AU_KM).toFixed(0)} km, e = ${e.toFixed(4)}, Knoten ${(nodeRate / 36525).toFixed(3)}°/d (Rest ≤ ${maxRes.toFixed(1)}°), ${rows.length - good.length} Ausreißer`);
+  const line = (key) => {
+    const ys = unwrap(good.map((r) => r[key]));
+    const [y0, rate] = fitLine(T, ys);
+    return { y0, rate, maxRes: Math.max(...T.map((t, i) => Math.abs(ys[i] - y0 - rate * t))) };
+  };
+  const node = line('om');
+  const peri = eccentric ? line('w') : { y0: 0, rate: 0, maxRes: 0 };
+  let lRate = median(rows.map((r) => r.n)) * 36525;
+  let l0;
+  if (eccentric) {
+    // Gerade durch L = ϖ (Ausgleich) + M aller Zeilen (M14.8): der Median von n trifft die mittlere Rate nicht, und eine
+    // einzelne Zeile ist zu gestört (TESS liefe sonst um Median 93° falsch)
+    const phase = good.map((r, i) => {
+      const longPeriFit = node.y0 + peri.y0 + (node.rate + peri.rate) * T[i];
+      return mod360(longPeriFit + r.ma - lRate * T[i]);
+    });
+    const [y0, rate] = fitLine(T, unwrap(phase));
+    l0 = mod360(y0);
+    lRate += rate;
+  } else {
+    // Kreisbahn: Anschluss an die letzte Zeile über die mittlere Länge
+    const last = good[good.length - 1];
+    l0 = mod360(last.om + last.w + last.ma - lRate * centuries(last.jd));
+  }
+  const longNode = [sig(mod360(node.y0)), sig(node.rate)];
+  const longPeri = eccentric ? [sig(mod360(node.y0 + peri.y0)), sig(node.rate + peri.rate)] : longNode;
+  console.log(
+    `${command}: a = ${(a * AU_KM).toFixed(0)} km, e = ${e.toFixed(4)}, Knoten ${(node.rate / 36525).toFixed(3)}°/d (Rest ≤ ${node.maxRes.toFixed(1)}°)` +
+      (eccentric ? `, Perigäumsargument ${(peri.rate / 36525).toFixed(3)}°/d (Rest ≤ ${peri.maxRes.toFixed(1)}°)` : '') +
+      `, ${rows.length - good.length} Ausreißer`,
+  );
   return {
-    a: [sig(a), 0], e: [0, 0], I: [sig(median(rows.map((r) => r.I))), 0],
+    a: [sig(a), 0], e: [eccentric ? sig(e) : 0, 0], I: [sig(median(rows.map((r) => r.I))), 0],
     // Rate von L in Grad/Jahrhundert ≈ 2e8: nicht kürzen, sonst wandert der Ort
     L: [Number(l0.toFixed(6)), Number(lRate.toPrecision(12))],
-    longPeri: longNode, longNode,
+    longPeri, longNode,
   };
 }
 
-/** Fixture: Ort 0,1 d nach der Anschlusszeile (ekliptikal J2000, AU) – prüft die Phase L */
-async function positionTruth({ horizons: command }, today) {
-  const [p] = parse(command, await horizons({ COMMAND: `'${command}'`, TLIST_TYPE: 'JD', TLIST: `'${(today + 0.1).toFixed(6)}'` }));
-  return { jd: p.jd, r: p.r };
+/**
+ * Fixture für die Phase L (ekliptikal J2000, AU): Kreisbahnen 0,1 d nach der Anschlusszeile, exzentrische (Gerade über den
+ * Fit-Zeitraum) an 12 über ihn verteilten Zeitpunkten
+ */
+async function positionTruth({ horizons: command }, today, eccentric) {
+  const times = eccentric ? Array.from({ length: 12 }, (_, k) => today - FIT_DAYS + ((k + 0.5) / 12) * FIT_DAYS + 17 / MIN_PER_DAY) : [today + 0.1];
+  const rows = parse(command, await horizons({ COMMAND: `'${command}'`, TLIST_TYPE: 'JD', TLIST: times.map((t) => `'${t.toFixed(6)}'`).join(' ') }));
+  return rows.map(({ jd, r }) => ({ jd, r }));
 }
 
 /** Fixture: 6 oskulierende Bahnnormalen (ekliptikal J2000) und a neben dem Tagesraster */
@@ -219,7 +256,7 @@ for (const sat of SATELLITES) {
     const { id, name, kind } = sat;
     index.push({ id, name, kind, source: 'elements', horizons: sat.horizons, startJd: jdOf(startMin), endJd: jdOfDate(ELEMENTS_END), elements });
     for (const x of await elementsTruth(sat, today)) orbits.push({ id, ...x });
-    phases.push({ id, ...(await positionTruth(sat, today)) });
+    for (const x of await positionTruth(sat, today, elements.e[0] > 0)) phases.push({ id, ...x });
     continue;
   }
   const { startMin, endMin } = await coverage(sat);

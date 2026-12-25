@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { bodies } from '../data/bodies';
 import { COMPRESSED, EARTH_RADIUS_KM, REAL, sceneEarthDistance, sceneRadius, toScene } from '../scale';
 import type { ElementSatellite, TrackSatellite } from '../sim/satellites';
-import { fitDistance } from './cameraMath';
+import { fitDistance, focusDistance } from './cameraMath';
 import { satelliteFocusRadius } from './satellites';
 import { heliocentricPositions } from '../sim/system';
 import { trackCoverage, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
@@ -366,9 +366,9 @@ async function glbReach(file: string, wingTurn?: THREE.Quaternion): Promise<numb
   return reach;
 }
 
-describe('Satellitenmodelle (M14.7)', () => {
+describe('Satellitenmodelle (M14.7, M14.8)', () => {
   const satellites = readSatellites<{ satellites: (ElementSatellite | TrackSatellite)[] }>('index.json').satellites;
-  const ids = ['jwst', 'hubble', 'iss'];
+  const ids = ['jwst', 'hubble', 'iss', 'chandra', 'tess'];
   const record = (id: string) => satellites.find((s) => s.id === id)!;
 
   it.each(ids)('%s: reachM deckt das Modell knapp ab, es füllt höchstens den Fokusradius', async (id) => {
@@ -399,13 +399,14 @@ describe('Satellitenmodelle (M14.7)', () => {
   });
 
   it.each([['komprimiert', COMPRESSED], ['real', REAL]] as const)('Erdorbiter: vom Startabstand aus sichtbar, auch hochkant (%s)', (_, cfg) => {
-    for (const id of ['iss', 'hubble']) {
+    for (const id of ['iss', 'hubble', 'chandra', 'tess']) {
       const sat = record(id) as ElementSatellite;
       const r = satelliteFocusRadius(sat, cfg);
       const earthRadius = sceneRadius(EARTH_RADIUS_KM, cfg);
       for (const aspect of [16 / 9, 390 / 844]) {
-        const height = sceneEarthDistance(sat.elements.a[0], cfg);
-        const distance = fitDistance(earthRadius, 50, aspect) - height;
+        // Perigäum = weitester Anflug; fern der Erde bleibt es beim üblichen Flugabstand
+        const height = sceneEarthDistance(sat.elements.a[0] * (1 - sat.elements.e[0]), cfg);
+        const distance = Math.max(fitDistance(earthRadius, 50, aspect) - height, focusDistance(r));
         expect(isModelVisible(distance, r, MODEL_SPECS[id].visibleRadii), `${id} ${aspect}`).toBe(true);
       }
     }
@@ -439,7 +440,7 @@ describe('Satellitenmodelle (M14.7)', () => {
   }, 30_000);
 
   it('nur die ISS leuchtet stärker (Nachtseite), auch beim ersten Laden', async () => {
-    for (const [id, glow] of [['iss', ISS_GLOW], ['hubble', MODEL_GLOW], ['jwst', MODEL_GLOW]] as const) {
+    for (const [id, glow] of [['iss', ISS_GLOW], ['hubble', MODEL_GLOW], ['jwst', MODEL_GLOW], ['chandra', MODEL_GLOW], ['tess', MODEL_GLOW]] as const) {
       const material = new THREE.MeshStandardMaterial();
       const models = createCraftModels(() => Promise.resolve(new THREE.Group().add(new THREE.Mesh(new THREE.BufferGeometry(), material))));
       models.focus(craft(id));

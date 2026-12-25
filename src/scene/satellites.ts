@@ -18,7 +18,7 @@ export const SATELLITE_TRACK_COLOR = '#7fd98a';
 export const SATELLITE_WINDOW_DAYS = 90;
 /** Bahnring der Erdorbiter (M14.4) */
 export const SATELLITE_RING_OPACITY = 0.5;
-/** Neubau des Rings ab dieser Knotendrift (Grad) */
+/** Neubau des Rings ab dieser Knoten- oder Perigäumsdrift (Grad) */
 export const RING_DRIFT_DEG = 1;
 /** Bahnringe von GPS und GEO (M14.6), reine Anzeige */
 export const REFERENCE_RING_OPACITY = 0.2;
@@ -201,13 +201,15 @@ function updateTrack(item: TrackItem, ctx: SatelliteContext): void {
 }
 
 /**
- * Ring neu bauen bei Maßstabswechsel oder Knotendrift > 1°, beim fokussierten Satelliten schon ab 0,003°
+ * Ring neu bauen bei Maßstabswechsel oder Knoten- bzw. Perigäumsdrift > 1°, beim fokussierten Satelliten schon ab 0,003°
  * (im Nahfokus läge der Punkt sonst sichtbar neben seinem Ring); dreht der Knoten schneller als 1×/s, bleibt die Lage stehen.
  */
 function updateRing(item: RingItem, ctx: SatelliteContext): void {
-  const nodeDegPerDay = item.sat.elements.longNode[1] / DAYS_PER_CENTURY;
-  const frozen = turnsPerSecond(360 / Math.abs(nodeDegPerDay), ctx.simDaysPerSecond) > 1;
-  const drifted = !frozen && Math.abs(nodeDegPerDay * (ctx.jd - item.builtJd)) > (ctx.focusId === item.obj.id ? RING_DRIFT_FOCUS_DEG : RING_DRIFT_DEG);
+  // Exzentrische Bahnen (M14.8) drehen sich auch im Perigäum; es zählt die schnellere der beiden Raten
+  const { longNode, longPeri } = item.sat.elements;
+  const driftDegPerDay = Math.max(Math.abs(longNode[1]), Math.abs(longPeri[1])) / DAYS_PER_CENTURY;
+  const frozen = turnsPerSecond(360 / driftDegPerDay, ctx.simDaysPerSecond) > 1;
+  const drifted = !frozen && driftDegPerDay * Math.abs(ctx.jd - item.builtJd) > (ctx.focusId === item.obj.id ? RING_DRIFT_FOCUS_DEG : RING_DRIFT_DEG);
   if (item.builtStamp === ctx.scaleStamp && !drifted) return;
   if (!frozen || Number.isNaN(item.builtJd)) item.builtJd = ctx.jd;
   satelliteOrbit(item.sat, item.builtJd).forEach((p, i) => sceneEarthOffset(p, ctx.cfg, item.pts[i]));

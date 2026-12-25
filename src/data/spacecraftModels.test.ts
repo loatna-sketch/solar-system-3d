@@ -13,7 +13,7 @@ const SOURCE_TRIANGLES: Record<string, number> = {
 };
 const FILES = Object.keys(SOURCE_TRIANGLES);
 // Satelliten (ADR 0011, M14.7): auf ≤ 60 000 Dreiecke reduziert.
-const SATELLITE_FILES = ['jwst', 'hubble', 'iss'];
+const SATELLITE_FILES = ['jwst', 'hubble', 'iss', 'chandra', 'tess'];
 const ALL_FILES = [...FILES, ...SATELLITE_FILES];
 
 interface Gltf {
@@ -50,7 +50,7 @@ function webpSize(image: Buffer): [number, number] {
 }
 
 describe('Raumsonden-Modelle', () => {
-  it('genau die acht Dateien, je ≤ 700 KB, Sonden ≤ 2,5 MB, zusammen ≤ 4,5 MB', () => {
+  it('genau die zehn Dateien, je ≤ 700 KB, Sonden ≤ 2,5 MB, zusammen ≤ 4,5 MB', () => {
     expect(readdirSync(DIR).sort()).toEqual(ALL_FILES.map((f) => `${f}.glb`).sort());
     const size = (f: string) => readGlb(f).size;
     for (const f of ALL_FILES) expect(size(f)).toBeLessThanOrEqual(700_000);

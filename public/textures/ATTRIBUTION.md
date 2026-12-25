@@ -85,8 +85,11 @@ VTAD = NASA Visualization Technology Applications and Development.
 | `jwst.glb` | `https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/model/james-webb-space-telescope-(b)/James%20Webb%20Space%20Telescope%20(B).glb` | NASA |
 | `hubble.glb` | `https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/model/hubble-space-telescope-(a)/Hubble%20Space%20Telescope%20(A).glb` | NASA |
 | `iss.glb` | `https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/model/international-space-station-(iss)-(b)/International%20Space%20Station%20(ISS)%20(B).glb` | NASA |
+| `chandra.glb` | `https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/model/chandra-x-ray-observatory/Chandra%20X-ray%20Observatory.glb` (geladen 2026-12-25) | NASA |
+| `tess.glb` | `https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/model/transiting-exoplanet-survey-satellite-(tess)-(b)/Transiting%20Exoplanet%20Survey%20Satellite%20(TESS)%20(B).glb` (geladen 2026-12-25) | NASA |
 
 Bearbeitet mit `scripts/build-models.mjs`: Hilfswürfel entfernt, Netze verbunden, Meshopt-komprimiert, Texturen als WebP (≤ 1024², Juno 512²),
 Metallic ≤ 0,3 und Roughness ≥ 0,4.
 Satelliten (M14.7, ADR 0011): zentriert, JWST und ISS auf ≤ 60 000 Dreiecke reduziert (Normalen neu gerechnet; ISS-Segel als vier Flügel abgetrennt und eingefärbt),
 Animationen der ISS entfernt, dazu sieben abseits schwebende Scheiben der Quelle.
+Chandra und TESS (M14.8): zentriert. Bei TESS hing in der Quelle bei zwei Materialien die Normal-Map als Grundfarbe; sie liegt jetzt im Normal-Kanal, die Flächen sind grau eingefärbt.
