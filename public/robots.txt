@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://loatna-sketch.github.io/solar-system-3d/sitemap.xml

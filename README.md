@@ -1,6 +1,9 @@
 # Sonnensystem 3D
 
 Interaktive 3D-Simulation des Sonnensystems im Browser – frei dreh- und erkundbar.
+
+**[Live ansehen](https://loatna-sketch.github.io/solar-system-3d/)**
+
 Stack: Three.js · TypeScript · Vite · Vitest · GitHub Actions/Pages.
 
 ![Sonnensystem 3D – Blick auf die Sonne](docs/screenshot.jpg)
