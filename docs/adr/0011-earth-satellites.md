@@ -158,7 +158,7 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
 
 ### Modelle (M14.7, M14.8)
 - `build-models.mjs` um die Quellen aus dem Kernbefund erweitern; Schritte und Materialgrenzen wie ADR 0009. Animationen entfernen. Mehr als 60 000 Dreiecke: `simplify` (`MeshoptSimplifier`) auf ≤ 60 000.
-- Budget: je GLB ≤ 700 KB (Texturen notfalls 512²), alle Modelle zusammen ≤ 4,5 MB (bisher Grenze 2,5 MB, belegt 2,1 MB). Es lädt weiterhin nur das Modell im Fokus.
+- Budget: je GLB ≤ 700 KB (Texturen notfalls 512²), alle Modelle zusammen ≤ 6 MB (User-Entscheidung 2026-12-25; vorher 4,5 MB, belegt 4,25 MB). Die Sonden allein bleiben ≤ 2,5 MB. Es lädt weiterhin nur das Modell im Fokus.
 - `ModelSpec` bekommt `referenceM` (Standard 4; bei Satelliten = `reachM`, das Modell füllt den Fokusradius) und `pointTo: 'earth' | 'sun'` (Standard `earth`). `antenna` ist die Achse, die dorthin zeigt:
   JWST warme Seite des Sonnenschilds → Sonne, ISS Unterseite → Erdmitte, Hubble/Chandra/TESS Solarpaneele → Sonne. Rollwinkel wie ADR 0009 nach Ekliptik-Nord. Eine Konvention, keine Messung.
 - Achsen und Reichweite aus der Geometrie bestimmen und je Modell per Render prüfen (wie M12.3), Ergebnis hier eintragen. Info-Zeile „3D-Modell: NASA (nicht maßstäblich)“ nur bei Satelliten mit Modell.
@@ -187,12 +187,19 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
 - **Modelle (M14.8):** Chandra 346 KB; 30 120 Dreiecke, Reichweite 10,8 · TESS 358 KB; 16 161 Dreiecke, Reichweite 3,82. Alle zehn Modelle 4,25 MB.
   Achsen (orthografisch gerendert): bei beiden schaut die Zellenseite der Paneele nach −Y → Sonne; Rollreferenz Chandra +X (Rohr), TESS +Z (Schüssel).
   TESS: `foil_silver` und `reflector` hatten in der Quelle eine Normal-Map als Grundfarbe (violettblau), `build-models.mjs` korrigiert das.
-  Offen für M14.9: vom 4,5-MB-Budget sind nur ≈ 0,25 MB frei, zwei GLBs zu je ≤ 700 KB passen nicht sicher.
+  Modellbudget für M14.9 von 4,5 auf 6 MB angehoben (User-Entscheidung 2026-12-25): So passen zwei weitere GLBs zu je ≤ 700 KB.
 
 ### ESA-Modelle (M14.9)
 - **Zuerst die Lizenz:** `www.esa.int` per `update_environment` anfragen und die Bedingungen im Original lesen. Erlauben sie Umwandlung und Weitergabe in einem öffentlichen, nicht kommerziellen Repo nicht ausdrücklich, entscheidet eine Card:
   ESA anfragen (der User schreibt, Text vorbereiten) oder beim Punkt mit Label bleiben. Ohne Klärung kommt keine Datei ins Repo.
-- Danach: FBX → GLB (Blender ohne Oberfläche oder `FBX2glTF`), weiter mit `build-models.mjs`. Beide Sonnenschilde → Sonne. Credit „ESA“ in `ATTRIBUTION.md` und in der Info-Zeile.
+- **Ergebnis der Lizenzprüfung (M14.9, 2026-12-25):** scifleet nennt die Downloads „free to download and use under these terms and conditions“ und verweist auf
+  `https://www.esa.int/terms-and-conditions`. Dort unter „Copyrights“: „ESA does not grant the right to resell or redistribute any information, documents, images or material
+  from its website or to compile or create derivative works from material on its website.“ und „Users may not modify, publish, transmit, […] reproduce, create derivative works from,
+  distribute, perform, display or in any way exploit any of the content, software, material or services, in whole or in part, without obtaining prior written authorisation.“
+  Eine eigene Lizenz für die Modelle wurde nicht gefunden. Umwandeln und Ausliefern ist damit ohne schriftliche Genehmigung nicht erlaubt.
+- **User-Entscheidung (Card, 2026-12-25): ESA anfragen.** Den Text (`docs/esa-anfrage.md`) schickt der User selbst. Bis zu einer schriftlichen Zusage bleiben Euclid und Gaia Punkt mit Label,
+  keine ESA-Datei kommt ins Repo. Bei Zusage wird M14.9 wie unten umgesetzt, bei Absage endet es beim Punkt.
+- Nach einer Zusage: FBX → GLB (Blender ohne Oberfläche oder `FBX2glTF`), weiter mit `build-models.mjs`. Beide Sonnenschilde → Sonne. Credit „ESA“ in `ATTRIBUTION.md` und in der Info-Zeile.
 
 ## Inkremente
 
