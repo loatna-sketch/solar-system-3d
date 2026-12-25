@@ -16,9 +16,19 @@ class Head(HTMLParser):
         super().__init__()
         self.lang = None
         self.tags = {}
+        self.title = ""
+        self.in_title = False
+
+    def handle_data(self, data):
+        if self.in_title:
+            self.title += data
+
+    def handle_endtag(self, tag):
+        self.in_title = False
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        self.in_title = tag == "title"
         if tag == "html":
             self.lang = a.get("lang")
         elif tag == "meta" and "content" in a:
@@ -53,6 +63,8 @@ def check(dist):
     head.feed(read("index.html").decode("utf-8"))
     if head.lang != "de":
         errors.append('lang="de" fehlt')
+    if not head.title or head.title != head.tags.get("og:title"):
+        errors.append(f"<title> fehlt oder weicht von og:title ab: {head.title!r}")
     expected = {
         "canonical": SITE,
         "og:url": SITE,
