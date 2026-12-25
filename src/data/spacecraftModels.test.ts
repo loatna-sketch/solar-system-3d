@@ -98,6 +98,11 @@ describe('Raumsonden-Modelle', () => {
     }
   });
 
+  it('iss: vier Solarflügel als eigene Knoten', () => {
+    const wings = readGlb('iss').json.nodes.filter((node) => node.name?.startsWith('solar_'));
+    expect(wings.map((node) => node.name).sort()).toEqual(['solar_0', 'solar_1', 'solar_2', 'solar_3']);
+  });
+
   it.each(ALL_FILES)('%s: Huygens-Knoten nur bei Cassini', (file) => {
     const huygens = readGlb(file).json.nodes.filter((node) => node.name?.startsWith('huygens_'));
     expect(huygens.map((node) => node.name).sort()).toEqual(file === 'cassini' ? ['huygens_foil', 'huygens_strip'] : []);

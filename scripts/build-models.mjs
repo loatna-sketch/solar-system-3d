@@ -5,12 +5,14 @@
 //   node scripts/build-models.mjs
 // Cloud-Session: NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt davor setzen.
 import { mkdir, writeFile } from 'node:fs/promises';
-import { NodeIO } from '@gltf-transform/core';
+import { getBounds, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { center, dedup, flatten, join, prune, quantize, reorder, simplify, textureCompress, weld } from '@gltf-transform/functions';
 import draco3d from 'draco3dgltf';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+import { BufferAttribute, BufferGeometry } from 'three';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const BASE = 'https://assets.science.nasa.gov/content/dam/science/';
 const SOURCES = {
@@ -28,18 +30,27 @@ const SATELLITES = new Set(['jwst', 'hubble', 'iss']);
 const MAX_TRIANGLES = 60_000;
 // ISS: sieben Scheiben schweben 18 Einheiten abseits der Station (verdoppeln fast die Reichweite), sie fallen weg.
 const STRAY_NODES = { iss: ['bendedtru1', 'bendedtru2', 'bendedtru3', 'bendedtrus', 'pCylinder1', 'pCylinder2', 'pCylinder8'] };
-// JWST: harte Kanten spalten fast jeden Punkt (179 000 Punkte auf 99 000 Dreiecke) und bremsen `simplify`. Ohne Normalen
-// verschweißt `weld` nach Position; GLTFLoader schattiert dann flach (bei Spiegelsegmenten und Schild passend).
-// ISS: mit Normalen zieht `simplify` dunkle Keile in die Solarpaneele.
-const FLAT_SHADED = new Set(['jwst', 'iss']);
+// JWST und ISS: die Normalen der Quelle spalten fast jeden Punkt und bremsen `simplify` (JWST) bzw. ziehen dunkle Keile
+// in die Segel (ISS). Sie fallen vorher weg und werden danach neu gerechnet: Kanten über `CREASE` bleiben hart.
+const RENORMAL = new Set(['jwst', 'iss']);
+const CREASE = Math.PI / 6;
 // Ohne Environment-Map wären stärker metallische Flächen bis auf Glanzlichter schwarz.
 const MAX_METALLIC = 0.3;
 const MIN_ROUGHNESS = 0.4;
 // Cassini: Teile der Huygens-Sonde bleiben eigene, benannte Knoten (M12.3 blendet sie aus).
-const KEEP_NODES = { cassini: { foil_gold_h: 'huygens_foil', huygens_strip: 'huygens_strip' } };
+// ISS: die vier Solarflügel bleiben eigene Knoten, die Szene führt sie der Sonne nach (M14.7).
+const WINGS = ['solar_0', 'solar_1', 'solar_2', 'solar_3'];
+const KEEP_NODES = {
+  cassini: { foil_gold_h: 'huygens_foil', huygens_strip: 'huygens_strip' },
+  iss: Object.fromEntries(WINGS.map((name) => [name, name])),
+};
+// Material der Segel in der Quelle, ihre Mitten auf dem Truss (Z) und die Farbe der US-Segel (linear).
+const BLANKET_MATERIAL = 'lambert7SG.001';
+const WING_Z = [-21.2, -14.7, 14.7, 21.2];
+const BLANKET_COLOR = [0.42, 0.24, 0.08, 1];
 const MAX_FILE_BYTES = 700_000;
 // Texturgröße je Modell: 1024², bei Überschreiten des Budgets 512² (Juno mit 1024²: 965 KB).
-const TEXTURE_SIZE = { juno: 512, hubble: 512 };
+const TEXTURE_SIZE = { juno: 512 };
 
 await MeshoptDecoder.ready;
 await MeshoptEncoder.ready;
@@ -83,6 +94,69 @@ function countTriangles(root) {
     .reduce((sum, prim) => sum + (prim.getIndices() ?? prim.getAttribute('POSITION')).getCount() / 3, 0);
 }
 
+/** Segel aus ihrem Netz lösen: je Flügel ein Netz in Weltkoordinaten an der Szenenwurzel. */
+function splitWings(document) {
+  const root = document.getRoot();
+  const material = root.listMaterials().find((m) => m.getName() === BLANKET_MATERIAL);
+  material.setBaseColorFactor(BLANKET_COLOR);
+  const wings = WING_Z.map(() => []);
+  for (const node of root.listNodes()) {
+    for (const prim of node.getMesh()?.listPrimitives() ?? []) {
+      if (prim.getMaterial() !== material) continue;
+      const [position, indices, m] = [prim.getAttribute('POSITION'), prim.getIndices(), node.getWorldMatrix()];
+      for (let i = 0; i < indices.getCount(); i += 3) {
+        const triangle = [0, 1, 2].map((k) => {
+          const [x, y, z] = position.getElement(indices.getScalar(i + k), []);
+          return [0, 1, 2].map((r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]);
+        });
+        const z = (triangle[0][2] + triangle[1][2] + triangle[2][2]) / 3;
+        const wing = WING_Z.findIndex((center) => Math.abs(z - center) < 2);
+        if (wing < 0) throw new Error(`Segel außerhalb der Flügel bei z = ${z}`);
+        wings[wing].push(...triangle.flat());
+      }
+      prim.dispose();
+    }
+  }
+  wings.forEach((points, i) => {
+    const position = document.createAccessor().setType('VEC3').setArray(new Float32Array(points)).setBuffer(root.listBuffers()[0]);
+    const prim = document.createPrimitive().setAttribute('POSITION', position).setMaterial(material);
+    const node = document.createNode(WINGS[i]).setMesh(document.createMesh().addPrimitive(prim));
+    root.listScenes()[0].addChild(node);
+  });
+}
+
+/** Normalen mit harten Kanten ab `CREASE`; `weld` fasst die dabei getrennten Punkte wieder zusammen. */
+function creaseNormals(document) {
+  const root = document.getRoot();
+  for (const prim of root.listMeshes().flatMap((mesh) => mesh.listPrimitives())) {
+    const [position, indices] = [prim.getAttribute('POSITION'), prim.getIndices()];
+    const count = indices ? indices.getCount() : position.getCount();
+    const points = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) points.set(position.getElement(indices ? indices.getScalar(i) : i, []), i * 3);
+    const geometry = toCreasedNormals(new BufferGeometry().setAttribute('position', new BufferAttribute(points, 3)), CREASE);
+    for (const [semantic, name] of [['POSITION', 'position'], ['NORMAL', 'normal']]) {
+      const array = new Float32Array(geometry.getAttribute(name).array);
+      prim.setAttribute(semantic, document.createAccessor().setType('VEC3').setArray(array).setBuffer(root.listBuffers()[0]));
+    }
+    prim.setIndices(null);
+  }
+}
+
+/** Je Flügel ein Elternknoten auf der Drehachse (Mitte der Segel), damit die Szene ihn um sie drehen kann. */
+function pivotWings(document) {
+  const root = document.getRoot();
+  for (const node of root.listNodes().filter((n) => WINGS.includes(n.getName()))) {
+    const parent = node.getParentNode();
+    const offset = parent?.getTranslation() ?? [0, 0, 0];
+    const { min, max } = getBounds(node);
+    const pivot = [0, 1, 2].map((i) => (min[i] + max[i]) / 2 - offset[i]);
+    const wrapper = document.createNode(node.getName()).setTranslation(pivot).addChild(node);
+    node.setName('').setTranslation(node.getTranslation().map((v, i) => v - pivot[i]));
+    if (parent) parent.addChild(wrapper);
+    else root.listScenes()[0].addChild(wrapper);
+  }
+}
+
 await mkdir('public/models', { recursive: true });
 let total = 0;
 for (const [file, path] of Object.entries(SOURCES)) {
@@ -99,6 +173,7 @@ for (const [file, path] of Object.entries(SOURCES)) {
     if (!node) throw new Error(`Knoten fehlt in der Quelle: ${name}`);
     node.dispose();
   }
+  if (file === 'iss') splitWings(document);
   renameNodes(root, KEEP_NODES[file] ?? {});
   for (const material of root.listMaterials()) {
     material.setMetallicFactor(Math.min(material.getMetallicFactor(), MAX_METALLIC));
@@ -108,7 +183,7 @@ for (const [file, path] of Object.entries(SOURCES)) {
     if (extension.extensionName === 'KHR_draco_mesh_compression') extension.dispose();
   }
 
-  if (FLAT_SHADED.has(file)) {
+  if (RENORMAL.has(file)) {
     for (const prim of root.listMeshes().flatMap((mesh) => mesh.listPrimitives())) prim.setAttribute('NORMAL', null);
   }
 
@@ -125,12 +200,17 @@ for (const [file, path] of Object.entries(SOURCES)) {
       ? [simplify({ simplifier: MeshoptSimplifier, ratio: (0.98 * MAX_TRIANGLES) / countTriangles(root), error: 0.02 })]
       : []),
     ...(SATELLITES.has(file) ? [center({ pivot: 'center' })] : []),
+  );
+  if (RENORMAL.has(file)) creaseNormals(document);
+  await document.transform(
+    weld(),
     reorder({ encoder: MeshoptEncoder }),
-    quantize(),
+    quantize(RENORMAL.has(file) ? { quantizeNormal: 8 } : {}),
     textureCompress({ ...texture, slots: /^(?!normalTexture).*$/, quality: 82 }),
     textureCompress({ ...texture, slots: /^normalTexture$/, quality: 90 }),
     prune(),
   );
+  if (file === 'iss') pivotWings(document);
   document
     .createExtension(EXTMeshoptCompression)
     .setRequired(true)

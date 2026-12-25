@@ -88,5 +88,5 @@ VTAD = NASA Visualization Technology Applications and Development.
 
 Bearbeitet mit `scripts/build-models.mjs`: Hilfswürfel entfernt, Netze verbunden, Meshopt-komprimiert, Texturen als WebP (≤ 1024², Juno 512²),
 Metallic ≤ 0,3 und Roughness ≥ 0,4.
-Satelliten (M14.7, ADR 0011): zentriert, JWST und ISS auf ≤ 60 000 Dreiecke reduziert (beide ohne Normalen, flach schattiert; Hubble-Texturen 512²),
+Satelliten (M14.7, ADR 0011): zentriert, JWST und ISS auf ≤ 60 000 Dreiecke reduziert (Normalen neu gerechnet; ISS-Segel als vier Flügel abgetrennt und eingefärbt),
 Animationen der ISS entfernt, dazu sieben abseits schwebende Scheiben der Quelle.

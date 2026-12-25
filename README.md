@@ -22,7 +22,7 @@ npm run build    # Typecheck + Produktions-Build nach dist/
 - `src/scale.ts` – einzige Stelle, die physikalische Größen auf Szenen-Einheiten abbildet (Achsentausch; Maßstab komprimiert/real als Potenzgesetz)
 - `src/scene/` – Three.js-Objekte (Körper, Ringe, Labels, Bahnlinien), Texturen, Bloom, Kamera-Steuerung (Fly-to/Follow), Picking, Label-Verdeckung
 - `public/textures/` – 2k-Texturen (siehe Lizenz unten), geladen mit `scripts/fetch-textures.mjs`; Mond-Mosaike `usgs_*` mit `scripts/fetch-moon-textures.py`; alle als WebP (`scripts/convert-textures.py`); Startmessung: `scripts/measure-start.mjs`
-- `public/models/` – Raumsonden-Modelle (GLB, NASA; ADR 0009) und JWST, Hubble, ISS (ADR 0011: füllen den Fokusradius, Schild/Paneele zur Sonne, ISS-Unterseite zur Erde; Erdorbiter ab 250 Fokusradien, anfangs klein, ≈ 8–40 px bei 720 px Höhe, Heranzoomen vergrößert), gebaut mit `scripts/build-models.mjs`; erst beim Fokus auf die Sonde bzw. den Satelliten geladen (samt `GLTFLoader` und Meshopt-Decoder; Kamera näher als 60 Pseudo-Radien), bei Ladefehler bleibt der Marker
+- `public/models/` – Raumsonden-Modelle (GLB, NASA; ADR 0009) und JWST, Hubble, ISS (ADR 0011: füllen den Fokusradius, Schild/Paneele zur Sonne, ISS-Unterseite zur Erde, ISS-Segel zur Sonne nachgeführt; Erdorbiter ab 250 Fokusradien, anfangs klein, ≈ 8–40 px bei 720 px Höhe, Heranzoomen vergrößert), gebaut mit `scripts/build-models.mjs`; erst beim Fokus auf die Sonde bzw. den Satelliten geladen (samt `GLTFLoader` und Meshopt-Decoder; Kamera näher als 60 Pseudo-Radien), bei Ladefehler bleibt der Marker
 - `src/ui/` – HTML-Overlays (Zeitsteuerung, Maßstab, Körperliste)
 
 ## Modell & Annahmen

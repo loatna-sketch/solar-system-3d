@@ -10,7 +10,7 @@ import { satelliteFocusRadius } from './satellites';
 import { heliocentricPositions } from '../sim/system';
 import { trackCoverage, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
 import { CRAFT_FOCUS_RADIUS_KM, markerScenePosition } from './spacecraft';
-import { antennaQuaternion, applySelfGlow, createCraftModels, createModelCache, HUYGENS_SEPARATION_JD, isModelVisible, MODEL_FIT_MIN, MODEL_GLOW, MODEL_SPECS, modelFit, modelScale, type ModelCraft } from './spacecraftModel';
+import { antennaQuaternion, applySelfGlow, createCraftModels, createModelCache, HUYGENS_SEPARATION_JD, isModelVisible, MODEL_FIT_MIN, MODEL_GLOW, MODEL_SPECS, modelFit, modelScale, wingQuaternion, type ModelCraft } from './spacecraftModel';
 
 const DATA = new URL('../../public/data/spacecraft/', import.meta.url);
 const read = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, DATA), 'utf8')) as T;
@@ -329,7 +329,7 @@ describe('Huygens', () => {
 });
 
 /** Größter Abstand eines Vertex vom Modellursprung, direkt aus der GLB (Meshopt-Daten dekodiert, Knoten angewandt) */
-async function glbReach(file: string): Promise<number> {
+async function glbReach(file: string, wingTurn?: THREE.Quaternion): Promise<number> {
   await MeshoptDecoder.ready;
   const data = readFileSync(`public/models/${file}.glb`);
   const jsonLength = data.readUInt32LE(12);
@@ -348,6 +348,7 @@ async function glbReach(file: string): Promise<number> {
     const node = json.nodes[index];
     const local = new THREE.Matrix4().compose(new THREE.Vector3(...(node.translation ?? [0, 0, 0])), new THREE.Quaternion(...(node.rotation ?? [0, 0, 0, 1])), new THREE.Vector3(...(node.scale ?? [1, 1, 1])));
     if (node.matrix) local.fromArray(node.matrix);
+    if (wingTurn && node.name?.startsWith('solar_')) local.compose(new THREE.Vector3(...node.translation), wingTurn, new THREE.Vector3(1, 1, 1));
     const world = parent.clone().multiply(local);
     for (const prim of node.mesh === undefined ? [] : json.meshes[node.mesh].primitives) {
       const acc = json.accessors[prim.attributes.POSITION];
@@ -374,7 +375,7 @@ describe('Satellitenmodelle (M14.7)', () => {
     const { file, reachM, referenceM } = MODEL_SPECS[id];
     const reach = await glbReach(file);
     expect(reach).toBeLessThanOrEqual(reachM);
-    expect(reach).toBeGreaterThan(0.98 * reachM);
+    expect(reach).toBeGreaterThan(0.95 * reachM);
     expect(referenceM).toBe(reachM);
     for (const cfg of [COMPRESSED, REAL]) {
       const radius = satelliteFocusRadius(record(id), cfg);
@@ -409,6 +410,33 @@ describe('Satellitenmodelle (M14.7)', () => {
       }
     }
   });
+
+  it.each([['komprimiert', COMPRESSED], ['real', REAL]] as const)('ISS: Segel zur Sonne, Unterseite bleibt zur Erde (%s)', async (_, cfg) => {
+    const wing = Object.assign(new THREE.Object3D(), { name: 'solar_0' });
+    const models = createCraftModels(() => Promise.resolve(new THREE.Group().add(wing)));
+    const c = craft('iss');
+    models.focus(c);
+    await flush();
+    const r = satelliteFocusRadius(record('iss'), cfg);
+    for (const [x, y, z] of [[3, 0.5, -4], [-2, -1, 0.1], [0.01, 5, 0.01]]) {
+      c.root.position.set(x, y, z);
+      const earthPos = c.root.position.clone().add(new THREE.Vector3(0.01, -0.02, 0.005));
+      models.update(c.root.position.clone().add(new THREE.Vector3(0, 0, 6 * r)), r, earthPos, jd);
+      const model = c.root.children[1];
+      const normal = new THREE.Vector3(1, 0, 0).applyQuaternion(wing.quaternion).applyQuaternion(model.quaternion);
+      expect(normal.dot(c.root.position.clone().negate().normalize())).toBeGreaterThan(1 - 1e-9);
+      expect(Math.cos(antennaError('iss', model.quaternion, earthPos.clone().sub(c.root.position)))).toBeGreaterThan(1 - 1e-9);
+    }
+  });
+
+  it('ISS: vier Flügel im Modell, auch gedreht innerhalb des Fokusradius', async () => {
+    let worst = 0;
+    for (let i = 0; i < 200; i++) {
+      const toSun = new THREE.Vector3(Math.sin(i), Math.sin(2.3 * i), Math.sin(3.7 * i)).normalize();
+      worst = Math.max(worst, await glbReach('iss', wingQuaternion(toSun, new THREE.Quaternion())));
+    }
+    expect(worst).toBeLessThanOrEqual(MODEL_SPECS.iss.reachM);
+  }, 30_000);
 
   it('schnelle Zeit: Modell aus, der Punkt bleibt, wie die Szene ihn gesetzt hat', async () => {
     const models = createCraftModels(() => Promise.resolve(new THREE.Group()));

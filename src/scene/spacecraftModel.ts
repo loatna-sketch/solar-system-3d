@@ -17,6 +17,8 @@ export interface ModelSpec {
   visibleRadii?: number;
   /** Label-Höhe in Fokusradien; Standard `MODEL_LABEL_RADII` */
   labelRadii?: number;
+  /** ISS: Knoten `solar_*` werden um Truss (Z) und Mast (Y) der Sonne nachgeführt, Segelnormale in Ruhe +X */
+  sunWings?: boolean;
 }
 
 const Y = [0, 1, 0] as const;
@@ -43,7 +45,8 @@ export const MODEL_SPECS: Readonly<Record<string, ModelSpec>> = {
   // M14.7, per Render geprüft (ADR 0011): warme Seite des Schilds bzw. Heck (Paneelfläche) zur Sonne, ISS-Unterseite (+X) zur Erde
   jwst: satellite('jwst', [0, -1, 0], [0, 0, -1], 11.6, { pointTo: 'sun' }),
   hubble: satellite('hubble', [0, -1, 0], Z, 340.5, { pointTo: 'sun', visibleRadii: ORBITER_VISIBLE_RADII }),
-  iss: satellite('iss', [1, 0, 0], Y, 27.3, { visibleRadii: ORBITER_VISIBLE_RADII }),
+  // Reichweite 28: in Ruhe 27,3, mit gedrehten Flügeln etwas mehr
+  iss: satellite('iss', [1, 0, 0], Y, 28, { visibleRadii: ORBITER_VISIBLE_RADII, sunWings: true }),
 };
 
 /** 4 Modelleinheiten (m) entsprechen dem Pseudo-Radius der Sonde */
@@ -94,6 +97,17 @@ export function antennaQuaternion(
   basis(to);
   // erst Modellbasis zurückdrehen (orthonormal: Inverse = Transponierte), dann in die Zielbasis
   return out.setFromRotationMatrix(to.multiply(from.transpose()));
+}
+
+const wingEuler = new THREE.Euler();
+
+/**
+ * Drehung eines Solarflügels, die seine Normale (+X) auf `toSun` (Modellachsen, Länge 1) legt: erst um den Mast (Y),
+ * dann um den Truss (Z), wie die Alpha- und Beta-Gelenke der ISS.
+ */
+export function wingQuaternion(toSun: THREE.Vector3, out: THREE.Quaternion): THREE.Quaternion {
+  const beta = Math.asin(THREE.MathUtils.clamp(-toSun.z, -1, 1));
+  return out.setFromEuler(wingEuler.set(0, beta, Math.atan2(toSun.y, toSun.x), 'ZYX'));
 }
 
 /**
@@ -183,6 +197,10 @@ export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels
   let model: THREE.Object3D | null = null;
   /** Huygens-Knoten von `model` (nur Cassini) */
   let huygens: THREE.Object3D[] = [];
+  /** Solarflügel von `model` (nur ISS) */
+  let wings: THREE.Object3D[] = [];
+  const toSun = new THREE.Vector3();
+  const inverse = new THREE.Quaternion();
   const toTarget = new THREE.Vector3();
 
   const showMarker = (craft: ModelCraft, show: boolean): void => {
@@ -206,8 +224,10 @@ export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels
         model = loaded;
         model.visible = false; // bis zum nächsten update()
         huygens = [];
+        wings = [];
         model.traverse((node) => {
           if (node.name.startsWith('huygens_')) huygens.push(node);
+          if (MODEL_SPECS[craft.id].sunWings && node.name.startsWith('solar_')) wings.push(node);
         });
         craft.root.add(model);
       });
@@ -231,6 +251,11 @@ export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels
       if (pointTo === 'sun') toTarget.copy(current.root.position).negate();
       else toTarget.subVectors(earth, current.root.position);
       antennaQuaternion(antenna, rollRef, toTarget, model.quaternion);
+      if (wings.length) {
+        // Sonne (Ursprung) in Modellachsen
+        toSun.copy(current.root.position).negate().normalize().applyQuaternion(inverse.copy(model.quaternion).invert());
+        for (const wing of wings) wingQuaternion(toSun, wing.quaternion);
+      }
       for (const node of huygens) node.visible = jd < HUYGENS_SEPARATION_JD;
       current.label.position.y = labelRadii * radius * fit;
     },
