@@ -51,4 +51,10 @@ describe('statische Körper-Seiten (ADR 0012)', () => {
     expect(page('moon')).toContain('Der Mond ist der Mond der');
     expect(page('iss')).toContain('Die ISS umkreist');
   });
+
+  it('kein Sterntag aus der Platzhalter-Rotation ungebundener Monde', () => {
+    for (const id of ['himalia', 'hyperion', 'phoebe', 'nereid', 'nix', 'hydra', 'dysnomia']) expect(page(id)).not.toContain('Sterntag');
+    expect(page('mimas')).toContain('Sterntag');
+    expect(page('mimas')).toContain('Inklination i (zur Ekliptik)');
+  });
 });

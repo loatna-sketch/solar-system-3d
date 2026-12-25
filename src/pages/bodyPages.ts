@@ -53,6 +53,7 @@ const named = (id: string, html: string, start = false): string => {
 const spell = (value: string): string => value.replace(/ d\b/, ' Tage').replace(/ a\b/, ' Jahre').replace(/ h\b/, ' Stunden');
 
 const allBodies: BodyData[] = [...bodies, ...comets.map(cometToBody)];
+const HORIZONS_SOURCE = 'Bahndaten: JPL Horizons (ssd.jpl.nasa.gov).';
 const BODY_SOURCE = 'Bahnen: JPL (Approximate Positions of the Planets bzw. Horizons); Radius und Rotation: JPL und IAU.';
 
 function intro(body: BodyData, parent: BodyData | undefined): string {
@@ -68,7 +69,12 @@ function intro(body: BodyData, parent: BodyData | undefined): string {
 function bodyEntry(body: BodyData): Entry {
   const parent = bodies.find((b) => b.id === body.parent);
   // ohne Positionen und Zeit liefert das Panel genau die zeitunabhängigen Zeilen
-  const rows = infoRows(body, new Map(), allBodies);
+  // Ungebundene Monde haben in bodies.json nur eine Platzhalter-Rotation (Rate = mittlere Bewegung, ADR 0003): kein Sterntag.
+  // Die Mond-Inklinationen gelten zur Ekliptik, nicht wie üblich zum Äquator des Planeten.
+  const placeholderSpin = body.type === 'moon' && !body.synchronous;
+  const rows = infoRows(body, new Map(), allBodies)
+    .filter((r) => !(placeholderSpin && r.key === 'day'))
+    .map((r) => (parent && r.key === 'i' ? { ...r, label: `${r.label} (zur Ekliptik)` } : r));
   const value = (key: string) => rows.find((r) => r.key === key)?.value;
   const sentences = [intro(body, parent)];
   sentences.push(body.comet ? `Der Kern hat einen Radius von ${value('radius')!.replace('≈', 'etwa')}.` : `Der mittlere Radius beträgt ${value('radius')}.`);
@@ -112,7 +118,7 @@ function craftEntry(craft: SpacecraftIndexEntry): Entry {
   });
   const sentences = [`${escapeHtml(craft.name)} ist eine Raumsonde, gestartet am ${start}.`];
   if (encounters.length) {
-    sentences.push(`Die Simulation zeigt ihre Begegnungen mit ${list([...new Set(encounters.map((e) => link(e.body)))])}.`);
+    sentences.push(`Die Simulation zeigt ihre ${encounters.length === 1 ? 'Begegnung' : 'Begegnungen'} mit ${list([...new Set(encounters.map((e) => link(e.body)))])}.`);
   }
   sentences.push('Die Bahn stammt aus Daten von JPL Horizons; Entfernung, Lichtlaufzeit und Geschwindigkeit zeigt die Simulation für den gewählten Zeitpunkt.');
   return {
@@ -121,7 +127,7 @@ function craftEntry(craft: SpacecraftIndexEntry): Entry {
     kind: 'Raumsonde',
     sentences,
     rows: [...rows, ...encounters.map((e, i) => ({ key: `encounter${i}`, label: 'Begegnung', value: e.label }))],
-    source: `${craftIndex.source}.`,
+    source: HORIZONS_SOURCE,
   };
 }
 
@@ -140,11 +146,11 @@ function satelliteEntry(entry: SatelliteEntry): Entry {
     sentences.push(`Ein Umlauf dauert ${spell(value('period')!)}.`);
     sentences.push('Die Simulation nutzt eine mittlere Bahn von 2025/26, der Ort ist nur ungefähr.');
   } else {
-    sentences.push(`Der Einsatzort ist der Lagrange-Punkt L2 des Systems Sonne–${earth}.`);
+    sentences.push(`Der Einsatzort ${value('operation') ? 'war' : 'ist'} der Lagrange-Punkt L2 des Systems Sonne–${earth}.`);
     if (value('operation')) sentences.push(`${subject} war ${value('operation')} in Betrieb und ist abgeschaltet.`);
     else sentences.push('Entfernung und Lichtlaufzeit zeigt die Simulation für den gewählten Zeitpunkt.');
   }
-  return { id: sat.id, name: sat.name, kind: rows[0]!.value, sentences, rows, source: `${satelliteIndex.source}.` };
+  return { id: sat.id, name: sat.name, kind: rows[0]!.value, sentences, rows, source: HORIZONS_SOURCE };
 }
 
 /** Sätze ohne Markup, so viele ganze wie in die Meta-Description passen */
