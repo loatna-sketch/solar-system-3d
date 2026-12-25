@@ -211,6 +211,8 @@ describe('Nahfokus auf Erdorbiter (M14.5)', () => {
       for (const sat of [iss, hubble]) {
         const earth = new THREE.Object3D();
         earth.position.set(8, 0, 1);
+        const r = sceneRadius(EARTH_RADIUS_KM, cfg);
+        const center: FocusTarget = { id: 'earth', object: earth, radius: r };
         const marker = new THREE.Object3D();
         const at = (t: number) => marker.position.set(...sceneEarthOffset(satellitePosition(sat, t)!, cfg)).add(earth.position);
         const period = orbitPeriodDays(sat);
@@ -218,10 +220,9 @@ describe('Nahfokus auf Erdorbiter (M14.5)', () => {
         camera.position.set(8, 5, 1);
         const target = new THREE.Vector3();
         const controller = new CameraController(camera, target, 45);
-        const focus: FocusTarget = { id: sat.id, object: marker, radius: satelliteFocusRadius(sat, cfg), center: earth };
+        const focus: FocusTarget = { id: sat.id, object: marker, radius: satelliteFocusRadius(sat, cfg), center };
         const radial = () => marker.position.clone().sub(earth.position);
         const tilt = () => camera.position.clone().sub(marker.position).angleTo(radial());
-        const r = sceneRadius(EARTH_RADIUS_KM, cfg);
         at(jd);
         controller.focus(focus);
         for (let i = 1; i <= 60; i++) {
@@ -230,6 +231,8 @@ describe('Nahfokus auf Erdorbiter (M14.5)', () => {
         }
         expect(controller.mode).toBe('following');
         expect(tilt()).toBeLessThan(1e-6);
+        // Die ganze Erdkugel passt ins Bild
+        expect(Math.asin(r / camera.position.distanceTo(earth.position))).toBeLessThan((camera.fov / 2) * (Math.PI / 180));
         for (let i = 1; i <= 40; i++) {
           at(jd + (period * i) / 40);
           controller.update(1 / 60);

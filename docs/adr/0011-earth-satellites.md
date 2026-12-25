@@ -142,8 +142,8 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
 ### Nahfokus (M14.5)
 - **Fokusradius** = min(`sceneRadius(1000 km)`, ½ · Szenenhöhe des Perigäums über der Erdkugel). Komprimiert: ISS 0,0054 Einheiten, L2 unverändert 0,158. Zoomgrenze (1,5 ×) und Flugabstand (6 ×) wie bisher.
 - **Anflug (User-Entscheidung 2026-12-25, Gefühls-Card):** Erdorbiter tragen `FocusTarget.center` = Erde. Die Kamera fliegt senkrecht darüber an und dreht sich im Follow mit der Senkrechten Erde → Satellit
-  (Kamera und Target um den Satelliten), man sieht also, worüber er gerade fliegt. Ziehen und Zoomen bleiben relativ zur Senkrechten. Die Kamera steht R + 4 h von der Erdmitte entfernt. L2 unverändert.
-  Grenze: Auf der Nachtseite ist die Erde dunkel.
+  (Kamera und Target um den Satelliten), man sieht also, worüber er gerade fliegt. Ziehen und Zoomen bleiben relativ zur Senkrechten. Die Kamera steht `fitDistance(R)` (≈ 2,5 R bei Querformat) von der Erdmitte entfernt, die ganze Erdkugel ist im Bild. Solange ein Erdorbiter fokussiert ist, steigt das Ambient-Licht von 0,06 auf 0,4 (Nachtseite erkennbar). L2 unverändert.
+  Für M14.7: Bei diesem Startabstand ist ein Modell mit Reichweite = Fokusradius nur wenige Pixel groß; Größe oder Zoom dort entscheiden.
 - Dreht der User die Kamera in oder hinter die Erde, greift das Ausblenden aus M12.5 (`updateCraftFade` gilt auch für Satelliten).
 - **Stufe „1 Minute/s“** (`minute`, 1/1440 d/s) zwischen `realtime` und `hour` in `SPEEDS`; ein ISS-Umlauf dauert dann 93 s.
 - **Bremsen:** Bei Auswahl durch den User (Liste, Suche, Klick) gilt die schnellste Stufe mit ≤ 0,1 Umläufen/s, aber nie schneller als die aktuelle: ISS und Hubble „1 Minute/s“, Chandra „1 Stunde/s“, TESS „1 Tag/s“. Richtung und Pause bleiben.

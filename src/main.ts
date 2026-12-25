@@ -97,6 +97,9 @@ const MAX_ZOOM_FACTOR = 4;
  */
 const CAMERA_NEAR = 1e-7;
 const CAMERA_FAR = 1e4;
+const AMBIENT = 0.06;
+/** Im Fokus eines Erdorbiters (M14.5): Die Nachtseite bleibt erkennbar, man sieht, worüber er fliegt */
+const AMBIENT_ORBITER = 0.4;
 
 const container = document.getElementById('app')!;
 
@@ -128,7 +131,8 @@ controls.enableDamping = true;
 
 // Sonne als einzige Lichtquelle; decay 0, damit äußere Planeten im komprimierten Maßstab sichtbar bleiben
 scene.add(new THREE.PointLight(0xffffff, 3, 0, 0));
-scene.add(new THREE.AmbientLight(0xffffff, 0.06));
+const ambient = new THREE.AmbientLight(0xffffff, AMBIENT);
+scene.add(ambient);
 
 /** Gewähltes Exosystem (`?system=`, ADR 0006); `null` = Sonnensystem. Ein Wechsel lädt die Seite neu */
 const exo = systemFromSearch(window.location.search, exoSystems);
@@ -715,8 +719,8 @@ if (!exo) void loadSatellites().then((data) => {
     const others: Sphere[] = [...focusTargets.values()].map(occluder);
     addLabelEntry({ root: obj.root, label: obj.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: obj.id, type: 'satellite', radiusKm: 0 }, craft: obj });
     satelliteRecords.set(obj.id, sat);
-    // Erdorbiter: Blick senkrecht von oben, die Kamera dreht mit (M14.5)
-    markerTargets.set(obj.id, { id: obj.id, object: obj.root, radius: 0, center: sat.source === 'elements' ? focusTargets.get('earth')!.object : undefined });
+    // Erdorbiter: Blick senkrecht von oben auf die ganze Erde, die Kamera dreht mit (M14.5)
+    markerTargets.set(obj.id, { id: obj.id, object: obj.root, radius: 0, center: sat.source === 'elements' ? focusTargets.get('earth')! : undefined });
   });
   applyRadii();
   bodyList.setSatellites([...satelliteRecords.values()]);
@@ -1082,12 +1086,14 @@ const sandboxControls = createSandboxControls(
  */
 function applyScale(): void {
   const focused = cameraController.focused;
-  const oldRadius = focused?.radius ?? 1;
+  // Erdorbiter: Der Ausschnitt hängt an der Erdkugel, nicht am Fokusradius
+  const framed = focused?.center ?? focused;
+  const oldRadius = framed?.radius ?? 1;
   scaleCfg = blendScale(scales.compressed, scales.real, transitionValue(scaleTransition));
   applyRadii();
   rebuildOrbitLines();
   if (habitable) updateHabitableZone(habitable.mesh, habitable.inner, habitable.outer, scaleCfg);
-  cameraController.rescale(overviewRadius, focused ? focused.radius / oldRadius : 1);
+  cameraController.rescale(overviewRadius, framed ? framed.radius / oldRadius : 1);
 }
 
 /** Adaptive Qualität (ADR 0004, M7.8): nur abwärts, keine UI; Stufe in console.info */
@@ -1288,6 +1294,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   else updateInfoPanel();
   updateMoons();
   updateCraftModel();
+  ambient.intensity = focused?.center ? AMBIENT_ORBITER : AMBIENT;
   updateCraftFade();
   updateLabelVisibility();
   postProcessing.render();
