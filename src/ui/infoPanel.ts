@@ -8,6 +8,7 @@ import { equilibriumTempK, insolationEarth, planetType, resolvePlanets, starLumi
 import { dateToJd, jdToDate } from '../sim/time';
 import { TAIL_MAX_AU, tailLengthAu } from '../sim/comet';
 import { el } from './dom';
+import { MODEL_SPECS } from '../scene/spacecraftModel';
 import { orbitPeriodDays, satellitePosition, type ElementSatellite, type Satellite } from '../sim/satellites';
 import { C_KM_S } from '../sim/spacecraft';
 import { formatFactor } from './format';
@@ -94,6 +95,8 @@ export function satelliteInfo(sat: Satellite, jd: number, earthAu: Vec3): Satell
   };
 }
 
+const MODEL_ROW: InfoRow = { key: 'model', label: '3D-Modell', value: 'NASA (nicht maßstäblich)' };
+
 /** Zeilen eines Erdorbiters; die Höhe ist bei exzentrischen Bahnen eine Spanne */
 function orbiterRows(s: SatelliteInfo, o: NonNullable<SatelliteInfo['orbit']>): InfoRow[] {
   const low = formatSig(o.perigeeKm);
@@ -108,9 +111,10 @@ function orbiterRows(s: SatelliteInfo, o: NonNullable<SatelliteInfo['orbit']>): 
   ];
 }
 
-/** Zeilen eines Satelliten: Erdorbiter siehe `orbiterRows`, sonst L2-Teleskop (Gaia ist seit dem Ende der Daten abgeschaltet) */
+/** Zeilen eines Satelliten: Erdorbiter siehe `orbiterRows`, sonst L2-Teleskop (Gaia ist seit dem Ende der Daten abgeschaltet); mit 3D-Modell der Hinweis (M14.7) */
 export function satelliteRows(s: SatelliteInfo): InfoRow[] {
-  if (s.orbit) return orbiterRows(s, s.orbit);
+  const model = MODEL_SPECS[s.id] ? [MODEL_ROW] : [];
+  if (s.orbit) return [...orbiterRows(s, s.orbit), ...model];
   const rows: InfoRow[] = [
     { key: 'type', label: 'Typ', value: 'Weltraumteleskop' },
     { key: 'start', label: 'Start', value: formatDate(s.launchJd) },
@@ -120,7 +124,7 @@ export function satelliteRows(s: SatelliteInfo): InfoRow[] {
     { key: 'sun', label: 'Entfernung Sonne', value: formatDistance(s.sunAu) },
   ];
   if (s.id === 'gaia') rows.push({ key: 'operation', label: 'Betrieb', value: `bis ${formatDate(s.endJd)}` });
-  return rows;
+  return [...rows, ...model];
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -140,7 +144,7 @@ export function craftRows(c: CraftInfo): InfoRow[] {
     { key: 'earth', label: 'Entfernung Erde', value: formatDistance(c.earthAu) },
     { key: 'light', label: 'Lichtlaufzeit', value: `${formatSig(c.lightHours)} h` },
     { key: 'speed', label: 'Geschwindigkeit', value: `${formatSig(c.speedKmS)} km/s` },
-    { key: 'model', label: '3D-Modell', value: 'NASA (nicht maßstäblich)' },
+    MODEL_ROW,
   ];
 }
 

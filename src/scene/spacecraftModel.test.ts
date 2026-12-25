@@ -1,16 +1,22 @@
 import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { bodies } from '../data/bodies';
-import { COMPRESSED, REAL, sceneRadius, toScene } from '../scale';
+import { COMPRESSED, EARTH_RADIUS_KM, REAL, sceneEarthDistance, sceneRadius, toScene } from '../scale';
+import type { ElementSatellite, TrackSatellite } from '../sim/satellites';
+import { fitDistance } from './cameraMath';
+import { satelliteFocusRadius } from './satellites';
 import { heliocentricPositions } from '../sim/system';
 import { trackCoverage, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
 import { CRAFT_FOCUS_RADIUS_KM, markerScenePosition } from './spacecraft';
-import { antennaQuaternion, applySelfGlow, createCraftModels, createModelCache, HUYGENS_SEPARATION_JD, isModelVisible, MODEL_FIT_MIN, MODEL_GLOW, MODEL_SPECS, modelFit, modelScale, type ModelCraft } from './spacecraftModel';
+import { antennaQuaternion, applySelfGlow, createCraftModels, createModelCache, HUYGENS_SEPARATION_JD, isModelVisible, ISS_GLOW, MODEL_FIT_MIN, MODEL_GLOW, MODEL_SPECS, modelFit, modelScale, wingQuaternion, type ModelCraft } from './spacecraftModel';
 
 const DATA = new URL('../../public/data/spacecraft/', import.meta.url);
 const read = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, DATA), 'utf8')) as T;
 const index = read<{ spacecraft: { id: string; encounters: { body: string; closestJd: number; arrivalJd: number }[] }[] }>('index.json');
+
+const readSatellites = <T>(name: string): T => JSON.parse(readFileSync(`public/data/satellites/${name}`, 'utf8')) as T;
 
 const craft = (id: string): ModelCraft => {
   const root = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial());
@@ -48,6 +54,9 @@ describe('modelScale', () => {
   it('k = 1 ohne Begegnung: 4 m = Pseudo-Radius', () => {
     expect(modelFit(R, 11.5)).toBe(1);
     expect(modelScale(R, modelFit(R, 11.5))).toBeCloseTo(R / 4, 12);
+  });
+  it('k rechnet mit der Bezugslänge des Modells', () => {
+    expect(modelFit(R, 340.5, R, 340.5)).toBeCloseTo(0.9, 12);
   });
   it('k bleibt zwischen 0,01 und 1', () => {
     expect(modelFit(R, 11.5, 1e9)).toBe(1);
@@ -316,5 +325,147 @@ describe('Huygens', () => {
     expect(visibleAt(HUYGENS_SEPARATION_JD - 1)).toEqual([true, true, true]);
     expect(visibleAt(HUYGENS_SEPARATION_JD + 1)).toEqual([false, false, true]);
     expect(visibleAt(HUYGENS_SEPARATION_JD - 1)).toEqual([true, true, true]);
+  });
+});
+
+/** Größter Abstand eines Vertex vom Modellursprung, direkt aus der GLB (Meshopt-Daten dekodiert, Knoten angewandt) */
+async function glbReach(file: string, wingTurn?: THREE.Quaternion): Promise<number> {
+  await MeshoptDecoder.ready;
+  const data = readFileSync(`public/models/${file}.glb`);
+  const jsonLength = data.readUInt32LE(12);
+  const json = JSON.parse(data.toString('utf8', 20, 20 + jsonLength));
+  const bin = data.subarray(20 + jsonLength + 8);
+  const views = json.bufferViews.map((view: { byteOffset?: number; byteLength: number; extensions?: Record<string, { byteOffset?: number; byteLength: number; byteStride: number; count: number; mode: string; filter?: string }> }) => {
+    const ext = view.extensions?.EXT_meshopt_compression;
+    if (!ext) return { bytes: bin.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength), stride: 0 };
+    const bytes = new Uint8Array(ext.count * ext.byteStride);
+    MeshoptDecoder.decodeGltfBuffer(bytes, ext.count, ext.byteStride, bin.subarray(ext.byteOffset ?? 0, (ext.byteOffset ?? 0) + ext.byteLength), ext.mode, ext.filter);
+    return { bytes: Buffer.from(bytes.buffer), stride: ext.byteStride };
+  });
+  let reach = 0;
+  const v = new THREE.Vector3();
+  const visit = (index: number, parent: THREE.Matrix4) => {
+    const node = json.nodes[index];
+    const local = new THREE.Matrix4().compose(new THREE.Vector3(...(node.translation ?? [0, 0, 0])), new THREE.Quaternion(...(node.rotation ?? [0, 0, 0, 1])), new THREE.Vector3(...(node.scale ?? [1, 1, 1])));
+    if (node.matrix) local.fromArray(node.matrix);
+    if (wingTurn && node.name?.startsWith('solar_')) local.compose(new THREE.Vector3(...node.translation), wingTurn, new THREE.Vector3(1, 1, 1));
+    const world = parent.clone().multiply(local);
+    for (const prim of node.mesh === undefined ? [] : json.meshes[node.mesh].primitives) {
+      const acc = json.accessors[prim.attributes.POSITION];
+      const { bytes, stride } = views[acc.bufferView];
+      expect([acc.componentType, acc.normalized]).toEqual([5122, true]);
+      for (let i = 0; i < acc.count; i++) {
+        const at = (acc.byteOffset ?? 0) + i * (stride || 8);
+        v.set(...([0, 2, 4].map((o) => Math.max(bytes.readInt16LE(at + o) / 32767, -1)) as [number, number, number]));
+        reach = Math.max(reach, v.applyMatrix4(world).length());
+      }
+    }
+    for (const child of node.children ?? []) visit(child, world);
+  };
+  for (const root of json.scenes[json.scene ?? 0].nodes) visit(root, new THREE.Matrix4());
+  return reach;
+}
+
+describe('Satellitenmodelle (M14.7)', () => {
+  const satellites = readSatellites<{ satellites: (ElementSatellite | TrackSatellite)[] }>('index.json').satellites;
+  const ids = ['jwst', 'hubble', 'iss'];
+  const record = (id: string) => satellites.find((s) => s.id === id)!;
+
+  it.each(ids)('%s: reachM deckt das Modell knapp ab, es füllt höchstens den Fokusradius', async (id) => {
+    const { file, reachM, referenceM } = MODEL_SPECS[id];
+    const reach = await glbReach(file);
+    expect(reach).toBeLessThanOrEqual(reachM);
+    expect(reach).toBeGreaterThan(0.95 * reachM);
+    expect(referenceM).toBe(reachM);
+    for (const cfg of [COMPRESSED, REAL]) {
+      const radius = satelliteFocusRadius(record(id), cfg);
+      expect(reach * modelScale(radius, modelFit(radius, reachM), referenceM)).toBeLessThanOrEqual(radius);
+    }
+  });
+
+  it.each([['komprimiert', COMPRESSED], ['real', REAL]] as const)('Achse zeigt zur Erde bzw. Sonne (%s)', async (_, cfg) => {
+    for (const id of ids) {
+      const models = createCraftModels(() => Promise.resolve(new THREE.Group()));
+      const c = craft(id);
+      models.focus(c);
+      await flush();
+      const earthPos = new THREE.Vector3(3, 0.5, -4);
+      c.root.position.set(3.02, 0.51, -4.01);
+      const r = satelliteFocusRadius(record(id), cfg);
+      models.update(c.root.position.clone().add(new THREE.Vector3(0, 0, 6 * r)), r, earthPos, jd);
+      const to = id === 'iss' ? earthPos.clone().sub(c.root.position) : c.root.position.clone().negate();
+      expect(Math.cos(antennaError(id, c.root.children[1].quaternion, to)), id).toBeGreaterThan(1 - 1e-9);
+    }
+  });
+
+  it.each([['komprimiert', COMPRESSED], ['real', REAL]] as const)('Erdorbiter: vom Startabstand aus sichtbar, auch hochkant (%s)', (_, cfg) => {
+    for (const id of ['iss', 'hubble']) {
+      const sat = record(id) as ElementSatellite;
+      const r = satelliteFocusRadius(sat, cfg);
+      const earthRadius = sceneRadius(EARTH_RADIUS_KM, cfg);
+      for (const aspect of [16 / 9, 390 / 844]) {
+        const height = sceneEarthDistance(sat.elements.a[0], cfg);
+        const distance = fitDistance(earthRadius, 50, aspect) - height;
+        expect(isModelVisible(distance, r, MODEL_SPECS[id].visibleRadii), `${id} ${aspect}`).toBe(true);
+      }
+    }
+  });
+
+  it.each([['komprimiert', COMPRESSED], ['real', REAL]] as const)('ISS: Segel zur Sonne, Unterseite bleibt zur Erde (%s)', async (_, cfg) => {
+    const wing = Object.assign(new THREE.Object3D(), { name: 'solar_0' });
+    const models = createCraftModels(() => Promise.resolve(new THREE.Group().add(wing)));
+    const c = craft('iss');
+    models.focus(c);
+    await flush();
+    const r = satelliteFocusRadius(record('iss'), cfg);
+    for (const [x, y, z] of [[3, 0.5, -4], [-2, -1, 0.1], [0.01, 5, 0.01]]) {
+      c.root.position.set(x, y, z);
+      const earthPos = c.root.position.clone().add(new THREE.Vector3(0.01, -0.02, 0.005));
+      models.update(c.root.position.clone().add(new THREE.Vector3(0, 0, 6 * r)), r, earthPos, jd);
+      const model = c.root.children[1];
+      const normal = new THREE.Vector3(1, 0, 0).applyQuaternion(wing.quaternion).applyQuaternion(model.quaternion);
+      expect(normal.dot(c.root.position.clone().negate().normalize())).toBeGreaterThan(1 - 1e-9);
+      expect(Math.cos(antennaError('iss', model.quaternion, earthPos.clone().sub(c.root.position)))).toBeGreaterThan(1 - 1e-9);
+    }
+  });
+
+  it('ISS: vier Flügel im Modell, auch gedreht innerhalb des Fokusradius', async () => {
+    let worst = 0;
+    for (let i = 0; i < 200; i++) {
+      const toSun = new THREE.Vector3(Math.sin(i), Math.sin(2.3 * i), Math.sin(3.7 * i)).normalize();
+      worst = Math.max(worst, await glbReach('iss', wingQuaternion(toSun, new THREE.Quaternion())));
+    }
+    expect(worst).toBeLessThanOrEqual(MODEL_SPECS.iss.reachM);
+  }, 30_000);
+
+  it('nur die ISS leuchtet stärker (Nachtseite), auch beim ersten Laden', async () => {
+    for (const [id, glow] of [['iss', ISS_GLOW], ['hubble', MODEL_GLOW], ['jwst', MODEL_GLOW]] as const) {
+      const material = new THREE.MeshStandardMaterial();
+      const models = createCraftModels(() => Promise.resolve(new THREE.Group().add(new THREE.Mesh(new THREE.BufferGeometry(), material))));
+      models.focus(craft(id));
+      await flush();
+      expect(material.emissiveIntensity, id).toBe(glow);
+    }
+  });
+
+  it('schnelle Zeit: Modell aus, der Punkt bleibt, wie die Szene ihn gesetzt hat', async () => {
+    const models = createCraftModels(() => Promise.resolve(new THREE.Group()));
+    const c = craft('iss');
+    models.focus(c);
+    await flush();
+    models.update(near, R, earth, jd);
+    (c.root.material as THREE.Material).visible = false; // so setzt es die Satellitenszene
+    models.update(near, R, earth, jd, undefined, true);
+    expect(c.root.children[1].visible).toBe(false);
+    expect(c.label.position.y).toBe(0);
+    expect(markerShown(c)).toBe(false);
+  });
+
+  it('die sieben Sonden bleiben unverändert: 4 m = Pseudo-Radius, 60 R, Antenne zur Erde', () => {
+    for (const { id } of index.spacecraft) {
+      const { referenceM, pointTo, visibleRadii } = MODEL_SPECS[id];
+      expect([referenceM, pointTo, visibleRadii], id).toEqual([undefined, undefined, undefined]);
+    }
+    expect(index.spacecraft.map(({ id }) => MODEL_SPECS[id].reachM)).toEqual([15.5, 15.5, 6.8, 6.8, 1.9, 11.2, 11.5]);
   });
 });

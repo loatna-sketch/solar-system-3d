@@ -232,11 +232,15 @@ describe('Info-Zeilen eines L2-Teleskops (M14.3)', () => {
   });
   it('Typ, Start, Ort, km statt AU; Betrieb nur bei Gaia', () => {
     const rows = satelliteRows(info('jwst', 2461400)!);
-    expect(rows.map((r) => r.key)).toEqual(['type', 'start', 'place', 'earth', 'light', 'sun']);
+    expect(rows.map((r) => r.key)).toEqual(['type', 'start', 'place', 'earth', 'light', 'sun', 'model']);
     expect(value(rows, 'start')).toBe('25.12.2021');
     expect(value(rows, 'earth')).toMatch(/ km$/);
     expect(value(satelliteRows(info('gaia', 2460000)!), 'operation')).toBe('bis 27.03.2025');
     expect(value(satelliteRows(info('euclid', 2461000)!), 'start')).toBe('01.07.2023');
+  });
+  it('„3D-Modell“ nur bei Satelliten mit Modell (M14.7)', () => {
+    expect(value(satelliteRows(info('jwst', 2461400)!), 'model')).toBe('NASA (nicht maßstäblich)');
+    expect(value(satelliteRows(info('euclid', 2461000)!), 'model')).toBeUndefined();
   });
   it('außerhalb der Abdeckung: null; Gaia heute springt auf 2025-03-26', () => {
     const gaia = sats.find((s) => s.id === 'gaia')!;
@@ -261,6 +265,7 @@ describe('Info-Zeilen eines Erdorbiters (M14.5)', () => {
     expect(r.period).toBe('1,549 h');
     expect(r.speed).toBe('7,66 km/s');
     expect(r.orbit).toContain('Ort nur ungefähr');
+    expect(r.model).toBe('NASA (nicht maßstäblich)');
     expect(r.earth).toBeUndefined();
   });
 

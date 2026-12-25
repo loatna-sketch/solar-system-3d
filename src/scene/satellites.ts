@@ -37,6 +37,11 @@ export function satelliteFocusRadius(sat: Satellite, cfg: ScaleConfig): number {
   return Math.min(max, (sceneEarthDistance(perigeeAu, cfg) - sceneRadius(EARTH_RADIUS_KM, cfg)) / 2);
 }
 
+/** Erdorbiter schneller als 1 Umlauf/s: Punkt und Modell aus, das Label sitzt am Ring (ADR 0011) */
+export function orbitsTooFast(sat: Satellite, simDaysPerSecond: number): boolean {
+  return sat.source === 'elements' && turnsPerSecond(orbitPeriodDays(sat), simDaysPerSecond) > 1;
+}
+
 export async function loadSatellites(): Promise<Satellite[] | null> {
   try {
     const base = `${import.meta.env.BASE_URL}data/satellites/`;
@@ -227,7 +232,7 @@ function updateItem(item: Item, ctx: SatelliteContext): void {
     updateRing(item, ctx);
     item.ring.position.set(...ctx.earth);
     // Schneller als 1 Umlauf/s: Punkt aus, das Label sitzt am nördlichsten Ringpunkt (ADR 0011)
-    const fast = turnsPerSecond(orbitPeriodDays(item.sat), ctx.simDaysPerSecond) > 1;
+    const fast = orbitsTooFast(item.sat, ctx.simDaysPerSecond);
     marker.visible = !fast;
     if (fast) [offset[0], offset[1], offset[2]] = item.pts[item.top];
   } else if (ctx.tracks) updateTrack(item, ctx);

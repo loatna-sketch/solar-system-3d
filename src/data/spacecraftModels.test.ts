@@ -12,6 +12,9 @@ const SOURCE_TRIANGLES: Record<string, number> = {
   juno: 19496,
 };
 const FILES = Object.keys(SOURCE_TRIANGLES);
+// Satelliten (ADR 0011, M14.7): auf ≤ 60 000 Dreiecke reduziert.
+const SATELLITE_FILES = ['jwst', 'hubble', 'iss'];
+const ALL_FILES = [...FILES, ...SATELLITE_FILES];
 
 interface Gltf {
   extensionsUsed: string[];
@@ -19,6 +22,7 @@ interface Gltf {
   meshes: { primitives: { indices: number }[] }[];
   accessors: { count: number }[];
   materials: { name?: string; pbrMetallicRoughness?: { metallicFactor?: number; roughnessFactor?: number } }[];
+  animations?: unknown[];
   buffers: { uri?: string }[];
   bufferViews: { buffer: number; byteOffset?: number; byteLength: number }[];
   images?: { uri?: string; mimeType: string; bufferView: number }[];
@@ -46,24 +50,32 @@ function webpSize(image: Buffer): [number, number] {
 }
 
 describe('Raumsonden-Modelle', () => {
-  it('genau die fünf Dateien, je ≤ 700 KB, zusammen ≤ 2,5 MB', () => {
-    expect(readdirSync(DIR).sort()).toEqual(FILES.map((f) => `${f}.glb`).sort());
-    const sizes = FILES.map((f) => readGlb(f).size);
-    for (const size of sizes) expect(size).toBeLessThanOrEqual(700_000);
-    expect(sizes.reduce((a, b) => a + b)).toBeLessThanOrEqual(2_500_000);
+  it('genau die acht Dateien, je ≤ 700 KB, Sonden ≤ 2,5 MB, zusammen ≤ 4,5 MB', () => {
+    expect(readdirSync(DIR).sort()).toEqual(ALL_FILES.map((f) => `${f}.glb`).sort());
+    const size = (f: string) => readGlb(f).size;
+    for (const f of ALL_FILES) expect(size(f)).toBeLessThanOrEqual(700_000);
+    expect(FILES.map(size).reduce((a, b) => a + b)).toBeLessThanOrEqual(2_500_000);
+    expect(ALL_FILES.map(size).reduce((a, b) => a + b)).toBeLessThanOrEqual(4_500_000);
+  });
+
+  const triangleCount = (json: Gltf) =>
+    json.meshes.flatMap((mesh) => mesh.primitives).reduce((sum, prim) => sum + json.accessors[prim.indices]!.count / 3, 0);
+
+  it.each(SATELLITE_FILES)('%s: ≤ 60 000 Dreiecke, keine Animation', (file) => {
+    const { json } = readGlb(file);
+    expect(triangleCount(json)).toBeLessThanOrEqual(60_000);
+    expect(json.animations).toBeUndefined();
   });
 
   it.each(FILES)('%s: Dreiecke wie in der Quelle (± 1 %)', (file) => {
     const { json } = readGlb(file);
-    const triangles = json.meshes
-      .flatMap((mesh) => mesh.primitives)
-      .reduce((sum, prim) => sum + json.accessors[prim.indices]!.count / 3, 0);
-    expect(Math.abs(triangles / SOURCE_TRIANGLES[file]! - 1)).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(triangleCount(json) / SOURCE_TRIANGLES[file]! - 1)).toBeLessThanOrEqual(0.01);
   });
 
-  it.each(FILES)('%s: Meshopt und WebP ≤ 1024², kein Draco, keine externen Dateien', (file) => {
+  it.each(ALL_FILES)('%s: Meshopt und WebP ≤ 1024², kein Draco, keine externen Dateien', (file) => {
     const { json, bin } = readGlb(file);
-    expect(json.extensionsUsed).toEqual(expect.arrayContaining(['EXT_meshopt_compression', 'EXT_texture_webp']));
+    expect(json.extensionsUsed).toContain('EXT_meshopt_compression');
+    if (json.images?.length) expect(json.extensionsUsed).toContain('EXT_texture_webp');
     expect(json.extensionsUsed).not.toContain('KHR_draco_mesh_compression');
     for (const buffer of json.buffers) expect(buffer.uri).toBeUndefined();
     for (const image of json.images ?? []) {
@@ -76,7 +88,7 @@ describe('Raumsonden-Modelle', () => {
     }
   });
 
-  it.each(FILES)('%s: Materialgrenzen, ohne Hilfswürfel', (file) => {
+  it.each(ALL_FILES)('%s: Materialgrenzen, ohne Hilfswürfel', (file) => {
     const { json } = readGlb(file);
     for (const material of json.materials) {
       expect(material.name).not.toMatch(/^(clear|transparent)$/);
@@ -86,7 +98,12 @@ describe('Raumsonden-Modelle', () => {
     }
   });
 
-  it.each(FILES)('%s: Huygens-Knoten nur bei Cassini', (file) => {
+  it('iss: vier Solarflügel als eigene Knoten', () => {
+    const wings = readGlb('iss').json.nodes.filter((node) => node.name?.startsWith('solar_'));
+    expect(wings.map((node) => node.name).sort()).toEqual(['solar_0', 'solar_1', 'solar_2', 'solar_3']);
+  });
+
+  it.each(ALL_FILES)('%s: Huygens-Knoten nur bei Cassini', (file) => {
     const huygens = readGlb(file).json.nodes.filter((node) => node.name?.startsWith('huygens_'));
     expect(huygens.map((node) => node.name).sort()).toEqual(file === 'cassini' ? ['huygens_foil', 'huygens_strip'] : []);
     for (const node of huygens) expect(node.mesh).toBeDefined();

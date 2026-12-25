@@ -69,7 +69,7 @@ auf 2048 × 2048 skaliert und als WebP (q 82) gespeichert (`scripts/convert-text
 `src/data/landmarks.json` (keine Textur): Parallaxen der Hipparcos-Neureduktion (van Leeuwen 2007, A&A 474, 653), Plejaden nach Gaia Collaboration 2018 (A&A 616, A10),
 Orionnebel nach Kounkel et al. 2017 (ApJ 834, 142); von Hand kuratiert.
 
-## Raumsonden-Modelle (`public/models/`, NASA)
+## Raumsonden- und Satelliten-Modelle (`public/models/`, NASA)
 
 3D-Modelle von NASA (`assets.science.nasa.gov`). NASA bietet sie als „free to download and use“ an; es gelten die
 NASA Images and Media Usage Guidelines (https://www.nasa.gov/nasa-brand-center/images-and-media/). Keine Billigung dieses Projekts durch NASA.
@@ -82,6 +82,11 @@ VTAD = NASA Visualization Technology Applications and Development.
 | `new-horizons.glb` | https://science.nasa.gov/resource/new-horizons-3d-model/ | NASA/VTAD |
 | `cassini.glb` | https://science.nasa.gov/resource/cassini-3d-model/ | NASA/VTAD |
 | `juno.glb` | https://science.nasa.gov/resource/juno-3d-model/ | NASA/VTAD |
+| `jwst.glb` | `https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/model/james-webb-space-telescope-(b)/James%20Webb%20Space%20Telescope%20(B).glb` | NASA |
+| `hubble.glb` | `https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/model/hubble-space-telescope-(a)/Hubble%20Space%20Telescope%20(A).glb` | NASA |
+| `iss.glb` | `https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/model/international-space-station-(iss)-(b)/International%20Space%20Station%20(ISS)%20(B).glb` | NASA |
 
 Bearbeitet mit `scripts/build-models.mjs`: Hilfswürfel entfernt, Netze verbunden, Meshopt-komprimiert, Texturen als WebP (≤ 1024², Juno 512²),
 Metallic ≤ 0,3 und Roughness ≥ 0,4.
+Satelliten (M14.7, ADR 0011): zentriert, JWST und ISS auf ≤ 60 000 Dreiecke reduziert (Normalen neu gerechnet; ISS-Segel als vier Flügel abgetrennt und eingefärbt),
+Animationen der ISS entfernt, dazu sieben abseits schwebende Scheiben der Quelle.

@@ -1,20 +1,43 @@
-// Raumsonden-Modelle (ADR 0009): beim Fokus laden, als Kind des Markers anzeigen (M12.2), zur Erde ausrichten (M12.3), Eigenleuchten (M12.4).
+// Raumsonden- und Satelliten-Modelle (ADR 0009, 0011): beim Fokus laden, als Kind des Markers anzeigen (M12.2), ausrichten (M12.3), Eigenleuchten (M12.4).
 import * as THREE from 'three';
 
 export interface ModelSpec {
   /** `public/models/<file>.glb` */
   file: string;
-  /** Antennenachse und Rollreferenz im Modell (nicht parallel zueinander) */
+  /** Achse, die zum Ziel `pointTo` zeigt (Raumsonden: Antenne), und Rollreferenz im Modell (nicht parallel zueinander) */
   antenna: readonly [number, number, number];
   rollRef: readonly [number, number, number];
-  /** Größter Abstand eines Vertex vom Modellursprung (Modelleinheit ≈ m) */
+  /** Größter Abstand eines Vertex vom Modellursprung (Modelleinheit; bei den Raumsonden ≈ m) */
   reachM: number;
+  /** Modelleinheiten, die dem Fokusradius entsprechen; Standard `MODEL_REFERENCE_M` */
+  referenceM?: number;
+  /** Ziel der Achse `antenna`; Standard Erde */
+  pointTo?: 'earth' | 'sun';
+  /** Sichtbar bis zu diesem Kameraabstand in Fokusradien; Standard `MODEL_VISIBLE_RADII` */
+  visibleRadii?: number;
+  /** Label-Höhe in Fokusradien; Standard `MODEL_LABEL_RADII` */
+  labelRadii?: number;
+  /** ISS: Knoten `solar_*` werden um Truss (Z) und Mast (Y) der Sonne nachgeführt, Segelnormale in Ruhe +X */
+  sunWings?: boolean;
+  /** Eigenleuchten; Standard `MODEL_GLOW` */
+  glow?: number;
 }
 
 const Y = [0, 1, 0] as const;
 const Z = [0, 0, 1] as const;
 const VOYAGER: ModelSpec = { file: 'voyager', antenna: Y, rollRef: Z, reachM: 15.5 };
 const PIONEER: ModelSpec = { file: 'pioneer', antenna: [0, 0, -1], rollRef: Y, reachM: 6.8 };
+/**
+ * Erdorbiter: Die Kamera startet senkrecht über der ganzen Erde, je nach Format und Maßstab 40–230 Fokusradien entfernt
+ * (M14.5). Das Modell ist dort klein (≈ 8–40 px bei 720 px Höhe), ersetzt aber schon den Punkt; Heranzoomen vergrößert es (M14.7).
+ */
+export const ORBITER_VISIBLE_RADII = 250;
+/** Satelliten füllen den Fokusradius (`referenceM` = Reichweite) und bleiben damit über der Erdkugel */
+const satellite = (file: string, antenna: ModelSpec['antenna'], rollRef: ModelSpec['rollRef'], reachM: number, extra: Partial<ModelSpec>): ModelSpec =>
+  ({ file, antenna, rollRef, reachM, referenceM: reachM, labelRadii: 1, ...extra });
+
+/** ISS: ohne Texturen wäre sie über der Nachtseite der Erde nur eine dunkle Silhouette (Look-Card M14.7) */
+export const ISS_GLOW = 0.3;
 
 export const MODEL_SPECS: Readonly<Record<string, ModelSpec>> = {
   voyager1: VOYAGER,
@@ -24,6 +47,11 @@ export const MODEL_SPECS: Readonly<Record<string, ModelSpec>> = {
   newhorizons: { file: 'new-horizons', antenna: Y, rollRef: Z, reachM: 1.9 },
   cassini: { file: 'cassini', antenna: Y, rollRef: Z, reachM: 11.2 },
   juno: { file: 'juno', antenna: Y, rollRef: Z, reachM: 11.5 },
+  // M14.7, per Render geprüft (ADR 0011): warme Seite des Schilds bzw. Heck (Paneelfläche) zur Sonne, ISS-Unterseite (+X) zur Erde
+  jwst: satellite('jwst', [0, -1, 0], [0, 0, -1], 11.6, { pointTo: 'sun' }),
+  hubble: satellite('hubble', [0, -1, 0], Z, 340.5, { pointTo: 'sun', visibleRadii: ORBITER_VISIBLE_RADII }),
+  // Reichweite 28: in Ruhe 27,3, mit gedrehten Flügeln etwas mehr
+  iss: satellite('iss', [1, 0, 0], Y, 28, { visibleRadii: ORBITER_VISIBLE_RADII, sunWings: true, glow: ISS_GLOW }),
 };
 
 /** 4 Modelleinheiten (m) entsprechen dem Pseudo-Radius der Sonde */
@@ -76,34 +104,45 @@ export function antennaQuaternion(
   return out.setFromRotationMatrix(to.multiply(from.transpose()));
 }
 
+const wingEuler = new THREE.Euler();
+
+/**
+ * Drehung eines Solarflügels, die seine Normale (+X) auf `toSun` (Modellachsen, Länge 1) legt: erst um den Mast (Y),
+ * dann um den Truss (Z), wie die Alpha- und Beta-Gelenke der ISS.
+ */
+export function wingQuaternion(toSun: THREE.Vector3, out: THREE.Quaternion): THREE.Quaternion {
+  const beta = Math.asin(THREE.MathUtils.clamp(-toSun.z, -1, 1));
+  return out.setFromEuler(wingEuler.set(0, beta, Math.atan2(toSun.y, toSun.x), 'ZYX'));
+}
+
 /**
  * Verkleinerung k: die Reichweite bleibt unter dem Abstand `h` zur Oberfläche des Begegnungskörpers
  * (Szenen-Einheiten); ohne dargestellte Begegnung 1.
  */
-export function modelFit(radius: number, reachM: number, h?: number): number {
+export function modelFit(radius: number, reachM: number, h?: number, referenceM = MODEL_REFERENCE_M): number {
   if (h === undefined) return 1;
-  const k = (MODEL_FIT_MARGIN * h) / ((reachM / MODEL_REFERENCE_M) * radius);
+  const k = (MODEL_FIT_MARGIN * h) / ((reachM / referenceM) * radius);
   return Math.min(1, Math.max(MODEL_FIT_MIN, k));
 }
 
 /** Szenen-Einheiten je Modelleinheit bei Verkleinerung `fit` (`modelFit`) */
-export function modelScale(radius: number, fit: number): number {
-  return (radius / MODEL_REFERENCE_M) * fit;
+export function modelScale(radius: number, fit: number, referenceM = MODEL_REFERENCE_M): number {
+  return (radius / referenceM) * fit;
 }
 
-export function isModelVisible(cameraDistance: number, radius: number): boolean {
-  return cameraDistance < MODEL_VISIBLE_RADII * radius;
+export function isModelVisible(cameraDistance: number, radius: number, visibleRadii = MODEL_VISIBLE_RADII): boolean {
+  return cameraDistance < visibleRadii * radius;
 }
 
-/** Eigenleuchten nur am Modell: jedes PBR-Material strahlt `MODEL_GLOW` seiner Farbe bzw. Textur selbst ab */
-export function applySelfGlow(model: THREE.Object3D): THREE.Object3D {
+/** Eigenleuchten nur am Modell: jedes PBR-Material strahlt den Anteil `glow` seiner Farbe bzw. Textur selbst ab */
+export function applySelfGlow(model: THREE.Object3D, glow = MODEL_GLOW): THREE.Object3D {
   model.traverse((node) => {
     const { material } = node as THREE.Mesh;
     for (const m of material ? [material].flat() : []) {
       if (!(m instanceof THREE.MeshStandardMaterial)) continue;
       m.emissiveMap = m.map;
       m.emissive.copy(m.color);
-      m.emissiveIntensity = MODEL_GLOW;
+      m.emissiveIntensity = glow;
     }
   });
   return model;
@@ -138,7 +177,7 @@ export function createModelCache(load: ModelLoader): (file: string) => Promise<T
   };
 }
 
-/** Teile eines Sondenmarkers (`SpacecraftObject`), an denen das Modell hängt */
+/** Teile eines Sonden- oder Satellitenmarkers (`SpacecraftObject`, `SatelliteObject`), an denen das Modell hängt */
 export interface ModelCraft {
   id: string;
   root: THREE.Points;
@@ -146,23 +185,29 @@ export interface ModelCraft {
 }
 
 export interface CraftModels {
-  /** Fokus gewechselt (oder erneut gewählt); `null` = keine Sonde */
+  /** Fokus gewechselt (oder erneut gewählt); `null` = weder Sonde noch Satellit */
   focus(craft: ModelCraft | null): void;
   /**
-   * Pro Frame nach der Kamera: Größe, Sichtbarkeit, Antenne zur angezeigten Erde (Szenenposition `earth`)
-   * und Huygens nach `jd`; `h` siehe `modelFit`
+   * Pro Frame nach der Kamera: Größe, Sichtbarkeit, Achse zur angezeigten Erde (Szenenposition `earth`) bzw. zur Sonne
+   * (Ursprung) und Huygens nach `jd`; `h` siehe `modelFit`. `hidden` (Erdorbiter bei schneller Zeit) blendet das
+   * Modell aus und lässt den Punkt, wie ihn die Satellitenszene gesetzt hat.
    */
-  update(cameraPosition: THREE.Vector3, radius: number, earth: THREE.Vector3, jd: number, h?: number): void;
+  update(cameraPosition: THREE.Vector3, radius: number, earth: THREE.Vector3, jd: number, h?: number, hidden?: boolean): void;
 }
 
 export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels {
-  const get = createModelCache(async (file) => applySelfGlow(await load(file)));
+  const glowOf = (file: string) => Object.values(MODEL_SPECS).find((s) => s.file === file)?.glow;
+  const get = createModelCache(async (file) => applySelfGlow(await load(file), glowOf(file)));
   let current: ModelCraft | null = null;
   /** Modell der fokussierten Sonde, sobald geladen und angehängt */
   let model: THREE.Object3D | null = null;
   /** Huygens-Knoten von `model` (nur Cassini) */
   let huygens: THREE.Object3D[] = [];
-  const toEarth = new THREE.Vector3();
+  /** Solarflügel von `model` (nur ISS) */
+  let wings: THREE.Object3D[] = [];
+  const toSun = new THREE.Vector3();
+  const inverse = new THREE.Quaternion();
+  const toTarget = new THREE.Vector3();
 
   const showMarker = (craft: ModelCraft, show: boolean): void => {
     // Nur das Material: `root.visible` würde Label und Modell mit ausblenden
@@ -185,26 +230,40 @@ export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels
         model = loaded;
         model.visible = false; // bis zum nächsten update()
         huygens = [];
+        wings = [];
         model.traverse((node) => {
           if (node.name.startsWith('huygens_')) huygens.push(node);
+          if (MODEL_SPECS[craft.id].sunWings && node.name.startsWith('solar_')) wings.push(node);
         });
         craft.root.add(model);
       });
     },
-    update(cameraPosition, radius, earth, jd, h) {
+    update(cameraPosition, radius, earth, jd, h, hidden = false) {
       if (!current || !model) return;
-      const { antenna, rollRef, reachM } = MODEL_SPECS[current.id];
+      const { antenna, rollRef, reachM, referenceM, visibleRadii, pointTo, labelRadii = MODEL_LABEL_RADII } = MODEL_SPECS[current.id];
+      if (hidden) {
+        model.visible = false;
+        current.label.position.y = 0;
+        return;
+      }
       const distance = cameraPosition.distanceTo(current.root.position);
-      const fit = modelFit(radius, reachM, h);
-      model.visible = isModelVisible(distance, radius);
+      const fit = modelFit(radius, reachM, h, referenceM);
+      model.visible = isModelVisible(distance, radius, visibleRadii);
       // Der Punkt geht erst, wenn auch das verkleinerte Modell groß genug ist (60 R · k), sonst verschwände die Sonde
-      showMarker(current, !isModelVisible(distance, radius * fit));
+      showMarker(current, !isModelVisible(distance, radius * fit, visibleRadii));
       if (!model.visible) return;
-      model.scale.setScalar(modelScale(radius, fit));
+      model.scale.setScalar(modelScale(radius, fit, referenceM));
       // Marker und Gruppe sind unrotiert: die lokale Drehung ist die Szenendrehung
-      antennaQuaternion(antenna, rollRef, toEarth.subVectors(earth, current.root.position), model.quaternion);
+      if (pointTo === 'sun') toTarget.copy(current.root.position).negate();
+      else toTarget.subVectors(earth, current.root.position);
+      antennaQuaternion(antenna, rollRef, toTarget, model.quaternion);
+      if (wings.length) {
+        // Sonne (Ursprung) in Modellachsen
+        toSun.copy(current.root.position).negate().normalize().applyQuaternion(inverse.copy(model.quaternion).invert());
+        for (const wing of wings) wingQuaternion(toSun, wing.quaternion);
+      }
       for (const node of huygens) node.visible = jd < HUYGENS_SEPARATION_JD;
-      current.label.position.y = MODEL_LABEL_RADII * radius * fit;
+      current.label.position.y = labelRadii * radius * fit;
     },
   };
 }
