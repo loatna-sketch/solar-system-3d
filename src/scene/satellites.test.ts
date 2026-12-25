@@ -6,7 +6,6 @@ import type { Vec3 } from '../sim/kepler';
 import { gpsPosition, orbitNormal, orbitPeriodDays, GEO, GPS, satelliteOrbit, satellitePosition, type ElementSatellite, type Satellite, type SatelliteEntry } from '../sim/satellites';
 import type { SpacecraftTrack } from '../sim/spacecraft';
 import { CameraController, type FocusTarget } from './cameraController';
-import { pickScreen } from './picking';
 import { hidesTarget } from './occluderFade';
 import { createReferenceOrbits, createSatelliteScene, satelliteFocusRadius, SATELLITE_WINDOW_DAYS, type SatelliteContext } from './satellites';
 import { subdivideSection } from './spacecraft';
@@ -336,11 +335,9 @@ describe('GPS-Punkte und GEO-Ring (M14.6)', () => {
     }
   });
 
-  it('nicht pickbar: Label und Punkt werden nie getroffen', () => {
-    const label = { id: 'gps', x: 0, y: 0, w: 40, h: 20, priority: 1, pickable: false };
-    expect(pickScreen({ x: 0, y: 0 }, [label], () => null, [{ id: 'gps', x: 0, y: 0, pickable: false }], 24)).toBeNull();
-    // Die Szene liefert keine Fokusziele: weder Liste noch Suche kennen 'gps'/'geo' (die speisen sich aus index.json)
-    expect(sats.map((x) => x.id)).not.toContain('gps');
-    expect(sats.map((x) => x.id)).not.toContain('geo');
+  it('nicht pickbar, und kein Eintrag in den Satellitendaten (Liste und Suche speisen sich daraus)', () => {
+    const { orbits } = make();
+    expect(orbits.map((o) => o.pickable)).toEqual([false, false]);
+    for (const o of orbits) expect(sats.map((x) => x.id)).not.toContain(o.id);
   });
 });

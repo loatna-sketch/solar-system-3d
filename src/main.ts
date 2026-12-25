@@ -431,7 +431,7 @@ interface LabelEntry {
   craft?: { active: boolean };
   /** Besucherstern: nur sichtbar, solange er in der Sandbox existiert */
   visitor?: boolean;
-  /** `false`: nicht wählbar (Besucherstern) */
+  /** `false`: nicht wählbar (Besucherstern, GPS, GEO) */
   pickable?: boolean;
 }
 /** Verdeckende Kugel eines Fokusziels; `center` ist eine Referenz auf root.position, `radius` ein Getter (Maßstab, Gruppen: verborgen verdeckt nichts) */
@@ -484,7 +484,7 @@ if (referenceOrbits) {
   const others: Sphere[] = [...focusTargets.values()].map(occluder);
   for (const orbit of referenceOrbits.orbits) {
     // Nicht wählbar (ADR 0011): kein Fokus, kein Listeneintrag
-    addLabelEntry({ root: orbit.root, label: orbit.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: orbit.id, type: 'satellite', radiusKm: -1 }, craft: orbit, pickable: false }); // −1: weicht den wählbaren Satelliten aus
+    addLabelEntry({ root: orbit.root, label: orbit.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: orbit.id, type: 'satellite', radiusKm: -1 }, craft: orbit, pickable: orbit.pickable }); // −1: weicht den wählbaren Satelliten aus
   }
 }
 function updateLabelVisibility(): void {

@@ -252,6 +252,8 @@ export interface ReferenceOrbit {
   root: THREE.Object3D;
   label: CSS2DObject;
   active: boolean;
+  /** Reine Anzeige (ADR 0011) */
+  pickable: false;
 }
 
 export interface ReferenceOrbitScene {
@@ -278,7 +280,7 @@ function createReferenceItem(id: ReferenceOrbit['id'], text: string, startJd: nu
   root.add(label);
   group.add(root);
   return {
-    obj: { id, root, label, active: false },
+    obj: { id, root, label, active: false, pickable: false },
     startJd,
     au,
     pts: au.map((ring) => ring.map(() => [0, 0, 0] as Vec3)),
