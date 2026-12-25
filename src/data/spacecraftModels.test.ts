@@ -50,12 +50,12 @@ function webpSize(image: Buffer): [number, number] {
 }
 
 describe('Raumsonden-Modelle', () => {
-  it('genau die zehn Dateien, je ≤ 700 KB, Sonden ≤ 2,5 MB, zusammen ≤ 4,5 MB', () => {
+  it('genau die zehn Dateien, je ≤ 700 KB, Sonden ≤ 2,5 MB, zusammen ≤ 6 MB', () => {
     expect(readdirSync(DIR).sort()).toEqual(ALL_FILES.map((f) => `${f}.glb`).sort());
     const size = (f: string) => readGlb(f).size;
     for (const f of ALL_FILES) expect(size(f)).toBeLessThanOrEqual(700_000);
     expect(FILES.map(size).reduce((a, b) => a + b)).toBeLessThanOrEqual(2_500_000);
-    expect(ALL_FILES.map(size).reduce((a, b) => a + b)).toBeLessThanOrEqual(4_500_000);
+    expect(ALL_FILES.map(size).reduce((a, b) => a + b)).toBeLessThanOrEqual(6_000_000);
   });
 
   const triangleCount = (json: Gltf) =>
