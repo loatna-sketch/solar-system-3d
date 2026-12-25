@@ -38,6 +38,9 @@ body {
   font-size: 12px;
   opacity: 0.6;
   pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Rechte Spalte: Info oben, Zeitmenü unten, ohne sich je zu überlappen (M13.8). Das Zeitmenü hat Vorrang, die Info scrollt. */
@@ -315,8 +318,7 @@ body {
     align-items: flex-end;
   }
   #time-controls {
-    flex: 0 1 auto;
-    min-width: 0;
+    max-width: 100%; /* Vorrang: nur die Info schrumpft */
   }
   #info-panel {
     flex: 0 1 220px;
@@ -366,7 +368,6 @@ body {
   flex-direction: column;
   gap: 4px;
   margin-top: 8px;
-  pointer-events: auto; /* das Panel selbst ist durchlässig, die Begegnungs-Buttons nicht */
 }
 
 .info-enc:empty {
@@ -437,7 +438,7 @@ body {
     pointer-events: none; /* leere Fläche neben den Einträgen lässt Drags zur Szene durch */
   }
   #body-panel:has(~ #right-column > #time-controls:not(.collapsed)) {
-    max-height: calc(100% - 66px - 190px); /* nicht unter das offene Zeitpanel laufen */
+    max-height: calc(100% - 66px - 360px); /* endet über dem offenen Zeitpanel (60 px Abstand + ≈ 300 px) */
   }
   #body-search,
   #body-list button,
@@ -493,7 +494,6 @@ body {
     right: 60px; /* Platz für den ⏱-Button (44 px + 8 px Rand) */
     width: auto;
     padding: 0 10px;
-    pointer-events: auto;
     display: flex;
     flex-direction: column-reverse; /* Kopfzeile unten, Zeilen klappen nach oben auf */
   }

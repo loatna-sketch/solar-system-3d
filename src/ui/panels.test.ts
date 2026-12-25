@@ -19,8 +19,11 @@ describe('panelState', () => {
   });
   it('Auswahl schließt die Liste, das Zeitpanel bleibt', () => {
     expect(afterSelect({ list: true, time: true })).toEqual({ list: false, time: true });
+  });
+  it('Info aufklappen schließt das Zeitpanel', () => {
     expect(afterDetails({ list: false, time: true })).toEqual({ list: false, time: false });
   });
+
   it('Esc schließt beide', () => {
     expect(closeAll()).toEqual({ list: false, time: false });
   });
