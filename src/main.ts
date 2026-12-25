@@ -59,7 +59,7 @@ import {
   type SpacecraftTrack,
 } from './sim/spacecraft';
 import { asteroidId, beltPosition, parseAsteroidId } from './sim/belt';
-import { orbitPoints, type Vec3 } from './sim/kepler';
+import { heliocentricPosition, orbitPoints, type Vec3 } from './sim/kepler';
 import { displayedMeridianDeg, orientationAtMeridian, primeMeridianDeg } from './sim/rotation';
 import { heliocentricPositions } from './sim/system';
 import { earthDirection, habitableZoneAu, innerPeriodDays, starLuminositySun, toBodyData } from './sim/exoplanet';
@@ -527,6 +527,7 @@ function anchorReferenceRadius(): number {
 }
 
 const moonRel: Vec3 = [0, 0, 0];
+const cometMotion: Vec3 = [0, 0, 0];
 function updatePositions(): void {
   if (sandbox.active) {
     // Sandbox (M8.6): heliozentrisch zur Sandbox-Sonne; Monde, Gürtel und Sonden sind aus
@@ -549,7 +550,15 @@ function updatePositions(): void {
   // Fokus-Asteroid: Position in double (Float32-Punkte wären im realen Maßstab ≈ 27 km daneben), gleiche Kette wie die Planeten
   if (belt && asteroid.num !== null) positions.set(asteroid.data.id, beltPosition(belt.data, asteroidIndex, clock.jd));
   for (const { id, root } of orbiting) root.position.set(...toScene(positions.get(id)!, scaleCfg));
-  for (const { data, root, tail } of cometTails) tail.update(positions.get(data.id)!, data.comet!.tailAu1, scaleCfg, root.position, root.visible);
+  for (const { data, root, tail } of cometTails) {
+    const p = positions.get(data.id)!;
+    // Bewegungsrichtung für die Krümmung des Staubschweifs aus der Bahn selbst (0,01 d später)
+    const next = heliocentricPosition(data.orbit!, clock.jd + 0.01);
+    cometMotion[0] = next[0] - p[0];
+    cometMotion[1] = next[1] - p[1];
+    cometMotion[2] = next[2] - p[2];
+    tail.update(p, cometMotion, { tailAu1: data.comet!.tailAu1, radiusKm: data.radiusKm }, scaleCfg, root.position, root.visible);
+  }
   // Mond = Elternkörper + Versatz nach Mondgesetz (Richtung exakt, Abstand in Elternradien komprimiert)
   for (const m of moons) {
     const p = positions.get(m.parent.id)!;
@@ -1287,6 +1296,7 @@ renderer.setAnimationLoop((timeMs: number) => {
   }
   updateSatellites();
   updateOrientations(dt);
+  for (const { tail } of cometTails) tail.animate(clock.paused ? 0 : dt); // Strähnen frieren bei Pause ein
 
   // Reihenfolge: erst Positionen, dann Kamera mitführen, dann Nutzereingaben (OrbitControls)
   cameraController.update(dt);
