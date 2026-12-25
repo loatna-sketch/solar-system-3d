@@ -100,7 +100,7 @@ function parseElements(command, result) {
   if (!block) throw new Error(`${command}: keine Daten\n${result.slice(0, 600)}`);
   return block.trim().split('\n').map((line) => {
     const f = line.split(',').map((s) => s.trim());
-    return { jd: Number(f[0]), e: Number(f[2]), I: Number(f[4]), om: Number(f[5]), w: Number(f[6]), n: Number(f[8]), ma: Number(f[9]), ta: Number(f[10]), a: Number(f[11]) };
+    return { jd: Number(f[0]), e: Number(f[2]), I: Number(f[4]), om: Number(f[5]), w: Number(f[6]), n: Number(f[8]), ma: Number(f[9]), a: Number(f[11]) };
   });
 }
 const elementsQuery = async (command, params) =>
@@ -125,13 +125,6 @@ function fitLine(xs, ys) {
 }
 const mod360 = (x) => ((x % 360) + 360) % 360;
 const centuries = (jd) => (jd - 2451545) / 36525;
-
-/** Mittlere Anomalie aus der wahren (Grad) */
-function meanFromTrue(nu, e) {
-  const half = (nu * Math.PI) / 360;
-  const E = 2 * Math.atan2(Math.sqrt(1 - e) * Math.sin(half), Math.sqrt(1 + e) * Math.cos(half));
-  return ((E - e * Math.sin(E)) * 180) / Math.PI;
-}
 
 /** Stetig entrollte Winkelfolge (Grad) */
 function unwrap(xs) {
@@ -159,17 +152,23 @@ async function meanElements({ horizons: command }, today) {
   };
   const node = line('om');
   const peri = eccentric ? line('w') : { y0: 0, rate: 0, maxRes: 0 };
-  const lRate = median(rows.map((r) => r.n)) * 36525;
-  const last = good[good.length - 1];
-  const tLast = centuries(last.jd);
-  // Anschluss an die letzte Zeile, so dass die Richtung dort stimmt: kreisförmig über die mittlere Länge; exzentrisch über
-  // die wahre Länge, denn e und ω der Zeile weichen weit von den Mittelwerten ab (TESS: e = 0,37…0,60)
-  let lastL = last.om + last.w + last.ma;
+  let lRate = median(rows.map((r) => r.n)) * 36525;
+  let l0;
   if (eccentric) {
-    const longPeriLast = node.y0 + peri.y0 + (node.rate + peri.rate) * tLast;
-    lastL = longPeriLast + meanFromTrue(last.om + last.w + last.ta - longPeriLast, e);
+    // Gerade durch L = ϖ (Ausgleich) + M aller Zeilen (M14.8): der Median von n trifft die mittlere Rate nicht, und eine
+    // einzelne Zeile ist zu gestört (TESS liefe sonst um Median 93° falsch)
+    const phase = good.map((r, i) => {
+      const longPeriFit = node.y0 + peri.y0 + (node.rate + peri.rate) * T[i];
+      return mod360(longPeriFit + r.ma - lRate * T[i]);
+    });
+    const [y0, rate] = fitLine(T, unwrap(phase));
+    l0 = mod360(y0);
+    lRate += rate;
+  } else {
+    // Kreisbahn: Anschluss an die letzte Zeile über die mittlere Länge
+    const last = good[good.length - 1];
+    l0 = mod360(last.om + last.w + last.ma - lRate * centuries(last.jd));
   }
-  const l0 = mod360(lastL - lRate * tLast);
   const longNode = [sig(mod360(node.y0)), sig(node.rate)];
   const longPeri = eccentric ? [sig(mod360(node.y0 + peri.y0)), sig(node.rate + peri.rate)] : longNode;
   console.log(
@@ -185,10 +184,14 @@ async function meanElements({ horizons: command }, today) {
   };
 }
 
-/** Fixture: Ort 0,1 d nach der Anschlusszeile (ekliptikal J2000, AU) – prüft die Phase L */
-async function positionTruth({ horizons: command }, today) {
-  const [p] = parse(command, await horizons({ COMMAND: `'${command}'`, TLIST_TYPE: 'JD', TLIST: `'${(today + 0.1).toFixed(6)}'` }));
-  return { jd: p.jd, r: p.r };
+/**
+ * Fixture für die Phase L (ekliptikal J2000, AU): Kreisbahnen 0,1 d nach der Anschlusszeile, exzentrische (Gerade über den
+ * Fit-Zeitraum) an 12 über ihn verteilten Zeitpunkten
+ */
+async function positionTruth({ horizons: command }, today, eccentric) {
+  const times = eccentric ? Array.from({ length: 12 }, (_, k) => today - FIT_DAYS + ((k + 0.5) / 12) * FIT_DAYS + 17 / MIN_PER_DAY) : [today + 0.1];
+  const rows = parse(command, await horizons({ COMMAND: `'${command}'`, TLIST_TYPE: 'JD', TLIST: times.map((t) => `'${t.toFixed(6)}'`).join(' ') }));
+  return rows.map(({ jd, r }) => ({ jd, r }));
 }
 
 /** Fixture: 6 oskulierende Bahnnormalen (ekliptikal J2000) und a neben dem Tagesraster */
@@ -253,7 +256,7 @@ for (const sat of SATELLITES) {
     const { id, name, kind } = sat;
     index.push({ id, name, kind, source: 'elements', horizons: sat.horizons, startJd: jdOf(startMin), endJd: jdOfDate(ELEMENTS_END), elements });
     for (const x of await elementsTruth(sat, today)) orbits.push({ id, ...x });
-    phases.push({ id, ...(await positionTruth(sat, today)) });
+    for (const x of await positionTruth(sat, today, elements.e[0] > 0)) phases.push({ id, ...x });
     continue;
   }
   const { startMin, endMin } = await coverage(sat);

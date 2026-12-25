@@ -18,7 +18,7 @@ export const SATELLITE_TRACK_COLOR = '#7fd98a';
 export const SATELLITE_WINDOW_DAYS = 90;
 /** Bahnring der Erdorbiter (M14.4) */
 export const SATELLITE_RING_OPACITY = 0.5;
-/** Neubau des Rings ab dieser Knotendrift (Grad) */
+/** Neubau des Rings ab dieser Knoten- oder Perigäumsdrift (Grad) */
 export const RING_DRIFT_DEG = 1;
 /** Bahnringe von GPS und GEO (M14.6), reine Anzeige */
 export const REFERENCE_RING_OPACITY = 0.2;
@@ -201,7 +201,7 @@ function updateTrack(item: TrackItem, ctx: SatelliteContext): void {
 }
 
 /**
- * Ring neu bauen bei Maßstabswechsel oder Knotendrift > 1°, beim fokussierten Satelliten schon ab 0,003°
+ * Ring neu bauen bei Maßstabswechsel oder Knoten- bzw. Perigäumsdrift > 1°, beim fokussierten Satelliten schon ab 0,003°
  * (im Nahfokus läge der Punkt sonst sichtbar neben seinem Ring); dreht der Knoten schneller als 1×/s, bleibt die Lage stehen.
  */
 function updateRing(item: RingItem, ctx: SatelliteContext): void {
