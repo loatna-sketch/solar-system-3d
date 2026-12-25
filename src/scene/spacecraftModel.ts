@@ -19,6 +19,8 @@ export interface ModelSpec {
   labelRadii?: number;
   /** ISS: Knoten `solar_*` werden um Truss (Z) und Mast (Y) der Sonne nachgeführt, Segelnormale in Ruhe +X */
   sunWings?: boolean;
+  /** Eigenleuchten; Standard `MODEL_GLOW` */
+  glow?: number;
 }
 
 const Y = [0, 1, 0] as const;
@@ -34,6 +36,9 @@ export const ORBITER_VISIBLE_RADII = 250;
 const satellite = (file: string, antenna: ModelSpec['antenna'], rollRef: ModelSpec['rollRef'], reachM: number, extra: Partial<ModelSpec>): ModelSpec =>
   ({ file, antenna, rollRef, reachM, referenceM: reachM, labelRadii: 1, ...extra });
 
+/** ISS: ohne Texturen wäre sie über der Nachtseite der Erde nur eine dunkle Silhouette (Look-Card M14.7) */
+export const ISS_GLOW = 0.3;
+
 export const MODEL_SPECS: Readonly<Record<string, ModelSpec>> = {
   voyager1: VOYAGER,
   voyager2: VOYAGER,
@@ -46,7 +51,7 @@ export const MODEL_SPECS: Readonly<Record<string, ModelSpec>> = {
   jwst: satellite('jwst', [0, -1, 0], [0, 0, -1], 11.6, { pointTo: 'sun' }),
   hubble: satellite('hubble', [0, -1, 0], Z, 340.5, { pointTo: 'sun', visibleRadii: ORBITER_VISIBLE_RADII }),
   // Reichweite 28: in Ruhe 27,3, mit gedrehten Flügeln etwas mehr
-  iss: satellite('iss', [1, 0, 0], Y, 28, { visibleRadii: ORBITER_VISIBLE_RADII, sunWings: true }),
+  iss: satellite('iss', [1, 0, 0], Y, 28, { visibleRadii: ORBITER_VISIBLE_RADII, sunWings: true, glow: ISS_GLOW }),
 };
 
 /** 4 Modelleinheiten (m) entsprechen dem Pseudo-Radius der Sonde */
@@ -129,15 +134,15 @@ export function isModelVisible(cameraDistance: number, radius: number, visibleRa
   return cameraDistance < visibleRadii * radius;
 }
 
-/** Eigenleuchten nur am Modell: jedes PBR-Material strahlt `MODEL_GLOW` seiner Farbe bzw. Textur selbst ab */
-export function applySelfGlow(model: THREE.Object3D): THREE.Object3D {
+/** Eigenleuchten nur am Modell: jedes PBR-Material strahlt den Anteil `glow` seiner Farbe bzw. Textur selbst ab */
+export function applySelfGlow(model: THREE.Object3D, glow = MODEL_GLOW): THREE.Object3D {
   model.traverse((node) => {
     const { material } = node as THREE.Mesh;
     for (const m of material ? [material].flat() : []) {
       if (!(m instanceof THREE.MeshStandardMaterial)) continue;
       m.emissiveMap = m.map;
       m.emissive.copy(m.color);
-      m.emissiveIntensity = MODEL_GLOW;
+      m.emissiveIntensity = glow;
     }
   });
   return model;
@@ -191,7 +196,8 @@ export interface CraftModels {
 }
 
 export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels {
-  const get = createModelCache(async (file) => applySelfGlow(await load(file)));
+  const glowOf = (file: string) => Object.values(MODEL_SPECS).find((s) => s.file === file)?.glow;
+  const get = createModelCache(async (file) => applySelfGlow(await load(file), glowOf(file)));
   let current: ModelCraft | null = null;
   /** Modell der fokussierten Sonde, sobald geladen und angehängt */
   let model: THREE.Object3D | null = null;

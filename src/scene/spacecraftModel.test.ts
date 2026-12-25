@@ -10,7 +10,7 @@ import { satelliteFocusRadius } from './satellites';
 import { heliocentricPositions } from '../sim/system';
 import { trackCoverage, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
 import { CRAFT_FOCUS_RADIUS_KM, markerScenePosition } from './spacecraft';
-import { antennaQuaternion, applySelfGlow, createCraftModels, createModelCache, HUYGENS_SEPARATION_JD, isModelVisible, MODEL_FIT_MIN, MODEL_GLOW, MODEL_SPECS, modelFit, modelScale, wingQuaternion, type ModelCraft } from './spacecraftModel';
+import { antennaQuaternion, applySelfGlow, createCraftModels, createModelCache, HUYGENS_SEPARATION_JD, isModelVisible, ISS_GLOW, MODEL_FIT_MIN, MODEL_GLOW, MODEL_SPECS, modelFit, modelScale, wingQuaternion, type ModelCraft } from './spacecraftModel';
 
 const DATA = new URL('../../public/data/spacecraft/', import.meta.url);
 const read = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, DATA), 'utf8')) as T;
@@ -437,6 +437,16 @@ describe('Satellitenmodelle (M14.7)', () => {
     }
     expect(worst).toBeLessThanOrEqual(MODEL_SPECS.iss.reachM);
   }, 30_000);
+
+  it('nur die ISS leuchtet stärker (Nachtseite), auch beim ersten Laden', async () => {
+    for (const [id, glow] of [['iss', ISS_GLOW], ['hubble', MODEL_GLOW], ['jwst', MODEL_GLOW]] as const) {
+      const material = new THREE.MeshStandardMaterial();
+      const models = createCraftModels(() => Promise.resolve(new THREE.Group().add(new THREE.Mesh(new THREE.BufferGeometry(), material))));
+      models.focus(craft(id));
+      await flush();
+      expect(material.emissiveIntensity, id).toBe(glow);
+    }
+  });
 
   it('schnelle Zeit: Modell aus, der Punkt bleibt, wie die Szene ihn gesetzt hat', async () => {
     const models = createCraftModels(() => Promise.resolve(new THREE.Group()));

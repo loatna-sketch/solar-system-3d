@@ -170,6 +170,8 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
   (sie verdoppelten fast die Reichweite) und die elf Animationen.
 - **ISS-Segel (Look-Card, User-Entscheidung):** Die 16 Segelflächen sind als vier Flügel (`solar_0`…`solar_3`) eigene Knoten, bernsteinfarben, und folgen
   der Sonne um den Truss (Z) und ihren Mast (Y) wie die Alpha- und Beta-Gelenke; die Station selbst zeigt weiter mit der Unterseite zur Erde.
+  Die ISS leuchtet mit 0,3 statt 0,08 selbst: Sie hat keine Texturen und war über der Nachtseite kaum erkennbar (bei „1 Minute/s“ wechselt das
+  binnen Sekunden, es wirkte wie „Texturen erst beim zweiten Anwählen“).
   Vereinfachung: Oberes und unteres Segel eines Masts drehen gemeinsam, Erdschatten zählt nicht. Reichweite 28 deckt alle Stellungen ab.
 - **Achsen** (je Modell orthografisch aus ±X, ±Y, ±Z gerendert): JWST warme Seite −Y (Solarpaneel, Spiegel nach +Z), Rollreferenz −Z; Hubble Paneelnormale ±Y = Rohrachse, Heck −Y zur Sonne
   (die Öffnung +Y schaut nie in die Sonne), Rollreferenz +Z; ISS Unterseite +X (Truss liegt auf der −X-Seite der Module, also im Zenit), Rollreferenz +Y (Modulachse).
