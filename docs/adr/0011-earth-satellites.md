@@ -187,7 +187,7 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
 - **Modelle (M14.8):** Chandra 346 KB; 30 120 Dreiecke, Reichweite 10,8 · TESS 358 KB; 16 161 Dreiecke, Reichweite 3,82. Alle zehn Modelle 4,25 MB.
   Achsen (orthografisch gerendert): bei beiden schaut die Zellenseite der Paneele nach −Y → Sonne; Rollreferenz Chandra +X (Rohr), TESS +Z (Schüssel).
   TESS: `foil_silver` und `reflector` hatten in der Quelle eine Normal-Map als Grundfarbe (violettblau), `build-models.mjs` korrigiert das.
-  Für M14.9 auf 6 MB angehoben (User-Entscheidung 2026-12-25): So passen zwei weitere GLBs zu je ≤ 700 KB.
+  Modellbudget für M14.9 von 4,5 auf 6 MB angehoben (User-Entscheidung 2026-12-25): So passen zwei weitere GLBs zu je ≤ 700 KB.
 
 ### ESA-Modelle (M14.9)
 - **Zuerst die Lizenz:** `www.esa.int` per `update_environment` anfragen und die Bedingungen im Original lesen. Erlauben sie Umwandlung und Weitergabe in einem öffentlichen, nicht kommerziellen Repo nicht ausdrücklich, entscheidet eine Card:

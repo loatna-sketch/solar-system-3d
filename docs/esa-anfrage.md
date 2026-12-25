@@ -10,8 +10,8 @@ Eine Zusage (Wortlaut, Datum, Absender ohne private Daten) in ADR 0011 festhalte
 
 Dear ESA team,
 
-I am building a free, non-commercial, open-source 3D simulation of the Solar System that runs in the browser:
-https://loatna-sketch.github.io/solar-system-3d/ (source: https://github.com/loatna-sketch/solar-system-3d).
+I am building a free, non-commercial 3D simulation of the Solar System that runs in the browser:
+https://loatna-sketch.github.io/solar-system-3d/ (publicly available source code: https://github.com/loatna-sketch/solar-system-3d).
 
 I would like to show your Euclid and Gaia spacecraft models from https://scifleet.esa.int/
 (`downloads/euclid/euclid.fbx`, `downloads/gaia/gaia.fbx` and, if needed, `gaia_textures.zip`).
@@ -23,7 +23,7 @@ prior written authorisation to redistribute material or to create derivative wor
 2. host the converted files on the project website and in its public source repository, from which others can download them;
 3. credit them as "ESA" in the attribution file and in the in-app information panel.
 
-The converted files would be marked as ESA material, not covered by any licence of the project, and no ESA logo or
+The converted files would be marked as ESA material and subject only to the terms you set, and no ESA logo or
 endorsement would be implied. If you require a different credit line, a licence notice (for example CC BY-SA 3.0 IGO)
 or other conditions, please let me know. If redistribution is not possible, a short reply saying so is helpful too.
 
