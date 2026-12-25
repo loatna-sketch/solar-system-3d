@@ -21,6 +21,8 @@ export const COMA_MIN_NUCLEI = 4;
 export const ION_ALPHA = 0.6;
 export const DUST_ALPHA = 0.6;
 export const COMA_ALPHA = 0.55;
+export const ION_COLOR = 0x8fb8ff;
+export const DUST_COLOR = 0xfff1d0;
 
 /** Vertexarten im gemeinsamen Mesh */
 const ION = 0;
@@ -46,12 +48,15 @@ export interface TailSpine {
   comaRadius: number;
 }
 
-const offsets: Vec3[] = [];
+// Getrennte Puffer: ein gemeinsamer würde je Schweif gekürzt und neu gefüllt (Allokationen je Frame)
+const ionOffsets: Vec3[] = [];
+const dustOffsets: Vec3[] = [];
 const start: Vec3 = [0, 0, 0];
 const sum: Vec3 = [0, 0, 0];
 
 /** Achse toScene(p + Versatz) − toScene(p): damit passen Länge und Krümmung in beiden Maßstäben zur Bahn (ADR 0007) */
 function sceneSpine(p: Vec3, v: Vec3, lengthAu: number, beta: number, segments: number, cfg: ScaleConfig, out: Vec3[]): number {
+  const offsets = beta === 0 ? ionOffsets : dustOffsets;
   dustTailCurve(p, v, lengthAu, beta, segments, offsets);
   toScene(p, cfg, start);
   for (let i = 0; i <= segments; i++) {
@@ -156,8 +161,8 @@ const VERTEX = `
       float len = length(side);
       side = len > 1e-4 ? side / len : vec3(1.0, 0.0, 0.0);
       mv.xyz += side * corner.x * halfWidth;
-      // Fast längs des Schweifs gesehen stapeln sich die Segmente: dämpfen
-      facing = 0.4 + 0.6 * smoothstep(0.0, 0.3, len);
+      // Fast längs gesehen klappt das Band um (Fächer-Artefakt): dort ausblenden, die Koma bleibt
+      facing = smoothstep(0.1, 0.5, len);
     } else {
       mv.xyz += eye * nucleus * 1.1;
       mv.xy += corner * halfWidth;
@@ -173,6 +178,8 @@ const VERTEX = `
 const FRAGMENT = `
   uniform float opacity;
   uniform float time;
+  uniform vec3 ionColor;
+  uniform vec3 dustColor;
   varying vec2 vCorner;
   varying float vKind;
   varying float vAlpha;
@@ -193,7 +200,7 @@ const FRAGMENT = `
     if (vKind > 1.5) {
       float d = length(vCorner);
       float glow = max(0.0, 1.0 - d);
-      color = mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.97, 0.9), glow);
+      color = mix(ionColor, dustColor, glow);
       a *= glow * glow * glow;
     } else {
       float x = vCorner.x;
@@ -202,7 +209,7 @@ const FRAGMENT = `
       float ion = step(vKind, 0.5);
       float streak = noise(vec2(x * mix(4.0, 2.5, ion) + 7.0 * vKind, t * 3.0 - time * 0.15));
       streak = 0.65 * streak + 0.35 * noise(vec2(x * 11.0, t * 7.0 - time * 0.3));
-      color = mix(vec3(1.0, 0.945, 0.816), vec3(0.561, 0.722, 1.0), ion);
+      color = mix(dustColor, ionColor, ion);
       a *= edge * edge * mix(1.0, 0.35 + 1.3 * streak, smoothstep(0.0, 0.2, t));
     }
     gl_FragColor = vec4(color, a);
@@ -223,7 +230,14 @@ export interface CometTail {
 export function createCometTail(): CometTail {
   const geometry = tailGeometry();
   const material = new THREE.ShaderMaterial({
-    uniforms: { opacity: { value: 1 }, time: { value: 0 }, nucleus: { value: 0 } },
+    uniforms: {
+      opacity: { value: 1 },
+      time: { value: 0 },
+      nucleus: { value: 0 },
+      // THREE.Color linearisiert die sRGB-Werte; der OutputPass wandelt zurück
+      ionColor: { value: new THREE.Color(ION_COLOR) },
+      dustColor: { value: new THREE.Color(DUST_COLOR) },
+    },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     transparent: true,

@@ -47,9 +47,12 @@ export const TAIL_DECAY = 3;
 /** Koma-Radius als Anteil der Ionenschweiflänge (für die Sichtbarkeit stark überhöht) */
 export const COMA_RATIO = 0.07;
 
-/** Krümmung κ (1/AU) der Staubschweif-Achse: ∝ β, näher an der Sonne (schnellere Bahnbewegung) stärker */
-export function dustCurvature(beta: number, r: number): number {
-  return beta / Math.max(r, 0.3);
+/** Größter Rückstand am Ende als Anteil der Länge: hält lange Schweife nahe am Perihel (NEOWISE) in Form */
+export const DUST_MAX_BEND = 0.5;
+
+/** Krümmung κ (1/AU) der Staubschweif-Achse: ∝ β, näher an der Sonne stärker, gedeckelt auf κ·L ≤ `DUST_MAX_BEND` */
+export function dustCurvature(beta: number, r: number, length: number): number {
+  return Math.min(beta / Math.max(r, 0.3), DUST_MAX_BEND / length);
 }
 
 /**
@@ -68,7 +71,7 @@ export function dustTailCurve(p: Vec3, v: Vec3, length: number, beta: number, se
   let tz = v[2] - radial * uz;
   const t = Math.hypot(tx, ty, tz);
   // v ∥ p: nur Rundungsrest, keine Richtung
-  const k = t > 1e-9 * Math.hypot(v[0], v[1], v[2]) ? dustCurvature(beta, r) / t : 0;
+  const k = t > 1e-9 * Math.hypot(v[0], v[1], v[2]) ? dustCurvature(beta, r, length) / t : 0;
   tx *= k;
   ty *= k;
   tz *= k;

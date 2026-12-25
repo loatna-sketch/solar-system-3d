@@ -22,7 +22,10 @@ describe('tailSpine', () => {
     const end = s.dust[DUST_SEGMENTS];
     expect(angle(end, out)).toBeGreaterThan(0.1);
     const motion = toScene(v, cfg); // nur Richtung
-    expect(end[0] * motion[0] + end[1] * motion[1] + end[2] * motion[2]).toBeLessThan(end[0] * out[0] + end[1] * out[1] + end[2] * out[2]);
+    // Anteil von `end` senkrecht zur Sonnenrichtung zeigt gegen die Bewegung
+    const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const k = dot(end, out) / dot(out, out);
+    expect(dot([end[0] - k * out[0], end[1] - k * out[1], end[2] - k * out[2]], motion)).toBeLessThan(0);
     expect(angle(s.dust[1], out)).toBeLessThan(angle(end, out));
   });
   it('Länge REAL = L · distanceFactor (rel. < 1e-9); Staub kürzer entlang û', () => {
@@ -31,6 +34,12 @@ describe('tailSpine', () => {
     expect(Math.abs(s.ionLength / (l * REAL.distanceFactor) - 1)).toBeLessThan(1e-9);
     expect(s.dustLength).toBeLessThan(s.ionLength);
     expect(s.dustLength).toBeGreaterThan(l * DUST_LENGTH_RATIO * REAL.distanceFactor);
+  });
+  it.each([COMPRESSED, REAL])('alle Kometen im Perihel: Staubsehne kürzer als der Ionenschweif', (cfg) => {
+    for (const c of comets) {
+      const s = tailSpine([c.q, 0, 0], [0, 1, 0], c, cfg);
+      expect(s.dustLength, c.id).toBeLessThan(s.ionLength);
+    }
   });
   it('komprimiert kürzer als real', () => {
     expect(tailSpine(p, v, hb, COMPRESSED).ionLength).toBeLessThan(tailSpine(p, v, hb, REAL).ionLength);

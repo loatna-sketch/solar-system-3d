@@ -36,6 +36,7 @@ import { createCraftModels } from './scene/spacecraftModel';
 import { createReferenceOrbits, createSatelliteScene, loadSatellites, orbitsTooFast, satelliteFocusRadius, type SatelliteScene } from './scene/satellites';
 import { orbitPeriodDays, type Satellite } from './sim/satellites';
 import { createCometTail, type CometTail } from './scene/cometTail';
+import { TAIL_MAX_AU } from './sim/comet';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
 import { declutter, labelPriority, type LabelRect } from './scene/labelLayout';
@@ -552,12 +553,17 @@ function updatePositions(): void {
   for (const { id, root } of orbiting) root.position.set(...toScene(positions.get(id)!, scaleCfg));
   for (const { data, root, tail } of cometTails) {
     const p = positions.get(data.id)!;
+    // Ausgeblendet oder zu fern: kein Schweif, also auch keine zweite Kepler-Lösung
+    if (!root.visible || Math.hypot(...p) >= TAIL_MAX_AU) {
+      tail.mesh.visible = false;
+      continue;
+    }
     // Bewegungsrichtung für die Krümmung des Staubschweifs aus der Bahn selbst (0,01 d später)
     const next = heliocentricPosition(data.orbit!, clock.jd + 0.01);
     cometMotion[0] = next[0] - p[0];
     cometMotion[1] = next[1] - p[1];
     cometMotion[2] = next[2] - p[2];
-    tail.update(p, cometMotion, { tailAu1: data.comet!.tailAu1, radiusKm: data.radiusKm }, scaleCfg, root.position, root.visible);
+    tail.update(p, cometMotion, { tailAu1: data.comet!.tailAu1, radiusKm: data.radiusKm }, scaleCfg, root.position, true);
   }
   // Mond = Elternkörper + Versatz nach Mondgesetz (Richtung exakt, Abstand in Elternradien komprimiert)
   for (const m of moons) {

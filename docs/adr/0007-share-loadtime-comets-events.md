@@ -183,14 +183,14 @@ für sich geprüft werden soll.
 Ersetzt den geraden Kegel aus M10.4 (Wunsch: „sonst bringt das nichts“). Alle Gesetze stehen rein in `src/sim/comet.ts`.
 
 - **Ionenschweif:** gerade von der Sonne weg, Länge `tailLengthAu`, schmal, `#8fb8ff`.
-- **Staubschweif:** Achse `dustTailCurve` = û·s − v̂·κ·s², s ∈ [0, 0,75·L], v̂ = Bewegungsanteil senkrecht zu û, κ = β / max(r, 0,3), β = 0,8,
+- **Staubschweif:** Achse `dustTailCurve` = û·s − v̂·κ·s², s ∈ [0, 0,75·L], v̂ = Bewegungsanteil senkrecht zu û, κ = min(β / max(r, 0,3); 0,5 / L_Staub), β = 0,8 (Deckel: Rückstand am Ende ≤ halbe Länge),
   Fächer wird mit der Länge breiter, `#fff1d0`. Näherung der Syndynen: β ist hier ein Krümmungsparameter (β = 0 → gerade), **nicht** das
   Verhältnis Strahlungsdruck/Gravitation. Echte Syndynen wachsen bei kleinem Alter mit s^1,5.
 - **Helligkeit:** `tailProfile(t)` fällt exponentiell (k = 3) von 1 auf 0.
 - **Koma:** Billboard, Radius 0,07 · L (stark überhöht), mindestens 4 Kernradien, leicht vor den Kern geschoben.
 - **Geometrie:** Beide Achsen gehen über `toScene(p + Versatz) − toScene(p)` in die Szene (wie M10.4; komprimiert wirkt die Krümmung dadurch
   stärker als real, passend zur gezeichneten Bahn). Bänder werden im Vertex-Shader quer zur Blickrichtung aufgespannt. Fast längs gesehen
-  werden sie gedämpft. Strähnen aus Wertrauschen im Fragment-Shader, bei angehaltener Uhr eingefroren.
+  werden sie ausgeblendet (sonst klappen sie zu Fächern um). Strähnen aus Wertrauschen im Fragment-Shader, bei angehaltener Uhr eingefroren.
 - **Budget:** Bänder und Koma liegen in **einem** Mesh je Komet (1 Draw-Call, 162 Dreiecke), additiv, ohne Tiefenschreiben, nicht wählbar,
   mit Bounding Sphere für das Frustum-Culling.
 

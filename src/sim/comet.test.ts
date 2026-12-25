@@ -104,7 +104,7 @@ describe('Staubschweif (M10.8)', () => {
     const c = dustTailCurve(p, v, L, DUST_BETA, 16);
     for (let i = 1; i <= 16; i++) {
       const s = (L * i) / 16;
-      expect(norm(lag(c[i]))).toBeCloseTo(dustCurvature(DUST_BETA, norm(p)) * s * s, 12);
+      expect(norm(lag(c[i]))).toBeCloseTo(dustCurvature(DUST_BETA, norm(p), L) * s * s, 12);
       expect(norm(lag(c[i]))).toBeGreaterThan(norm(lag(c[i - 1])));
     }
     expect(norm(lag(dustTailCurve(p, v, L, 1.2, 4)[4]))).toBeGreaterThan(norm(lag(dustTailCurve(p, v, L, 0.4, 4)[4])));
@@ -114,6 +114,10 @@ describe('Staubschweif (M10.8)', () => {
       for (const q of c) expect(norm(lag(q))).toBeLessThan(1e-12);
       expect(dot(c[8], u)).toBeCloseTo(L, 12);
     }
+  });
+  it('Deckel: Rückstand am Ende ≤ halbe Länge', () => {
+    const c = dustTailCurve([0.3, 0, 0], [0, 1, 0], 2, DUST_BETA, 4);
+    expect(Math.abs(c[4][1])).toBeCloseTo(1, 12);
   });
   it('out wird wiederverwendet und gekürzt', () => {
     const out = dustTailCurve(p, v, L, DUST_BETA, 8);
