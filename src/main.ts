@@ -33,7 +33,7 @@ import {
   type SpacecraftScene,
 } from './scene/spacecraft';
 import { createCraftModels } from './scene/spacecraftModel';
-import { createSatelliteScene, loadSatellites, orbitViewDirection, satelliteFocusRadius, type SatelliteScene } from './scene/satellites';
+import { createSatelliteScene, loadSatellites, satelliteFocusRadius, type SatelliteScene } from './scene/satellites';
 import { orbitPeriodDays, type Satellite } from './sim/satellites';
 import { createCometTail, type CometTail } from './scene/cometTail';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
@@ -715,7 +715,8 @@ if (!exo) void loadSatellites().then((data) => {
     const others: Sphere[] = [...focusTargets.values()].map(occluder);
     addLabelEntry({ root: obj.root, label: obj.label, others, ringsOthers: [...ringDiscs.values()], moon: undefined, data: { id: obj.id, type: 'satellite', radiusKm: 0 }, craft: obj });
     satelliteRecords.set(obj.id, sat);
-    markerTargets.set(obj.id, { id: obj.id, object: obj.root, radius: 0 });
+    // Erdorbiter: Blick senkrecht von oben, die Kamera dreht mit (M14.5)
+    markerTargets.set(obj.id, { id: obj.id, object: obj.root, radius: 0, center: sat.source === 'elements' ? focusTargets.get('earth')!.object : undefined });
   });
   applyRadii();
   bodyList.setSatellites([...satelliteRecords.values()]);
@@ -850,18 +851,12 @@ function select(requested: string | null, brake = true): void {
   if (craft) updateSpacecraft();
   if (sat) updateSatellites(); // wie oben: Marker vor dem Flug
   craftModels.focus((craft && spacecraft?.crafts.find((c) => c.id === id)) || null);
-  if (target) cameraController.focus(target, sat && satelliteViewDirection(sat, target));
+  // L2-Teleskope von außen anfliegen: Erde und Sonne liegen in Blickrichtung (Erdorbiter: senkrecht, `target.center`)
+  if (target) cameraController.focus(target, sat?.source === 'track' ? outwardViewDirection(target.object.position, focusTargets.get('earth')!.object.position) : undefined);
   else cameraController.overview();
   panels.afterSelect();
   bodyList.setActive(requested && num !== null && id ? requested : target ? target.id : null);
   loadSystemTextures();
-}
-
-/** L2-Teleskope von außen anfliegen (Erde und Sonne in Blickrichtung), Erdorbiter entlang der Bahnnormale */
-function satelliteViewDirection(sat: Satellite, target: FocusTarget): THREE.Vector3 {
-  return sat.source === 'elements'
-    ? orbitViewDirection(sat, clock.jd, target.object.position, camera.position)
-    : outwardViewDirection(target.object.position, focusTargets.get('earth')!.object.position);
 }
 
 function loadSystemTextures(): void {

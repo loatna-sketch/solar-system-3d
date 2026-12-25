@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { EARTH_RADIUS_KM, sceneEarthDistance, sceneEarthOffset, sceneRadius, toSceneDirection, type ScaleConfig } from '../scale';
+import { EARTH_RADIUS_KM, sceneEarthDistance, sceneEarthOffset, sceneRadius, type ScaleConfig } from '../scale';
 import type { Vec3 } from '../sim/kepler';
 import {
-  orbitNormal, orbitPeriodDays, satelliteOrbit, satellitePosition, turnsPerSecond, RING_SEGMENTS,
+  orbitPeriodDays, satelliteOrbit, satellitePosition, turnsPerSecond, RING_SEGMENTS,
   type ElementSatellite, type Satellite, type SatelliteEntry, type TrackSatellite,
 } from '../sim/satellites';
 import type { SpacecraftTrack } from '../sim/spacecraft';
@@ -32,12 +32,6 @@ export function satelliteFocusRadius(sat: Satellite, cfg: ScaleConfig): number {
   if (sat.source !== 'elements') return max;
   const perigeeAu = sat.elements.a[0] * (1 - sat.elements.e[0]);
   return Math.min(max, (sceneEarthDistance(perigeeAu, cfg) - sceneRadius(EARTH_RADIUS_KM, cfg)) / 2);
-}
-
-/** Anflugrichtung (Ziel → Kamera) eines Erdorbiters: ± Bahnnormale, auf der Seite der Kamera `eye` */
-export function orbitViewDirection(sat: ElementSatellite, jd: number, target: THREE.Vector3, eye: THREE.Vector3): THREE.Vector3 {
-  const normal = new THREE.Vector3(...toSceneDirection(orbitNormal(sat, jd)));
-  return eye.clone().sub(target).dot(normal) < 0 ? normal.negate() : normal;
 }
 
 export async function loadSatellites(): Promise<Satellite[] | null> {

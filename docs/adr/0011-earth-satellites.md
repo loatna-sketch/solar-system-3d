@@ -76,7 +76,7 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
 | Sichtbarkeit | Nur in Erdnähe oder im Fokus; Gruppe „Satelliten“ standardmäßig an, Teil von „Ruhig“ (User-Entscheidung). |
 | GPS, GEO | Nur Anzeige mit Label. Auswählbar erst, wenn der User es ausdrücklich fordert (User-Entscheidung). |
 | Euclid, Gaia | ESA-Modelle beschaffen, als letztes Inkrement (User-Entscheidung). Bis dahin Punkt mit Label. |
-| Kamera | Anflug entlang der Bahnnormale, keine mitdrehende Kamera. |
+| Kamera | Erdorbiter: senkrecht von oben zur Erdmitte, die Kamera dreht mit (User-Entscheidung 2026-12-25, ersetzt „Anflug entlang der Bahnnormale, keine mitdrehende Kamera“). |
 
 ## Regeln & Startwerte
 
@@ -141,13 +141,14 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
 
 ### Nahfokus (M14.5)
 - **Fokusradius** = min(`sceneRadius(1000 km)`, ½ · Szenenhöhe des Perigäums über der Erdkugel). Komprimiert: ISS 0,0054 Einheiten, L2 unverändert 0,158. Zoomgrenze (1,5 ×) und Flugabstand (6 ×) wie bisher.
-- **Anflug:** `CameraController.focus(target, direction?)`. Für Elemente-Satelliten ist `direction` = ± Bahnnormale (Szenenachsen), Vorzeichen auf der Seite der aktuellen Kamera; sonst unverändert.
-  Die Kamera steht dann √((R + h)² + (3 h)²) von der Erdmitte entfernt (ISS komprimiert 1,037 R), also in jeder Bahnphase außerhalb der Erde, und der Horizont liegt ≈ 15° neben der Bildmitte. Die Kamera dreht sich nicht mit, die Erde wandert um den Satelliten.
+- **Anflug (User-Entscheidung 2026-12-25, Gefühls-Card):** Erdorbiter tragen `FocusTarget.center` = Erde. Die Kamera fliegt senkrecht darüber an und dreht sich im Follow mit der Senkrechten Erde → Satellit
+  (Kamera und Target um den Satelliten), man sieht also, worüber er gerade fliegt. Ziehen und Zoomen bleiben relativ zur Senkrechten. Die Kamera steht R + 4 h von der Erdmitte entfernt. L2 unverändert.
+  Grenze: Auf der Nachtseite ist die Erde dunkel.
 - Dreht der User die Kamera in oder hinter die Erde, greift das Ausblenden aus M12.5 (`updateCraftFade` gilt auch für Satelliten).
 - **Stufe „1 Minute/s“** (`minute`, 1/1440 d/s) zwischen `realtime` und `hour` in `SPEEDS`; ein ISS-Umlauf dauert dann 93 s.
 - **Bremsen:** Bei Auswahl durch den User (Liste, Suche, Klick) gilt die schnellste Stufe mit ≤ 0,1 Umläufen/s, aber nie schneller als die aktuelle: ISS und Hubble „1 Minute/s“, Chandra „1 Stunde/s“, TESS „1 Tag/s“. Richtung und Pause bleiben.
   Ein Link bremst nicht, er stellt die gespeicherte Ansicht her. L2-Teleskope bremsen nie.
-- Umgesetzt (M14.5): Fokusradius ISS komprimiert 0,0055, Kamera 1,038 R von der Erdmitte. Der Ring des fokussierten Satelliten wird schon ab 0,003° Knotendrift neu gebaut (bei 1° läge der Punkt im Nahfokus sichtbar neben der Linie), sonst bleibt die Schwelle 1°. Starttage von ISS (1998-11-20) und Hubble (1990-04-24) stehen in `ui/infoPanel.ts`, weil die Daten später beginnen. Die Info-Zeile heißt „Geschwindigkeit“ („Bahngeschwindigkeit“ sprengte das Panel).
+- Umgesetzt (M14.5): Fokusradius ISS komprimiert 0,0055. Der Ring des fokussierten Satelliten wird schon ab 0,003° Knotendrift neu gebaut (bei 1° läge der Punkt im Nahfokus sichtbar neben der Linie), sonst bleibt die Schwelle 1°. Starttage von ISS (1998-11-20) und Hubble (1990-04-24) stehen in `ui/infoPanel.ts`, weil die Daten später beginnen. Die Info-Zeile heißt „Geschwindigkeit“ („Bahngeschwindigkeit“ sprengte das Panel).
 
 ### GPS und GEO (M14.6)
 - GPS: 24 Punkte (`THREE.Points`, 3 px), 6 Kreisbahnen (Knoten alle 60°, i = 55°, a = 26 560 km), je 4 Satelliten im Abstand 90°, Versatz 15° je Ebene. Idealisiert, nicht die echte Belegung. Periode aus a. Ab 1995-07-17 (Vollausbau). Ein Label „GPS“ am nördlichsten Punkt der ersten Ebene.

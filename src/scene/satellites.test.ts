@@ -7,7 +7,7 @@ import { orbitNormal, orbitPeriodDays, satelliteOrbit, satellitePosition, type E
 import type { SpacecraftTrack } from '../sim/spacecraft';
 import { CameraController, type FocusTarget } from './cameraController';
 import { hidesTarget } from './occluderFade';
-import { createSatelliteScene, orbitViewDirection, satelliteFocusRadius, SATELLITE_WINDOW_DAYS, type SatelliteContext } from './satellites';
+import { createSatelliteScene, satelliteFocusRadius, SATELLITE_WINDOW_DAYS, type SatelliteContext } from './satellites';
 import { subdivideSection } from './spacecraft';
 
 const DIR = new URL('../../public/data/satellites/', import.meta.url);
@@ -206,36 +206,46 @@ describe('Nahfokus auf Erdorbiter (M14.5)', () => {
     expect(satelliteFocusRadius(iss, COMPRESSED)).toBeCloseTo(0.0055, 4);
   });
 
-  it('Anflug entlang der Bahnnormale: über einen Umlauf nie in der Erde, Horizont nahe der Bildmitte', () => {
+  it('Blick von oben: senkrecht über dem Satelliten, dreht über den Umlauf mit, nie in der Erde', () => {
     for (const cfg of [COMPRESSED, REAL]) {
       for (const sat of [iss, hubble]) {
-        for (const side of [1, -1]) {
-          const earth = new THREE.Vector3(8, 0, 1);
-          const marker = new THREE.Object3D();
-          const at = (t: number) => marker.position.set(...sceneEarthOffset(satellitePosition(sat, t)!, cfg)).add(earth);
-          at(jd);
-          const camera = new THREE.PerspectiveCamera();
-          const normal = new THREE.Vector3(...sceneEarthOffset(orbitNormal(sat, jd), REAL)).normalize();
-          camera.position.copy(marker.position).addScaledVector(normal, side);
-          const direction = orbitViewDirection(sat, jd, marker.position, camera.position);
-          expect(direction.dot(normal)).toBeCloseTo(side, 9);
-          const controller = new CameraController(camera, new THREE.Vector3(), 45);
-          const focus: FocusTarget = { id: sat.id, object: marker, radius: satelliteFocusRadius(sat, cfg) };
-          controller.focus(focus, direction);
-          controller.update(10);
-          const r = sceneRadius(EARTH_RADIUS_KM, cfg);
-          const period = orbitPeriodDays(sat);
-          for (let i = 1; i <= 40; i++) {
-            at(jd + (period * i) / 40);
-            controller.update(1 / 60);
-            const distance = camera.position.distanceTo(earth);
-            expect(distance).toBeGreaterThan(r);
-            expect(hidesTarget(camera.position, marker.position, focus.radius / 2, { center: earth, radius: r })).toBe(false); // Erde bleibt deckend
-            // Winkel zwischen Bildmitte (Satellit) und Horizont
-            const toEarth = earth.clone().sub(camera.position);
-            const horizon = toEarth.angleTo(marker.position.clone().sub(camera.position)) - Math.asin(r / distance);
-            expect(Math.abs(horizon)).toBeLessThan((20 * Math.PI) / 180);
-          }
+        const earth = new THREE.Object3D();
+        earth.position.set(8, 0, 1);
+        const marker = new THREE.Object3D();
+        const at = (t: number) => marker.position.set(...sceneEarthOffset(satellitePosition(sat, t)!, cfg)).add(earth.position);
+        const period = orbitPeriodDays(sat);
+        const camera = new THREE.PerspectiveCamera();
+        camera.position.set(8, 5, 1);
+        const target = new THREE.Vector3();
+        const controller = new CameraController(camera, target, 45);
+        const focus: FocusTarget = { id: sat.id, object: marker, radius: satelliteFocusRadius(sat, cfg), center: earth };
+        const radial = () => marker.position.clone().sub(earth.position);
+        const tilt = () => camera.position.clone().sub(marker.position).angleTo(radial());
+        const r = sceneRadius(EARTH_RADIUS_KM, cfg);
+        at(jd);
+        controller.focus(focus);
+        for (let i = 1; i <= 60; i++) {
+          at(jd + i * 0.0001); // der Satellit läuft während des Flugs weiter
+          controller.update(0.03);
+        }
+        expect(controller.mode).toBe('following');
+        expect(tilt()).toBeLessThan(1e-6);
+        for (let i = 1; i <= 40; i++) {
+          at(jd + (period * i) / 40);
+          controller.update(1 / 60);
+          expect(tilt()).toBeLessThan(1e-6);
+          expect(camera.position.distanceTo(earth.position)).toBeGreaterThan(r);
+          expect(target.distanceTo(marker.position)).toBeLessThan(1e-9);
+          expect(hidesTarget(camera.position, marker.position, focus.radius / 2, { center: earth.position, radius: r })).toBe(false); // Erde bleibt deckend
+        }
+        // Vom Nutzer gedrehte Kamera: die Neigung gegen die Senkrechte bleibt beim Mitdrehen erhalten
+        const offset = camera.position.clone().sub(marker.position);
+        const axis = offset.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
+        camera.position.copy(marker.position).add(offset.applyAxisAngle(axis, 0.5));
+        for (let i = 41; i <= 50; i++) {
+          at(jd + (period * i) / 40);
+          controller.update(1 / 60);
+          expect(tilt()).toBeCloseTo(0.5, 6);
         }
       }
     }
