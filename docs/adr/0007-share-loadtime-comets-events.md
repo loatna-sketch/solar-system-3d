@@ -34,7 +34,7 @@ Alle Messungen stammen aus der Plan-Session (Build `vite build`, Stand `main` na
 | Teilen | Zustand in der URL, live per `history.replaceState` (User-Entscheidung). Reload und Link stellen die Ansicht wieder her. Dazu der Button „Link kopieren“. |
 | Sandbox im Link | Nur der Modus. Sie startet am Linkdatum neu aus den Kepler-Bahnen, Masse-Faktoren und Besucherstern fehlen im Link (User-Entscheidung). |
 | Ladezeit | Messskript, Texturen als WebP und Three.js als eigener Vendor-Chunk. **Kein Code-Splitting** (User-Entscheidung; gemessen ≈ 15 KB gzip). |
-| Kometen | Je Komet eine feste oskulierende Ellipse zum Perihel einer Referenz-Erscheinung (Horizons), sechs Kometen, ein gerader Schweif von der Sonne weg. |
+| Kometen | Je Komet eine feste oskulierende Ellipse zum Perihel einer Referenz-Erscheinung (Horizons), sechs Kometen, ein gerader Schweif von der Sonne weg (seit M10.8 zwei, siehe unten). |
 | Erdmond | Mondtheorie nach Meeus Kap. 47 (ELP-2000/82 gekürzt) statt Fit-Ellipse (User-Entscheidung). Die Bahnlinie bleibt die Mittelellipse. |
 | Ereignisse | Berechnet aus dem Modell: Finsternisse mit Typ, Oppositionen, Konjunktionen. Liste im Zeitpanel mit „Springe zu“. Die Genauigkeitsgrenzen stehen im UI. |
 | Test-Orakel Ereignisse | npm-devDependency `astronomy-engine` (MIT), offline. Keine Host-Freigabe für den NASA-Katalog nötig. |
@@ -119,9 +119,7 @@ für sich geprüft werden soll.
 - `BodyType` bekommt `'comet'`. `cometToBody(c) → BodyData` setzt: Radius = Kern, Farbe `#cfd8e0`, keine Textur, Pol = Ekliptik-Nordpol
   (270°, 66,5607°), Rotation `{ w0: 0, rate: 0 }`, `comet: { tpJd, tailAu1, designation }`. `main.ts` hängt die Kometen nur im Sonnensystem an die
   Körperliste an. Bahnlinie, Label, Picking, Suche und Teilen-Link funktionieren damit ohne Sonderweg.
-- **Schweif** `src/scene/cometTail.ts`: offener Kegel (16 Segmente), Spitze am Kern. Die Achse ist `toScene(p + L·û) − toScene(p)` mit û = p/|p|
-  (von der Sonne weg), damit stimmt die Länge in beiden Maßstäben zur Bahn. Basisradius 0,12 · Länge, Farbe `#cfe8ff`, Vertex-Alpha 0,55 am Kern → 0 an
-  der Basis, multipliziert mit `tailFade`, additiv, `depthWrite: false`, nicht wählbar. In der Sandbox ist er aus. Update pro Frame nur für Kometen mit r < 5 AU.
+- **Schweif** `src/scene/cometTail.ts`: seit M10.8 ersetzt, siehe Abschnitt „Schweif (M10.8)“. In der Sandbox ist er aus. Update nur für Kometen mit r < 5 AU.
 - **Label-Rang:** planet 1, star 2, dwarf 3, **comet 4**, spacecraft 5, moon 6, asteroid 7.
 - **Liste:** Gruppe „Kometen“ nach den Zwergplaneten, eingeklappt. Bei Fokus auf einen Kometen öffnet sie sich (wie „Zwergplaneten“).
 - **Info-Panel:** Typ „Komet“, „Kern ≈ 5,5 km“, Entfernung Sonne/Erde, Umlaufzeit, a/e/i, „Letztes Perihel“ / „Nächstes Perihel“
@@ -180,6 +178,21 @@ für sich geprüft werden soll.
   | Finsternis | Ereignis − 6 h | „1 Stunde/s“ | Erde |
   | Opposition | Ereignis − 3 d | „1 Tag/s“ | Planet |
   | Konjunktion | Ereignis − 3 d | „1 Tag/s“ | Erde |
+
+### Schweif (M10.8)
+Ersetzt den geraden Kegel aus M10.4 (Wunsch: „sonst bringt das nichts“). Alle Gesetze stehen rein in `src/sim/comet.ts`.
+
+- **Ionenschweif:** gerade von der Sonne weg, Länge `tailLengthAu`, schmal, `#8fb8ff`.
+- **Staubschweif:** Achse `dustTailCurve` = û·s − v̂·κ·s², s ∈ [0, 0,75·L], v̂ = Bewegungsanteil senkrecht zu û, κ = min(β / max(r, 0,3); 0,5 / L_Staub), β = 0,8 (Deckel: Rückstand am Ende ≤ halbe Länge),
+  Fächer wird mit der Länge breiter, `#fff1d0`. Näherung der Syndynen: β ist hier ein Krümmungsparameter (β = 0 → gerade), **nicht** das
+  Verhältnis Strahlungsdruck/Gravitation. Echte Syndynen wachsen bei kleinem Alter mit s^1,5.
+- **Helligkeit:** `tailProfile(t)` fällt exponentiell (k = 3) von 1 auf 0.
+- **Koma:** Billboard, Radius 0,07 · L (stark überhöht), mindestens 4 Kernradien, leicht vor den Kern geschoben.
+- **Geometrie:** Beide Achsen gehen über `toScene(p + Versatz) − toScene(p)` in die Szene (wie M10.4; komprimiert wirkt die Krümmung dadurch
+  stärker als real, passend zur gezeichneten Bahn). Bänder werden im Vertex-Shader quer zur Blickrichtung aufgespannt. Fast längs gesehen
+  werden sie ausgeblendet (sonst klappen sie zu Fächern um). Strähnen aus Wertrauschen im Fragment-Shader, bei angehaltener Uhr eingefroren.
+- **Budget:** Bänder und Koma liegen in **einem** Mesh je Komet (1 Draw-Call, 162 Dreiecke), additiv, ohne Tiefenschreiben, nicht wählbar,
+  mit Bounding Sphere für das Frustum-Culling.
 
 ## Inkremente
 
@@ -258,6 +271,7 @@ bekannten Daten. Der Lauf prüft sie gegen das Orakel, wenn es verfügbar ist.
 - **`astronomy-engine` zur Laufzeit:** Es würde Bundle-Bytes kosten und das eigene Modell umgehen. Es bleibt Test-Orakel.
 - **Kometen-Elemente mit Raten aus dem Fit (ADR 0003):** Störungen und nicht-gravitative Kräfte machen lineare Raten über mehrere Erscheinungen
   unbrauchbar (Halley: Periode 74–79 a). Eine feste Ellipse je Referenz-Erscheinung ist ehrlich und im Info-Panel benannt.
-- **Zwei Schweife (Ionen- und Staubschweif), Koma-Sprite:** YAGNI; Bloom lässt den Kegel am Kern ohnehin leuchten.
+- **Zwei Schweife, Koma:** in M10.4 als YAGNI verworfen, mit M10.8 doch umgesetzt (siehe oben).
+- **Partikelsystem / Schweif-Textur:** Shader-Rauschen auf Bändern reicht und kostet keine Ladezeit.
 - **Kamera-Blickwinkel im Link:** YAGNI; Fokus, Datum und Maßstab bestimmen die Ansicht weitgehend.
 - **Sandbox-Zustand (Masse, Besucher) im Link:** nur mit Ereignis-Log reproduzierbar (User-Entscheidung).
