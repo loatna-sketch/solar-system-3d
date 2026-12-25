@@ -1,7 +1,12 @@
 # Anfrage an ESA: Euclid- und Gaia-Modelle (M14.9, ADR 0011)
 
-Vom User selbst zu senden. Kontaktweg laut „About“ auf scifleet: der Helpdesk https://support.cosmos.esa.int/sci-fleet/.
-Ob er für Lizenzfragen zuständig ist, steht dort nicht; die ESA-Bedingungen nennen nur für das Logo eine Adresse.
+Vom User selbst zu senden, per Mail (der Helpdesk https://support.cosmos.esa.int/sci-fleet/ aus dem „About“ von scifleet war am 2026-12-25 nicht erreichbar):
+
+- **An:** spaceinimages@esa.int – nicht offiziell bestätigt, stammt aus einer fremden Projektnotiz zur selben Frage
+  (https://github.com/geektechlive/observatory/issues/115).
+- **CC:** publications@esa.int – von ESA für Genehmigungen zu Publikationen genannt
+  (https://www.esa.int/About_Us/ESA_Publications/Copyright), nicht ausdrücklich für 3D-Modelle.
+
 Eine Zusage (Wortlaut, Datum, Absender ohne private Daten) in ADR 0011 festhalten.
 
 ---
