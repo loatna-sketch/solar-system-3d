@@ -1,5 +1,6 @@
-"""Prüft nach dem Build die Auffindbarkeit (M15.1): Meta-Tags in dist/index.html, robots.txt, sitemap.xml, Vorschaubild."""
+"""Prüft nach dem Build die Auffindbarkeit (M15.1): Meta-Tags in dist/index.html, robots.txt, sitemap.xml, Vorschaubild, Körper-Seiten (M15.2)."""
 
+import re
 import struct
 import sys
 from html.parser import HTMLParser
@@ -9,6 +10,7 @@ SITE = "https://loatna-sketch.github.io/solar-system-3d/"
 IMAGE = "og-image.jpg"
 MAX_IMAGE_BYTES = 200_000
 MAX_DESCRIPTION = 160
+MAX_PAGE_BYTES = 10_000
 
 
 class Head(HTMLParser):
@@ -83,8 +85,15 @@ def check(dist):
 
     if f"Sitemap: {SITE}sitemap.xml" not in read("robots.txt").decode("utf-8"):
         errors.append("robots.txt ohne Sitemap-Zeile")
-    if f"<loc>{SITE}</loc>" not in read("sitemap.xml").decode("utf-8"):
+    urls = re.findall(r"<loc>(.*?)</loc>", read("sitemap.xml").decode("utf-8"))
+    if SITE not in urls:
         errors.append("sitemap.xml ohne Startseite")
+    pages = [u.removeprefix(SITE) for u in urls if u.startswith(SITE + "k/")]
+    if not pages:
+        errors.append("sitemap.xml ohne Körper-Seiten")
+    for page in pages:  # M15.2: jede Seite aus der Sitemap liegt im Build
+        if len(read(page + "index.html")) > MAX_PAGE_BYTES:
+            errors.append(f"{page}: größer als {MAX_PAGE_BYTES} Bytes")
     image = read(IMAGE)
     if len(image) > MAX_IMAGE_BYTES:
         errors.append(f"{IMAGE}: {len(image)} Bytes > {MAX_IMAGE_BYTES}")
