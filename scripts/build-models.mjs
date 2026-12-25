@@ -30,7 +30,8 @@ const MAX_TRIANGLES = 60_000;
 const STRAY_NODES = { iss: ['bendedtru1', 'bendedtru2', 'bendedtru3', 'bendedtrus', 'pCylinder1', 'pCylinder2', 'pCylinder8'] };
 // JWST: harte Kanten spalten fast jeden Punkt (179 000 Punkte auf 99 000 Dreiecke) und bremsen `simplify`. Ohne Normalen
 // verschweißt `weld` nach Position; GLTFLoader schattiert dann flach (bei Spiegelsegmenten und Schild passend).
-const FLAT_SHADED = new Set(['jwst']);
+// ISS: mit Normalen zieht `simplify` dunkle Keile in die Solarpaneele.
+const FLAT_SHADED = new Set(['jwst', 'iss']);
 // Ohne Environment-Map wären stärker metallische Flächen bis auf Glanzlichter schwarz.
 const MAX_METALLIC = 0.3;
 const MIN_ROUGHNESS = 0.4;

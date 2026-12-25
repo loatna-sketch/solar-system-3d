@@ -33,8 +33,8 @@ import {
   type SpacecraftScene,
 } from './scene/spacecraft';
 import { createCraftModels } from './scene/spacecraftModel';
-import { createReferenceOrbits, createSatelliteScene, loadSatellites, satelliteFocusRadius, type SatelliteScene } from './scene/satellites';
-import { orbitPeriodDays, turnsPerSecond, type Satellite } from './sim/satellites';
+import { createReferenceOrbits, createSatelliteScene, loadSatellites, orbitsTooFast, satelliteFocusRadius, type SatelliteScene } from './scene/satellites';
+import { orbitPeriodDays, type Satellite } from './sim/satellites';
 import { createCometTail, type CometTail } from './scene/cometTail';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
@@ -897,7 +897,7 @@ function updateCraftModel(): void {
   const earth = focusTargets.get('earth')!.object.position;
   if (sat) {
     // Erdorbiter schneller als 1 Umlauf/s: wie der Punkt (ADR 0011) verschwindet auch das Modell
-    const fast = sat.source === 'elements' && turnsPerSecond(orbitPeriodDays(sat), clock.paused ? 0 : clock.rate) > 1;
+    const fast = orbitsTooFast(sat, clock.paused ? 0 : clock.rate);
     craftModels.update(camera.position, focused.radius, earth, clock.jd, undefined, fast);
     return;
   }

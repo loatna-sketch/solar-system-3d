@@ -55,6 +55,9 @@ describe('modelScale', () => {
     expect(modelFit(R, 11.5)).toBe(1);
     expect(modelScale(R, modelFit(R, 11.5))).toBeCloseTo(R / 4, 12);
   });
+  it('k rechnet mit der Bezugslänge des Modells', () => {
+    expect(modelFit(R, 340.5, R, 340.5)).toBeCloseTo(0.9, 12);
+  });
   it('k bleibt zwischen 0,01 und 1', () => {
     expect(modelFit(R, 11.5, 1e9)).toBe(1);
     expect(modelFit(R, 11.5, -1)).toBe(MODEL_FIT_MIN);

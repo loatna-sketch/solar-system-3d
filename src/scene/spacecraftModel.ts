@@ -7,7 +7,7 @@ export interface ModelSpec {
   /** Achse, die zum Ziel `pointTo` zeigt (Raumsonden: Antenne), und Rollreferenz im Modell (nicht parallel zueinander) */
   antenna: readonly [number, number, number];
   rollRef: readonly [number, number, number];
-  /** Größter Abstand eines Vertex vom Modellursprung (Modelleinheit ≈ m) */
+  /** Größter Abstand eines Vertex vom Modellursprung (Modelleinheit; bei den Raumsonden ≈ m) */
   reachM: number;
   /** Modelleinheiten, die dem Fokusradius entsprechen; Standard `MODEL_REFERENCE_M` */
   referenceM?: number;
@@ -25,7 +25,7 @@ const VOYAGER: ModelSpec = { file: 'voyager', antenna: Y, rollRef: Z, reachM: 15
 const PIONEER: ModelSpec = { file: 'pioneer', antenna: [0, 0, -1], rollRef: Y, reachM: 6.8 };
 /**
  * Erdorbiter: Die Kamera startet senkrecht über der ganzen Erde, je nach Format und Maßstab 40–230 Fokusradien entfernt
- * (M14.5). Das Modell ist dort nur ≈ 8–20 px groß, ersetzt aber schon den Punkt; Heranzoomen vergrößert es (M14.7).
+ * (M14.5). Das Modell ist dort klein (≈ 8–40 px bei 720 px Höhe), ersetzt aber schon den Punkt; Heranzoomen vergrößert es (M14.7).
  */
 export const ORBITER_VISIBLE_RADII = 250;
 /** Satelliten füllen den Fokusradius (`referenceM` = Reichweite) und bleiben damit über der Erdkugel */
@@ -100,9 +100,9 @@ export function antennaQuaternion(
  * Verkleinerung k: die Reichweite bleibt unter dem Abstand `h` zur Oberfläche des Begegnungskörpers
  * (Szenen-Einheiten); ohne dargestellte Begegnung 1.
  */
-export function modelFit(radius: number, reachM: number, h?: number): number {
+export function modelFit(radius: number, reachM: number, h?: number, referenceM = MODEL_REFERENCE_M): number {
   if (h === undefined) return 1;
-  const k = (MODEL_FIT_MARGIN * h) / ((reachM / MODEL_REFERENCE_M) * radius);
+  const k = (MODEL_FIT_MARGIN * h) / ((reachM / referenceM) * radius);
   return Math.min(1, Math.max(MODEL_FIT_MIN, k));
 }
 
@@ -221,7 +221,7 @@ export function createCraftModels(load: ModelLoader = loadGlbModel): CraftModels
         return;
       }
       const distance = cameraPosition.distanceTo(current.root.position);
-      const fit = modelFit(radius, reachM, h);
+      const fit = modelFit(radius, reachM, h, referenceM);
       model.visible = isModelVisible(distance, radius, visibleRadii);
       // Der Punkt geht erst, wenn auch das verkleinerte Modell groß genug ist (60 R · k), sonst verschwände die Sonde
       showMarker(current, !isModelVisible(distance, radius * fit, visibleRadii));

@@ -82,11 +82,11 @@ VTAD = NASA Visualization Technology Applications and Development.
 | `new-horizons.glb` | https://science.nasa.gov/resource/new-horizons-3d-model/ | NASA/VTAD |
 | `cassini.glb` | https://science.nasa.gov/resource/cassini-3d-model/ | NASA/VTAD |
 | `juno.glb` | https://science.nasa.gov/resource/juno-3d-model/ | NASA/VTAD |
-| `jwst.glb` | `assets.science.nasa.gov/…/james-webb-space-telescope-(b)/James Webb Space Telescope (B).glb` | NASA |
-| `hubble.glb` | `assets.science.nasa.gov/…/hubble-space-telescope-(a)/Hubble Space Telescope (A).glb` | NASA |
-| `iss.glb` | `assets.science.nasa.gov/…/international-space-station-(iss)-(b)/International Space Station (ISS) (B).glb` | NASA |
+| `jwst.glb` | `https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/model/james-webb-space-telescope-(b)/James%20Webb%20Space%20Telescope%20(B).glb` | NASA |
+| `hubble.glb` | `https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/model/hubble-space-telescope-(a)/Hubble%20Space%20Telescope%20(A).glb` | NASA |
+| `iss.glb` | `https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/model/international-space-station-(iss)-(b)/International%20Space%20Station%20(ISS)%20(B).glb` | NASA |
 
 Bearbeitet mit `scripts/build-models.mjs`: Hilfswürfel entfernt, Netze verbunden, Meshopt-komprimiert, Texturen als WebP (≤ 1024², Juno 512²),
 Metallic ≤ 0,3 und Roughness ≥ 0,4.
-Satelliten (M14.7, ADR 0011): zentriert, JWST und ISS auf ≤ 60 000 Dreiecke reduziert (JWST ohne Normalen, flach schattiert; Hubble-Texturen 512²),
+Satelliten (M14.7, ADR 0011): zentriert, JWST und ISS auf ≤ 60 000 Dreiecke reduziert (beide ohne Normalen, flach schattiert; Hubble-Texturen 512²),
 Animationen der ISS entfernt, dazu sieben abseits schwebende Scheiben der Quelle.
