@@ -8,6 +8,8 @@ Stack: Three.js · TypeScript · Vite · Vitest · GitHub Actions/Pages.
 
 ![Sonnensystem 3D – Blick auf die Sonne](docs/screenshot.jpg)
 
+Für die Suche erzeugt der Build zu 65 Objekten (Sonne, Planeten, Zwergplaneten, Monde, Kometen, Raumsonden, Satelliten) je eine statische Seite `k/<id>/` samt `sitemap.xml` (ADR 0012), z. B. [Mars](https://loatna-sketch.github.io/solar-system-3d/k/mars/).
+
 ## Entwicklung
 
 ```bash
