@@ -163,6 +163,15 @@ Gemessen in der Plan-Session (Horizons-API, NASA- und ESA-Seiten, Rechnung mit d
   JWST warme Seite des Sonnenschilds → Sonne, ISS Unterseite → Erdmitte, Hubble/Chandra/TESS Solarpaneele → Sonne. Rollwinkel wie ADR 0009 nach Ekliptik-Nord. Eine Konvention, keine Messung.
 - Achsen und Reichweite aus der Geometrie bestimmen und je Modell per Render prüfen (wie M12.3), Ergebnis hier eintragen. Info-Zeile „3D-Modell: NASA (nicht maßstäblich)“ nur bei Satelliten mit Modell.
 
+- **Umgesetzt (M14.7):** Die Quellen werden zentriert (`center`), die Reichweite ist damit der halbe größte Durchmesser. Gemessen (Modelleinheiten; Dateigröße; Dreiecke):
+  JWST 11,6; 234 KB; 58 782 · Hubble 340,5; 169 KB (Texturen 512²); 7 672 · ISS 27,3; 441 KB; 58 670. Alle acht Modelle zusammen 2,95 MB.
+  JWST verliert die Normalen (harte Kanten spalten sonst fast jeden Punkt: 99 239 Dreiecke, 1,26 MB) und wird flach schattiert. Aus der ISS fliegen sieben
+  abseits schwebende Scheiben (sie verdoppelten fast die Reichweite) und die elf Animationen.
+- **Achsen** (je Modell orthografisch aus ±X, ±Y, ±Z gerendert): JWST warme Seite −Y (Solarpaneel, Spiegel nach +Z), Rollreferenz −Z; Hubble Paneelnormale ±Y = Rohrachse, Heck −Y zur Sonne
+  (die Öffnung +Y schaut nie in die Sonne), Rollreferenz +Z; ISS Unterseite +X (Truss liegt auf der −X-Seite der Module, also im Zenit), Rollreferenz +Y (Modulachse).
+- **Größe beim Startabstand:** bleibt Reichweite = Fokusradius (nie in der Erdkugel). Die Kamera startet 40–230 Fokusradien entfernt, das Modell ist dort nur ≈ 8–20 px groß und ersetzt
+  den Punkt ab `visibleRadii` = 250 (Sonden und JWST: 60). Heranzoomen (bis 1,5 Fokusradien) zeigt es groß. Eine Mindestgröße in Pixeln wäre die Alternative (Look-Card).
+
 ### ESA-Modelle (M14.9)
 - **Zuerst die Lizenz:** `www.esa.int` per `update_environment` anfragen und die Bedingungen im Original lesen. Erlauben sie Umwandlung und Weitergabe in einem öffentlichen, nicht kommerziellen Repo nicht ausdrücklich, entscheidet eine Card:
   ESA anfragen (der User schreibt, Text vorbereiten) oder beim Punkt mit Label bleiben. Ohne Klärung kommt keine Datei ins Repo.

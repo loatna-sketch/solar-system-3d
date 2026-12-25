@@ -34,7 +34,7 @@ import {
 } from './scene/spacecraft';
 import { createCraftModels } from './scene/spacecraftModel';
 import { createReferenceOrbits, createSatelliteScene, loadSatellites, satelliteFocusRadius, type SatelliteScene } from './scene/satellites';
-import { orbitPeriodDays, type Satellite } from './sim/satellites';
+import { orbitPeriodDays, turnsPerSecond, type Satellite } from './sim/satellites';
 import { createCometTail, type CometTail } from './scene/cometTail';
 import { createBody, createOrbitLine, setRingRadii, updateOrbitLine } from './scene/createBody';
 import { focusedSystemId, isMoonDetailVisible, moonDetailRadius, moonLineStale, moonOrbitSegments, moonRebuildDays } from './scene/moonSystem';
@@ -245,7 +245,7 @@ const satelliteRecords = new Map<string, Satellite>();
 const markerTargets = new Map<string, FocusTarget>();
 /** Geladene (oder gescheiterte) Datensätze für den Link-Fokus */
 const loaded = { crafts: false, satellites: false };
-/** 3D-Modell der fokussierten Sonde (ADR 0009, M12.2), lädt erst beim Fokus */
+/** 3D-Modell der fokussierten Sonde bzw. des Satelliten (ADR 0009, 0011), lädt erst beim Fokus */
 const craftModels = createCraftModels();
 /** Elternsystem des Fokus (moonSystem.ts `focusedSystemId`); nur dessen Monde zeigen Label und Bahnlinie */
 let focusedSystem: string | null = null;
@@ -864,7 +864,7 @@ function select(requested: string | null, brake = true): void {
   applyVisibility();
   if (craft) updateSpacecraft();
   if (sat) updateSatellites(); // wie oben: Marker vor dem Flug
-  craftModels.focus((craft && spacecraft?.crafts.find((c) => c.id === id)) || null);
+  craftModels.focus((craft ? spacecraft?.crafts.find((c) => c.id === id) : satellites?.satellites.find((s) => s.id === id)) ?? null);
   // L2-Teleskope von außen anfliegen: Erde und Sonne liegen in Blickrichtung (Erdorbiter: senkrecht, `target.center`)
   if (target) cameraController.focus(target, sat?.source === 'track' ? outwardViewDirection(target.object.position, focusTargets.get('earth')!.object.position) : undefined);
   else cameraController.overview();
@@ -892,11 +892,19 @@ function updateCraftSystem(): void {
 /** Nach der Kamera: Modellgröße (Abstand zur Oberfläche des Begegnungskörpers), Antenne zur Erde, Huygens */
 function updateCraftModel(): void {
   const focused = cameraController.focused;
-  if (!focused || !crafts.has(focused.id)) return;
+  const sat = focused ? satelliteRecords.get(focused.id) : undefined;
+  if (!focused || (!crafts.has(focused.id) && !sat)) return;
+  const earth = focusTargets.get('earth')!.object.position;
+  if (sat) {
+    // Erdorbiter schneller als 1 Umlauf/s: wie der Punkt (ADR 0011) verschwindet auch das Modell
+    const fast = sat.source === 'elements' && turnsPerSecond(orbitPeriodDays(sat), clock.paused ? 0 : clock.rate) > 1;
+    craftModels.update(camera.position, focused.radius, earth, clock.jd, undefined, fast);
+    return;
+  }
   const planet = focusedSystem ? focusTargets.get(focusedSystem) : undefined;
   // Ohne Begegnung kann der versetzte Marker trotzdem knapp über einer Kugel stehen (M12.5): nächste Oberfläche
   const h = Math.min(...(planet ? [planet] : [...focusTargets.values()].filter((t) => t.radius > 0 && t.object.visible)).map((t) => focused.object.position.distanceTo(t.object.position) - t.radius));
-  craftModels.update(camera.position, focused.radius, focusTargets.get('earth')!.object.position, clock.jd, h);
+  craftModels.update(camera.position, focused.radius, earth, clock.jd, h);
 }
 
 /** Nach der Kamera (M12.5): Körper vor oder um die fokussierte Sonde bzw. den Satelliten samt Ringen halbtransparent, alle anderen deckend */
