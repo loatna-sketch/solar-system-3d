@@ -29,5 +29,6 @@ step gate-tests python3 -m unittest discover -s tools/automation -q
 step lint npm run lint
 step test npm test
 step build npm run build
+step dist python3 tools/automation/check_dist.py
 
 exit $failed
