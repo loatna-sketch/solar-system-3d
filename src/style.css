@@ -34,15 +34,32 @@ body {
   position: fixed;
   left: 12px;
   bottom: 10px;
+  max-width: calc(100% - 390px); /* endet vor dem Zeitmenü rechts unten, auch mit Ereignis-Liste (346 px) */
   font-size: 12px;
   opacity: 0.6;
   pointer-events: none;
 }
 
-#time-controls {
+/* Rechte Spalte: Info oben, Zeitmenü unten, ohne sich je zu überlappen (M13.8). Das Zeitmenü hat Vorrang, die Info scrollt. */
+#right-column {
   position: fixed;
+  top: 10px;
   right: 12px;
   bottom: 10px;
+  display: flex;
+  flex-direction: column-reverse; /* DOM: Zeitmenü (unten), dann Info (oben) */
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+#time-controls {
+  box-sizing: border-box;
+  flex: none;
+  max-height: 100%;
+  overflow-y: auto;
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -277,17 +294,36 @@ body {
 }
 
 #info-panel {
-  position: fixed;
-  top: 10px;
-  right: 12px;
   width: 220px;
+  min-height: 0;
+  overflow-y: auto;
   box-sizing: border-box;
   padding: 8px 10px;
   background: rgb(10 14 24 / 0.75);
   border: 1px solid rgb(255 255 255 / 0.08);
   border-radius: 8px;
   font-size: 12px;
-  pointer-events: none; /* Drags laufen zur Szene; nur die Handy-Leiste ist tippbar */
+  pointer-events: auto; /* scrollbar, wenn neben dem Zeitmenü wenig Platz ist */
+}
+
+/* Niedrige Fenster (Handy quer): Info links neben dem Zeitmenü statt darüber */
+@media (min-width: 601px) and (max-height: 700px) {
+  #right-column {
+    left: 270px; /* Körperliste bleibt frei */
+    flex-direction: row-reverse;
+    justify-content: flex-start;
+    align-items: flex-end;
+  }
+  #time-controls {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  #info-panel {
+    flex: 0 1 220px;
+    min-width: 0;
+    max-height: 100%;
+    align-self: flex-start;
+  }
 }
 
 #info-panel[hidden] {
@@ -400,7 +436,7 @@ body {
     overflow-y: auto;
     pointer-events: none; /* leere Fläche neben den Einträgen lässt Drags zur Szene durch */
   }
-  #body-panel:has(~ #time-controls:not(.collapsed)) {
+  #body-panel:has(~ #right-column > #time-controls:not(.collapsed)) {
     max-height: calc(100% - 66px - 190px); /* nicht unter das offene Zeitpanel laufen */
   }
   #body-search,
@@ -446,8 +482,12 @@ body {
   #hud {
     display: none;
   }
+  #right-column {
+    display: contents; /* Handy: beide wieder einzeln fix positioniert */
+  }
   #info-panel {
-    top: auto;
+    position: fixed;
+    overflow: visible;
     bottom: 8px;
     left: 8px;
     right: 60px; /* Platz für den ⏱-Button (44 px + 8 px Rand) */
@@ -482,9 +522,6 @@ body {
     border-bottom: 1px solid rgb(255 255 255 / 0.08);
     padding-bottom: 8px;
   }
-  #time-controls:not(.collapsed) ~ #info-panel {
-    bottom: 250px; /* über das offene Zeitpanel (bottom 60 px + ≈ 190 px) */
-  }
   #info-panel.open .info-rows {
     display: grid;
   }
@@ -496,9 +533,11 @@ body {
     display: flex;
   }
   #time-controls {
+    position: fixed;
     left: 8px;
     right: 8px;
-    bottom: 60px;
+    bottom: 60px; /* über Info-Leiste und ⏱-Button: die Leiste bleibt beim Öffnen stehen */
+    max-height: calc(100% - 118px); /* unter dem ≡-Button, Rest scrollt */
   }
 }
 

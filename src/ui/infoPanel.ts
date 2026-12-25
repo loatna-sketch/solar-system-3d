@@ -320,6 +320,8 @@ export interface InfoPanel {
   updateCraft(craft: CraftInfo | null): void;
   /** Fokus-Satellit (statt `update`); `null` verbirgt das Panel */
   updateSatellite(sat: SatelliteInfo | null): void;
+  /** Zeilen am Handy wieder zuklappen */
+  collapse(): void;
 }
 
 /**
@@ -327,7 +329,7 @@ export interface InfoPanel {
  * ein Tipp klappt die übrigen Zeilen auf; Esc und Fokuswechsel klappen zu (CSS wertet `open` nur am Handy aus).
  * Das DOM wird nur bei geänderter Ausgabe neu geschrieben.
  */
-export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => void = () => {}): InfoPanel {
+export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => void = () => {}, onOpen: () => void = () => {}): InfoPanel {
   const head = el('button', { type: 'button' });
   head.className = 'info-head';
   head.setAttribute('aria-expanded', 'false');
@@ -347,7 +349,11 @@ export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => 
     root.classList.toggle('open', open);
     head.setAttribute('aria-expanded', String(open));
   };
-  head.addEventListener('click', () => setOpen(!root.classList.contains('open')));
+  head.addEventListener('click', () => {
+    const open = !root.classList.contains('open');
+    setOpen(open);
+    if (open) onOpen();
+  });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') setOpen(false);
   });
@@ -382,6 +388,7 @@ export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => 
     return true;
   };
   return {
+    collapse: () => setOpen(false),
     update(body, positions, bodies, asteroid, exo, jd) {
       const id = body ? (asteroid ? `asteroid:${asteroid.num}` : body.id) : null;
       const rows = !body ? [] : exo ? exoRows(body, exo, positions) : infoRows(body, positions, bodies, asteroid, jd);

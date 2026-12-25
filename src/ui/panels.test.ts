@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterSelect, closeAll, initialPanels, isPhoneWidth, onWidthChange, togglePanel } from './panels';
+import { afterDetails, afterSelect, closeAll, initialPanels, isPhoneWidth, onWidthChange, togglePanel } from './panels';
 
 describe('panelState', () => {
   it('Breakpoint: ≤ 600 px Handy, darüber Desktop', () => {
@@ -19,6 +19,7 @@ describe('panelState', () => {
   });
   it('Auswahl schließt die Liste, das Zeitpanel bleibt', () => {
     expect(afterSelect({ list: true, time: true })).toEqual({ list: false, time: true });
+    expect(afterDetails({ list: false, time: true })).toEqual({ list: false, time: false });
   });
   it('Esc schließt beide', () => {
     expect(closeAll()).toEqual({ list: false, time: false });
