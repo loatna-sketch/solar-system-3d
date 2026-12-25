@@ -32,9 +32,12 @@ export function satellitePosition(sat: Satellite, jd: number): Vec3 | null {
   return equatorialToEcliptic(heliocentricPosition(sat.elements, jd));
 }
 
+/** Stützpunkte je Bahnring */
+export const RING_SEGMENTS = 256;
+
 /** Stützpunkte des Bahnrings zum Zeitpunkt jd (geozentrisch, ekliptikal J2000, AU) */
 export function satelliteOrbit(sat: ElementSatellite, jd: number): Vec3[] {
-  return orbitPoints(sat.elements, jd, 256).map(equatorialToEcliptic);
+  return orbitPoints(sat.elements, jd, RING_SEGMENTS).map(equatorialToEcliptic);
 }
 
 /** Einheitsvektor senkrecht zur Bahnebene (Drehsinn), ekliptikal J2000 */

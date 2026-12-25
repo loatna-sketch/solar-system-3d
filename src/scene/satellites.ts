@@ -3,7 +3,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { sceneEarthOffset, type ScaleConfig } from '../scale';
 import type { Vec3 } from '../sim/kepler';
 import {
-  orbitPeriodDays, satelliteOrbit, satellitePosition, turnsPerSecond,
+  orbitPeriodDays, satelliteOrbit, satellitePosition, turnsPerSecond, RING_SEGMENTS,
   type ElementSatellite, type Satellite, type SatelliteEntry, type TrackSatellite,
 } from '../sim/satellites';
 import type { SpacecraftTrack } from '../sim/spacecraft';
@@ -136,8 +136,9 @@ const dynamicAttribute = (count: number) => new THREE.BufferAttribute(new Float3
 function createItem(sat: Satellite, group: THREE.Group): Item {
   const base = createMarker(sat, group);
   if (sat.source === 'elements') {
-    const ring = lineOf(THREE.LineLoop, dynamicAttribute(256), SATELLITE_RING_OPACITY, group);
-    return { ...base, sat, pts: [], builtStamp: -1, builtJd: NaN, top: 0, ring };
+    const ring = lineOf(THREE.LineLoop, dynamicAttribute(RING_SEGMENTS), SATELLITE_RING_OPACITY, group);
+    const pts = Array.from({ length: RING_SEGMENTS }, () => [0, 0, 0] as Vec3);
+    return { ...base, sat, pts, builtStamp: -1, builtJd: NaN, top: 0, ring };
   }
   const sub = subdivideSection(sat.track.sections[0]);
   const attr = dynamicAttribute(sub.t.length);
@@ -181,7 +182,7 @@ function updateRing(item: RingItem, ctx: SatelliteContext): void {
   const drifted = !frozen && Math.abs(nodeDegPerDay * (ctx.jd - item.builtJd)) > RING_DRIFT_DEG;
   if (item.builtStamp === ctx.scaleStamp && !drifted) return;
   if (!frozen || Number.isNaN(item.builtJd)) item.builtJd = ctx.jd;
-  item.pts = satelliteOrbit(item.sat, item.builtJd).map((p) => sceneEarthOffset(p, ctx.cfg));
+  satelliteOrbit(item.sat, item.builtJd).forEach((p, i) => sceneEarthOffset(p, ctx.cfg, item.pts[i]));
   item.top = item.pts.reduce((best, p, i) => (p[1] > item.pts[best][1] ? i : best), 0);
   const attr = item.ring.geometry.getAttribute('position') as THREE.BufferAttribute;
   anchorPoints(item.pts, [0, 0, 0], attr.array as Float32Array);
@@ -205,7 +206,7 @@ function updateItem(item: Item, ctx: SatelliteContext): void {
     // Schneller als 1 Umlauf/s: Punkt aus, das Label sitzt am nördlichsten Ringpunkt (ADR 0011)
     const fast = turnsPerSecond(orbitPeriodDays(item.sat), ctx.simDaysPerSecond) > 1;
     marker.visible = !fast;
-    if (fast) offset.splice(0, 3, ...item.pts[item.top]);
+    if (fast) [offset[0], offset[1], offset[2]] = item.pts[item.top];
   } else if (ctx.tracks) updateTrack(item, ctx);
   obj.root.position.set(ctx.earth[0] + offset[0], ctx.earth[1] + offset[1], ctx.earth[2] + offset[2]);
 }

@@ -98,6 +98,14 @@ describe('Erdorbiter (mittlere Elemente, M14.4)', () => {
     }
   });
 
+  it('Phase: kurz nach der Anschlusszeile < 10° neben Horizons', () => {
+    expect(fixture.phases.map((x) => x.id)).toEqual(['iss', 'hubble']);
+    for (const x of fixture.phases) {
+      const s = sat(x.id) as ElementSatellite;
+      expect(angleDeg(satellitePosition(s, x.jd)!, x.r as Vec3), x.id).toBeLessThan(10);
+    }
+  });
+
   it('Ort liegt auf dem Ring, senkrecht zur Bahnnormale; Umlaufzeit ≈ 93–95 min', () => {
     for (const s of orbiters) {
       const jd = s.startJd + 9000.3;

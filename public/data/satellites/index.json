@@ -1,5 +1,5 @@
 {
- "source": "JPL Horizons (ssd.jpl.nasa.gov), geocentric, ecliptic J2000, AU, AU/d, TDB",
+ "source": "JPL Horizons (ssd.jpl.nasa.gov), geocentric; tracks: ecliptic J2000, AU, AU/d, TDB; elements: equatorial (ICRF), AU, deg, deg/century",
  "fetched": "2026-12-24",
  "satellites": [
   {

@@ -151,6 +151,12 @@ async function meanElements({ horizons: command }, today) {
   };
 }
 
+/** Fixture: Ort 0,1 d nach der Anschlusszeile (ekliptikal J2000, AU) – prüft die Phase L */
+async function positionTruth({ horizons: command }, today) {
+  const [p] = parse(command, await horizons({ COMMAND: `'${command}'`, TLIST_TYPE: 'JD', TLIST: `'${(today + 0.1).toFixed(6)}'` }));
+  return { jd: p.jd, r: p.r };
+}
+
 /** Fixture: 6 oskulierende Bahnnormalen (ekliptikal J2000) und a neben dem Tagesraster */
 async function elementsTruth({ horizons: command }, today) {
   const times = Array.from({ length: 6 }, (_, k) => today - FIT_DAYS + ((k + 0.5) / 6) * FIT_DAYS + 17 / MIN_PER_DAY);
@@ -203,6 +209,7 @@ mkdirSync(dir, { recursive: true });
 const index = [];
 const samples = [];
 const orbits = [];
+const phases = [];
 const today = Math.floor(jdOfDate(new Date().toISOString().slice(0, 10)));
 for (const sat of SATELLITES) {
   if (sat.elements) {
@@ -212,6 +219,7 @@ for (const sat of SATELLITES) {
     const { id, name, kind } = sat;
     index.push({ id, name, kind, source: 'elements', horizons: sat.horizons, startJd: jdOf(startMin), endJd: jdOfDate(ELEMENTS_END), elements });
     for (const x of await elementsTruth(sat, today)) orbits.push({ id, ...x });
+    phases.push({ id, ...(await positionTruth(sat, today)) });
     continue;
   }
   const { startMin, endMin } = await coverage(sat);
@@ -245,9 +253,9 @@ for (const sat of SATELLITES) {
 
 writeFileSync(
   new URL('index.json', dir),
-  JSON.stringify({ source: 'JPL Horizons (ssd.jpl.nasa.gov), geocentric, ecliptic J2000, AU, AU/d, TDB', fetched: new Date().toISOString().slice(0, 10), satellites: index }, null, 1) + '\n',
+  JSON.stringify({ source: 'JPL Horizons (ssd.jpl.nasa.gov), geocentric; tracks: ecliptic J2000, AU, AU/d, TDB; elements: equatorial (ICRF), AU, deg, deg/century', fetched: new Date().toISOString().slice(0, 10), satellites: index }, null, 1) + '\n',
 );
 writeFileSync(
   new URL('../src/sim/__fixtures__/horizons-satellites.json', import.meta.url),
-  `{"source": "JPL Horizons, geocentric, ecliptic J2000, AU, TDB; Zeitpunkte außerhalb des Datensatzes",\n"samples": [\n${samples.map((x) => JSON.stringify(x)).join(',\n')}\n],\n"orbits": [\n${orbits.map((x) => JSON.stringify(x)).join(',\n')}\n]}\n`,
+  `{"source": "JPL Horizons, geocentric, ecliptic J2000, AU, TDB; Zeitpunkte außerhalb des Datensatzes",\n"samples": [\n${samples.map((x) => JSON.stringify(x)).join(',\n')}\n],\n"orbits": [\n${orbits.map((x) => JSON.stringify(x)).join(',\n')}\n],\n"phases": [\n${phases.map((x) => JSON.stringify(x)).join(',\n')}\n]}\n`,
 );
