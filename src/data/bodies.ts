@@ -73,7 +73,7 @@ export interface BodyData {
   rings?: RingData;
   /**
    * `rotation` ist keine belegte Periode, sondern ein Platzhalter für die Anzeige (Rate = mittlere Bewegung, ADR 0003):
-   * `unknown` = kein Sterntag anzeigen, `chaotic` = keine feste Periode (Hyperion, https://science.nasa.gov/saturn/moons/hyperion/).
+   * `unknown` = im Repo keine belegte Periode, kein Sterntag (Literaturwerte ggf. nachtragen), `chaotic` = keine feste Periode (Hyperion, https://science.nasa.gov/saturn/moons/hyperion/).
    */
   spin?: 'unknown' | 'chaotic';
   /** Gebundene Rotation (Monde, M6.6): `rotation` folgt der Bahn, die Anzeige deckelt die Drehgeschwindigkeit nicht */

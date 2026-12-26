@@ -110,7 +110,7 @@ describe('infoRows', () => {
 });
 
 describe('Sterntag nur mit belegter Rotationsperiode (M15.4)', () => {
-  // Zahlenwert nur für Körper mit belegter Periode (IAU WGCCRE bzw. ADR 0003); neue Körper hier bewusst ergänzen
+  // Zahlenwert nur für Körper mit belegter Periode (IAU WGCCRE; Eris, Haumea, Makemake: Quellen in ADR 0003); neue Körper hier bewusst ergänzen
   const MEASURED = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'ceres', 'pluto', 'eris', 'haumea', 'makemake'];
   const day = (id: string) => infoRows(byId(id), positions, bodies).find((r) => r.key === 'day')?.value;
 

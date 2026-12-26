@@ -108,6 +108,8 @@ Akzeptiert: Irreguläre Monde (Himalia 11, Phoebe 12, Nereid im Apozentrum 11 Ei
   Erdmond nach IAU (α 269,9949, δ 66,5392, W = 38,3213 + 13,17635815 d).
 - Zwergplaneten: Ceres IAU (291,418 / 66,764; W = 170,650 + 952,1532 d), Pluto (132,993 / −6,163; W = 302,695 + 56,3625225 d),
   Eris/Haumea/Makemake mit Pol = ekliptischer Nordpol (270 / 66,5607), Raten 22,805 / 2206,7 / 378,4 °/d.
+  Quellen der Perioden (M15.4): Eris 15,79 d, gebunden an Dysnomia (Szakáts et al. 2023, https://doi.org/10.1051/0004-6361/202245234);
+  Haumea 3,915 h (Rabinowitz et al. 2006, https://arxiv.org/abs/astro-ph/0509401); Makemake 22,83 h, vorläufig (Hromakina et al. 2019, https://doi.org/10.1051/0004-6361/201935274).
 - Grundfarben: Standard `#9a9a9a`; Io `#d9c26a`, Europa `#c9b9a0`, Titan `#d4a04c`, Enceladus `#f2f2f2`, Triton `#c8b8b0`,
   Pluto `#c9a888`, Makemake `#c98b62`, Eris/Haumea `#e6e6e6`, Phobos/Deimos `#6b5f55`. `texture` wird optional.
 - USGS/NASA-Mosaike auf 2048×1024 JPG (q85) herunterskaliert, equirektangular, Länge 0° in der Bildmitte wie die übrigen Texturen,
