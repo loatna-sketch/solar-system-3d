@@ -70,11 +70,8 @@ function intro(body: BodyData, parent: BodyData | undefined): string {
 function bodyEntry(body: BodyData): Entry {
   const parent = bodies.find((b) => b.id === body.parent);
   // ohne Positionen und Zeit liefert das Panel genau die zeitunabhängigen Zeilen
-  // Ungebundene Monde haben in bodies.json nur eine Platzhalter-Rotation (Rate = mittlere Bewegung, ADR 0003): kein Sterntag.
   // Die Mond-Inklinationen gelten zur Ekliptik, nicht wie üblich zum Äquator des Planeten.
-  const placeholderSpin = body.type === 'moon' && !body.synchronous;
   const rows = infoRows(body, new Map(), allBodies)
-    .filter((r) => !(placeholderSpin && r.key === 'day'))
     .map((r) => (parent && r.key === 'i' ? { ...r, label: `${r.label} (zur Ekliptik)` } : r));
   const value = (key: string) => rows.find((r) => r.key === key)?.value;
   const sentences = [intro(body, parent)];
@@ -86,6 +83,7 @@ function bodyEntry(body: BodyData): Entry {
   }
   const day = value('day');
   if (day === 'gebunden') sentences.push(`Die Rotation ist gebunden: ${named(body.id, escapeHtml(body.name), true)} dreht sich einmal je Umlauf.`);
+  else if (day === 'chaotisch') sentences.push(`Die Rotation ist chaotisch: ${named(body.id, escapeHtml(body.name), true)} taumelt ohne feste Periode.`);
   else if (day) sentences.push(`Eine Drehung um die eigene Achse (Sterntag) dauert ${spell(day.replace(', rückläufig', ''))}${day.endsWith('rückläufig') ? ' und ist rückläufig' : ''}.`);
   const moons = bodies.filter((b) => b.parent === body.id);
   if (moons.length) {

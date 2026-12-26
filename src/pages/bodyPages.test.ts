@@ -58,8 +58,10 @@ describe('statische Körper-Seiten (ADR 0012)', () => {
     expect(page('phobos')).not.toContain('Wusstest du?');
   });
 
-  it('kein Sterntag aus der Platzhalter-Rotation ungebundener Monde', () => {
-    for (const id of ['himalia', 'hyperion', 'phoebe', 'nereid', 'nix', 'hydra', 'dysnomia']) expect(page(id)).not.toContain('Sterntag');
+  it('kein Sterntag aus der Platzhalter-Rotation ungebundener Monde, Hyperion „chaotisch“', () => {
+    for (const id of ['himalia', 'phoebe', 'nereid', 'nix', 'hydra', 'dysnomia']) expect(page(id)).not.toContain('Sterntag');
+    expect(page('hyperion')).toContain('<dt>Sterntag</dt><dd>chaotisch</dd>');
+    expect(page('hyperion')).toContain('Die Rotation ist chaotisch');
     expect(page('mimas')).toContain('Sterntag');
     expect(page('mimas')).toContain('Inklination i (zur Ekliptik)');
   });
