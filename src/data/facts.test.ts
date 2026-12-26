@@ -5,7 +5,7 @@ import { AU_KM, EARTH_RADIUS_KM } from '../scale';
 import { orbitPeriodDays, type ElementSatellite } from '../sim/satellites';
 import { C_KM_S } from '../sim/spacecraft';
 import { bodies, comets } from './bodies';
-import { factFor, facts } from './facts';
+import { factFor, facts, factTextFor } from './facts';
 
 const ids = [...bodies, ...comets, ...craftIndex.spacecraft, ...satelliteIndex.satellites].map((o) => o.id);
 const body = (id: string) => bodies.find((b) => b.id === id)!;
@@ -24,22 +24,31 @@ describe('facts.json (M15.3)', () => {
 
   it('Quelle als URL, Text ≤ 220 Zeichen', () => {
     for (const f of facts) {
-      expect(f.source, f.id).toMatch(/^https:\/\/(science\.nasa\.gov|en\.wikipedia\.org)\//);
+      expect(f.source, f.id).toMatch(/^https:\/\/(science\.nasa\.gov|en\.wikipedia\.org|www\.cosmos\.esa\.int)\//);
       expect(f.de.length, f.id).toBeLessThanOrEqual(220);
     }
   });
 
-  it('Umfang laut Karte: Sonne, Planeten, Zwergplaneten, Kometen, Sonden, Satelliten vollständig', () => {
+  it('Umfang laut Karte: Sonne, Planeten, Zwergplaneten, Kometen, Sonden, Satelliten vollständig, große Monde', () => {
     const required = [
       ...bodies.filter((b) => b.type !== 'moon').map((b) => b.id),
       ...[...comets, ...craftIndex.spacecraft, ...satelliteIndex.satellites].map((o) => o.id),
+      ...['moon', 'io', 'europa', 'ganymede', 'callisto', 'titan', 'enceladus', 'iapetus', 'mimas', 'miranda', 'triton', 'charon'],
     ];
     for (const id of required) expect(factFor(id), id).toBeDefined();
+  });
+
+  it('Panel-IDs: Präfix sat:/craft:, kein Text in Sandbox und beim Asteroiden', () => {
+    expect(factTextFor('earth')).toBe(factFor('earth')!.de);
+    expect(factTextFor('sat:iss')).toBe(factFor('iss')!.de);
+    expect(factTextFor('craft:juno')).toBe(factFor('juno')!.de);
+    for (const id of [null, 'sandbox:earth', 'asteroid:4', 'phobos']) expect(factTextFor(id)).toBeUndefined();
   });
 
   it('Zahlen passen zu den Daten im Repo', () => {
     // Merkur: Sonnentag = 1 / (1/Sterntag − 1/Jahr)
     expect(1 / (1 / spin('mercury') - 1 / year('mercury'))).toBeCloseTo(176, 0);
+    expect(1 / (1 / spin('mercury') - 1 / year('mercury')) / year('mercury')).toBeCloseTo(2, 2);
     expect(spin('venus')).toBeGreaterThan(year('venus'));
     expect(Math.round(spin('venus'))).toBe(243);
     expect(Math.round(year('venus'))).toBe(225);

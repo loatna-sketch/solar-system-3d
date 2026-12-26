@@ -8,7 +8,7 @@ import { equilibriumTempK, insolationEarth, planetType, resolvePlanets, starLumi
 import { dateToJd, jdToDate } from '../sim/time';
 import { TAIL_MAX_AU, tailLengthAu } from '../sim/comet';
 import { el } from './dom';
-import { factFor } from '../data/facts';
+import { factTextFor } from '../data/facts';
 import { MODEL_SPECS } from '../scene/spacecraftModel';
 import { orbitPeriodDays, satellitePosition, type ElementSatellite, type Satellite } from '../sim/satellites';
 import { C_KM_S } from '../sim/spacecraft';
@@ -374,8 +374,7 @@ export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => 
       lastId = id;
       setOpen(false);
       enc.replaceChildren(); // Begegnungs-Buttons gehören zur Sonde (siehe updateCraft)
-      // Sandbox-IDs haben keinen Eintrag: dort ist die Welt verändert, die Fakten gälten nicht
-      const text = id === null ? undefined : factFor(id.replace(/^(sat|craft):/, ''))?.de;
+      const text = factTextFor(id);
       factText.textContent = text ?? '';
       fact.hidden = !text;
     }
