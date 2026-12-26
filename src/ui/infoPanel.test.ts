@@ -109,6 +109,26 @@ describe('infoRows', () => {
   });
 });
 
+describe('Sterntag nur mit belegter Rotationsperiode (M15.4)', () => {
+  // Zahlenwert nur für Körper mit belegter Periode (IAU WGCCRE bzw. ADR 0003); neue Körper hier bewusst ergänzen
+  const MEASURED = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'ceres', 'pluto', 'eris', 'haumea', 'makemake'];
+  const day = (id: string) => infoRows(byId(id), positions, bodies).find((r) => r.key === 'day')?.value;
+
+  it('Zahlenwert genau für die belegten Körper, sonst „gebunden“, „chaotisch“ oder keine Zeile', () => {
+    const numeric = bodies.filter((b) => /\d/.test(day(b.id) ?? '')).map((b) => b.id);
+    expect(numeric).toEqual(MEASURED);
+  });
+
+  it('ungebundene Monde: keine Zeile, Hyperion „chaotisch“', () => {
+    for (const id of ['himalia', 'phoebe', 'nereid', 'nix', 'hydra', 'dysnomia']) expect(day(id), id).toBeUndefined();
+    expect(day('hyperion')).toBe('chaotisch');
+  });
+
+  it('jeder Mond ist gebunden oder als ohne belegte Periode markiert', () => {
+    for (const b of bodies.filter((x) => x.type === 'moon')) expect(!!b.synchronous !== !!b.spin, b.id).toBe(true);
+  });
+});
+
 describe('Info-Zeilen einer Raumsonde (M8.3)', () => {
   const voyager1 = JSON.parse(readFileSync(new URL('../../public/data/spacecraft/voyager1.json', import.meta.url), 'utf8')) as SpacecraftTrack;
   const planetAt: PlanetPosition = (id, jd) => heliocentricPositions(bodies, jd).get(id)!;

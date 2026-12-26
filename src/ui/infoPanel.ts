@@ -253,7 +253,8 @@ export function infoRows(
   }
   const rate = body.rotation.rate;
   if (body.synchronous) add('day', 'Sterntag', 'gebunden');
-  else if (rate !== 0) add('day', 'Sterntag', `${formatDuration(360 / Math.abs(rate))}${rate < 0 ? ', rückläufig' : ''}`);
+  else if (body.spin === 'chaotic') add('day', 'Sterntag', 'chaotisch');
+  else if (!body.spin && rate !== 0) add('day', 'Sterntag', `${formatDuration(360 / Math.abs(rate))}${rate < 0 ? ', rückläufig' : ''}`);
 
   if (o) {
     add('a', 'Halbachse a', parent ? `${formatSig(o.a[0] * AU_KM)} km` : `${formatSig(o.a[0])} AU`);
@@ -320,7 +321,7 @@ export const HINTS: Readonly<Record<string, string>> = {
   'Exzentrizität e': 'Wie stark die Bahn vom Kreis abweicht: 0 ist ein Kreis, nahe 1 eine sehr lang gezogene Ellipse.',
   'Inklination i': 'Neigung der Bahnebene gegen die Ekliptik, die Ebene der Erdbahn.',
   'i zur Sichtlinie': 'Neigung der Bahn gegen die Himmelsebene: Bei 90° sehen wir sie genau von der Kante.',
-  Sterntag: 'Eine Drehung um die eigene Achse, gemessen an den Sternen (nicht von Mittag zu Mittag). „Gebunden“: eine Drehung je Umlauf.',
+  Sterntag: 'Eine Drehung um die eigene Achse, gemessen an den Sternen (nicht von Mittag zu Mittag). „Gebunden“: eine Drehung je Umlauf. „Chaotisch“: taumelt ohne feste Periode.',
   'Letztes Perihel': PERIHEL,
   'Nächstes Perihel': PERIHEL,
   'Periastron ω': 'Lage des sternnächsten Punkts auf der Bahn, als Winkel angegeben.',
