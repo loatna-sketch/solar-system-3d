@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bodies, comets } from '../data/bodies';
 import craftIndex from '../../public/data/spacecraft/index.json';
 import satelliteIndex from '../../public/data/satellites/index.json';
+import { facts } from '../data/facts';
 import { buildPages, buildSitemap, SITE } from './bodyPages';
 
 const pages = buildPages();
@@ -50,6 +51,11 @@ describe('statische Körper-Seiten (ADR 0012)', () => {
     expect(page('gaia')).toContain('abgeschaltet');
     expect(page('moon')).toContain('Der Mond ist der Mond der');
     expect(page('iss')).toContain('Die ISS umkreist');
+  });
+
+  it('„Wusstest du?“ mit demselben Text wie im Panel, nur bei vorhandenem Eintrag', () => {
+    for (const f of facts) expect(page(f.id), f.id).toContain(f.de.replace(/"/g, '&quot;'));
+    expect(page('phobos')).not.toContain('Wusstest du?');
   });
 
   it('kein Sterntag aus der Platzhalter-Rotation ungebundener Monde', () => {

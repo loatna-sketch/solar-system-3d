@@ -3,6 +3,7 @@
  * die Werte kommen aus denselben Funktionen wie das Info-Panel. Geschrieben von scripts/build-pages.mjs nach `vite build`.
  */
 import { bodies, comets, cometToBody, type BodyData } from '../data/bodies';
+import { factFor } from '../data/facts';
 import { craftRows, encounterLabel, infoRows, satelliteInfo, satelliteRows, type InfoRow } from '../ui/infoPanel';
 import { displayEncounters, type SpacecraftIndexEntry } from '../scene/spacecraft';
 import type { Satellite, SatelliteEntry } from '../sim/satellites';
@@ -176,6 +177,10 @@ function render(e: Entry): Page {
   const description = describe(e.sentences);
   const t = escapeHtml(title);
   const url = SITE + path;
+  const fact = factFor(e.id);
+  const factHtml = fact
+    ? `<h2>Wusstest du?</h2>\n<p>${escapeHtml(fact.de)} <a href="${escapeHtml(fact.source)}">Quelle</a></p>\n`
+    : '';
   const html = `<!doctype html>
 <html lang="de">
 <head>
@@ -201,7 +206,7 @@ function render(e: Entry): Page {
 <dl>
 ${e.rows.map((r) => `<dt>${escapeHtml(r.label)}</dt><dd>${escapeHtml(r.value)}</dd>`).join('\n')}
 </dl>
-</main>
+${factHtml}</main>
 <footer><p>Quelle: ${escapeHtml(e.source)}</p></footer>
 </body>
 </html>

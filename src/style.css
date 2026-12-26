@@ -363,6 +363,35 @@ body {
   color: #ddd;
 }
 
+.info-hint {
+  all: unset;
+  cursor: help;
+  color: #8ab4ff;
+  padding: 0 3px;
+}
+
+.info-hint:focus-visible {
+  outline: 2px solid rgb(140 170 230 / 0.8);
+  border-radius: 4px;
+}
+
+.info-tip {
+  position: fixed;
+  z-index: 10;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  background: #161d2e;
+  border: 1px solid rgb(140 170 230 / 0.5);
+  border-radius: 6px;
+  color: #eee;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.info-tip[hidden] {
+  display: none;
+}
+
 .info-enc {
   display: flex;
   flex-direction: column;
@@ -391,6 +420,26 @@ body {
 
 .info-enc button:hover {
   background: rgb(60 90 150 / 0.65);
+}
+
+.info-fact {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.info-fact[hidden] {
+  display: none;
+}
+
+.info-fact-title {
+  color: #9aa6bd;
+}
+
+.info-fact p {
+  margin: 2px 0 0;
+  color: #ddd;
+  line-height: 1.4;
 }
 
 .panel-toggle {
@@ -507,6 +556,11 @@ body {
     font-size: 14px;
     cursor: pointer;
   }
+  /* größere Tippfläche, ohne die Zeilenhöhe zu ändern */
+  .info-hint {
+    padding: 4px 10px;
+    margin: -4px -6px -4px -6px;
+  }
   .info-head:focus-visible {
     outline: 2px solid rgb(140 170 230 / 0.8);
     outline-offset: -2px;
@@ -531,6 +585,21 @@ body {
   }
   #info-panel.open .info-enc:not(:empty) {
     display: flex;
+  }
+  /* column-reverse: Kopfzeile unten, darüber der Fakt, oben die Datenzeilen (Fakt steht so „unter den Daten“) */
+  .info-head {
+    order: -2;
+  }
+  .info-fact {
+    order: -1;
+    display: none;
+    margin: 0;
+    padding: 8px 0;
+    border: 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  }
+  #info-panel.open .info-fact:not([hidden]) {
+    display: block;
   }
   #time-controls {
     position: fixed;

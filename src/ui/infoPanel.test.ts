@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { clampToCoverage, trackCoverage, lightTimeHours, spacecraftPosition, spacecraftSpeedKmS, type PlanetPosition, type SpacecraftTrack } from '../sim/spacecraft';
 import { exoSystems, type ExoSystem } from '../data/exoplanets';
 import { toBodyData } from '../sim/exoplanet';
-import { LAUNCH_DATES, exoRows, formatLightYears, formatYear, craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle, sandboxRows, satelliteInfo, satelliteRows } from './infoPanel';
+import { HINTS, LAUNCH_DATES, exoRows, formatLightYears, formatYear, craftRows, encounterLabel, formatDate, formatDistance, formatDuration, formatPeriod, formatSig, infoRows, infoTitle, sandboxRows, satelliteInfo, satelliteRows } from './infoPanel';
 import type { ElementSatellite, TrackSatellite, SatelliteEntry } from '../sim/satellites';
 
 const positions = heliocentricPositions(bodies, JD_J2000);
@@ -287,5 +287,25 @@ describe('Info-Zeilen eines Erdorbiters (M14.5)', () => {
   it('Hubble: Teleskop, Start am 24.04.1990', () => {
     expect(rows('hubble').type).toBe('Weltraumteleskop');
     expect(rows('hubble').start).toBe('24.04.1990');
+  });
+});
+
+describe('Erklärungen ⓘ (M15.3)', () => {
+  it('Halbachse, Exzentrizität, Inklination und Sterntag haben eine Erklärung; Geläufiges nicht', () => {
+    const labels = infoRows(byId('mars'), positions, bodies).map((r) => r.label);
+    for (const l of ['Halbachse a', 'Exzentrizität e', 'Inklination i', 'Sterntag']) {
+      expect(labels).toContain(l);
+      expect(HINTS[l]).toBeTruthy();
+    }
+    for (const l of ['Typ', 'Radius']) expect(HINTS[l]).toBeUndefined();
+  });
+  it('jede Erklärung gehört zu einer Zeile, die das Panel wirklich zeigt', () => {
+    const used = new Set<string>();
+    const collect = (rows: { label: string }[]) => rows.forEach((r) => used.add(r.label));
+    const all = [...bodies, ...comets.map(cometToBody)];
+    for (const b of all) collect(infoRows(b, heliocentricPositions(all, JD_J2000), all, undefined, JD_J2000));
+    for (const system of exoSystems) for (const b of toBodyData(system)) collect(exoRows(b, system, new Map()));
+    collect(craftRows({ id: 'x', name: 'x', startJd: JD_J2000, sunAu: 1, earthAu: 1, lightHours: 1, speedKmS: 1, encounters: [] }));
+    for (const label of Object.keys(HINTS)) expect(used, label).toContain(label);
   });
 });
