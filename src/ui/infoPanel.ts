@@ -312,6 +312,25 @@ export function exoRows(body: BodyData, system: ExoSystem, positions: ReadonlyMa
   return rows;
 }
 
+const PERIHEL = 'Perihel: der sonnennächste Punkt der Bahn.';
+
+/** Erklärungen zu weniger geläufigen Zeilen, je Beschriftung (ⓘ im Panel) */
+export const HINTS: Readonly<Record<string, string>> = {
+  'Halbachse a': 'Große Halbachse: der halbe längste Durchmesser der Bahnellipse, grob der mittlere Abstand zum Zentralkörper.',
+  'Exzentrizität e': 'Wie stark die Bahn vom Kreis abweicht: 0 ist ein Kreis, nahe 1 eine sehr lang gezogene Ellipse.',
+  'Inklination i': 'Neigung der Bahnebene gegen die Ekliptik, die Ebene der Erdbahn.',
+  'i zur Sichtlinie': 'Neigung der Bahn gegen die Himmelsebene: Bei 90° sehen wir sie genau von der Kante.',
+  Sterntag: 'Eine Drehung um die eigene Achse, gemessen an den Sternen (nicht von Mittag zu Mittag). „Gebunden“: eine Drehung je Umlauf.',
+  'Letztes Perihel': PERIHEL,
+  'Nächstes Perihel': PERIHEL,
+  'Periastron ω': 'Lage des sternnächsten Punkts auf der Bahn, als Winkel angegeben.',
+  Einstrahlung: 'Sternenergie je Fläche im Vergleich zu dem, was die Erde von der Sonne bekommt.',
+  T_eq: 'Gleichgewichtstemperatur, berechnet ohne Atmosphäre und Rückstrahlung. Die echte Oberfläche kann deutlich abweichen.',
+  T_eff: 'Effektivtemperatur: die Temperatur der leuchtenden Sternoberfläche.',
+  Leuchtkraft: 'Gesamte abgestrahlte Leistung; L☉ ist die der Sonne.',
+  Lichtlaufzeit: 'So lange braucht ein Funksignal zwischen Objekt und Erde.',
+};
+
 export interface InfoPanel {
   /** Fokus-Körper (`null` = Übersicht, Panel verborgen) */
   update(body: BodyData | null, positions: ReadonlyMap<string, Vec3>, bodies: readonly BodyData[], asteroid?: AsteroidInfo, exo?: ExoSystem | null, jd?: number): void;
@@ -350,10 +369,48 @@ export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => 
   factTitle.className = 'info-fact-title';
   const factText = el('p');
   fact.append(factTitle, factText);
-  root.append(head, list, enc, fact);
+  const tip = el('div');
+  tip.className = 'info-tip';
+  tip.id = 'info-tip';
+  tip.setAttribute('role', 'tooltip');
+  tip.hidden = true;
+  root.append(head, list, enc, fact, tip);
+
+  const hideTip = () => {
+    tip.hidden = true;
+  };
+  /** Über dem ⓘ, falls dort Platz ist, sonst darunter; `fixed`, damit das Panel nichts abschneidet oder springt */
+  const showTip = (anchor: HTMLElement, text: string) => {
+    tip.textContent = text;
+    tip.hidden = false;
+    const panel = root.getBoundingClientRect();
+    const at = anchor.getBoundingClientRect();
+    tip.style.left = `${panel.left}px`;
+    tip.style.width = `${panel.width}px`;
+    const above = at.top - tip.offsetHeight - 4;
+    tip.style.top = `${above >= 4 ? above : at.bottom + 4}px`;
+  };
+  const hintButton = (label: string, text: string) => {
+    const b = el('button', { type: 'button', textContent: 'ⓘ' });
+    b.className = 'info-hint';
+    b.setAttribute('aria-label', `Erklärung: ${label}`);
+    b.setAttribute('aria-describedby', tip.id);
+    for (const type of ['pointerenter', 'focus', 'click']) b.addEventListener(type, () => showTip(b, text));
+    b.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') hideTip();
+    });
+    b.addEventListener('blur', hideTip);
+    return b;
+  };
+  // Touch: Tipp daneben schließt (iOS fokussiert Buttons nicht, `blur` käme nie)
+  document.addEventListener('pointerdown', (e) => {
+    if (!(e.target instanceof Element && e.target.closest('.info-hint'))) hideTip();
+  });
+  root.addEventListener('scroll', hideTip);
 
   const setOpen = (open: boolean) => {
     root.classList.toggle('open', open);
+    if (!open) hideTip();
     head.setAttribute('aria-expanded', String(open));
   };
   head.addEventListener('click', () => {
@@ -362,17 +419,23 @@ export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => 
     if (open) onOpen();
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') setOpen(false);
+    if (e.key !== 'Escape') return;
+    setOpen(false);
+    hideTip();
   });
 
   let lastKey = '';
   let lastId: string | null = null;
+  /** Beschriftungen der aufgebauten Zeilen und ihre Werte-Zellen */
+  let labels = '';
+  let values: HTMLElement[] = [];
   /** Gemeinsamer Schreibpfad: Panel nur bei geänderter Ausgabe neu schreiben */
   const show = (id: string | null, title: string, rows: InfoRow[]) => {
     root.hidden = id === null;
     if (id !== lastId) {
       lastId = id;
       setOpen(false);
+      hideTip();
       enc.replaceChildren(); // Begegnungs-Buttons gehören zur Sonde (siehe updateCraft)
       const text = factTextFor(id);
       factText.textContent = text ?? '';
@@ -388,11 +451,21 @@ export function createInfoPanel(root: HTMLElement, onEncounter: (jd: number) => 
     nameEl.textContent = title;
     const sum = rows.find((r) => r.key === 'sun') ?? rows[0];
     sumEl.textContent = sum ? sum.value : '';
+    // Bei gleichen Zeilen nur die Werte tauschen: sonst verschwände das ⓘ samt Erklärung bei jedem Zeitschritt
+    const shape = id + '|' + rows.map((r) => r.label).join('|');
+    if (shape === labels) {
+      rows.forEach((r, n) => (values[n]!.textContent = r.value));
+      return true;
+    }
+    labels = shape;
+    hideTip();
+    values = rows.map((r) => el('dd', { textContent: r.value }));
     list.replaceChildren(
-      ...rows.flatMap((r) => {
+      ...rows.flatMap((r, n) => {
         const dt = el('dt', { textContent: r.label });
-        const dd = el('dd', { textContent: r.value });
-        return [dt, dd];
+        const hint = HINTS[r.label];
+        if (hint) dt.append(' ', hintButton(r.label, hint));
+        return [dt, values[n]!];
       }),
     );
     return true;
