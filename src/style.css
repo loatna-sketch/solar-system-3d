@@ -393,6 +393,26 @@ body {
   background: rgb(60 90 150 / 0.65);
 }
 
+.info-fact {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.info-fact[hidden] {
+  display: none;
+}
+
+.info-fact-title {
+  color: #9aa6bd;
+}
+
+.info-fact p {
+  margin: 2px 0 0;
+  color: #ddd;
+  line-height: 1.4;
+}
+
 .panel-toggle {
   display: none;
 }
@@ -531,6 +551,21 @@ body {
   }
   #info-panel.open .info-enc:not(:empty) {
     display: flex;
+  }
+  /* column-reverse: Kopfzeile unten, darüber der Fakt, oben die Datenzeilen (Fakt steht so „unter den Daten“) */
+  .info-head {
+    order: -2;
+  }
+  .info-fact {
+    order: -1;
+    display: none;
+    margin: 0;
+    padding: 8px 0;
+    border: 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  }
+  #info-panel.open .info-fact:not([hidden]) {
+    display: block;
   }
   #time-controls {
     position: fixed;
