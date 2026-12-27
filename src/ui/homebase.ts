@@ -113,9 +113,10 @@ export const formatSite = ({ lat, lon }: { lat: number; lon: number }): string =
 
 export interface HomebaseForm {
   readonly element: HTMLFormElement;
+  /** „Ort ändern“: klappt das Formular auf und zu */
+  readonly button: HTMLButtonElement;
   /** Offen und sichtbar (am Handy kann das Panel eingeklappt sein) */
   isOpen(): boolean;
-  toggle(): void;
   close(): void;
 }
 
@@ -141,6 +142,14 @@ export function createHomebaseForm(store: HomebaseStore, onChange: () => void): 
   status.setAttribute('role', 'status');
   form.append(here, row, status, el('small', { textContent: 'Bleibt in diesem Browser, wird nie gesendet.' }));
 
+  const button = el('button', { type: 'button', textContent: 'Ort ändern' });
+  button.setAttribute('aria-controls', 'homebase-form');
+  const setOpen = (open: boolean) => {
+    form.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  };
+  setOpen(false);
+
   /** eine späte Antwort der Geolocation darf nichts mehr überschreiben */
   let request = 0;
   const reset = () => {
@@ -154,9 +163,16 @@ export function createHomebaseForm(store: HomebaseStore, onChange: () => void): 
   };
   const close = () => {
     reset();
-    form.hidden = true;
+    setOpen(false);
   };
 
+  button.addEventListener('click', () => {
+    button.blur();
+    if (!form.hidden) return close();
+    reset();
+    fill(store.current === EXAMPLE_HOMEBASE ? null : store.current);
+    setOpen(true);
+  });
   here.addEventListener('click', () => {
     here.blur();
     reset();
@@ -201,13 +217,8 @@ export function createHomebaseForm(store: HomebaseStore, onChange: () => void): 
 
   return {
     element: form,
+    button,
     isOpen: () => !form.hidden && form.getClientRects().length > 0,
-    toggle() {
-      if (!form.hidden) return close();
-      reset();
-      fill(store.current === EXAMPLE_HOMEBASE ? null : store.current);
-      form.hidden = false;
-    },
     close,
   };
 }

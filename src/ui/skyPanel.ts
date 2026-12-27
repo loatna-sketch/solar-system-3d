@@ -12,7 +12,7 @@ export const SKY_ENTER_RATE = 1 / 86_400;
 /** Tempo beim Einschalten; ein Link (`byUser = false`) wird nur auf die schnellste Stufe begrenzt */
 export const skyRate = (rate: number, byUser: boolean): number => Math.min(rate, byUser ? SKY_ENTER_RATE : SKY_MAX_RATE);
 
-export type SkyKeyAction = 'pass' | 'block' | 'toggle';
+export type SkyKeyAction = 'pass' | 'block' | 'toggle' | 'closeForm';
 
 /**
  * Trennung von der Weltraumansicht: Im Himmel erreichen nur Leertaste und `Pos1` die übrigen Tastenkürzel, `V`/`Esc` schalten aus.
@@ -22,9 +22,11 @@ export function skyKey(
   e: { key: string; code: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; repeat: boolean },
   on: boolean,
   inField: boolean,
+  formOpen = false,
 ): SkyKeyAction {
   // Gehaltenes `Esc` nach dem Ausschalten darf im Weltraum nicht zur Übersicht springen
-  if (e.key === 'Escape') return e.repeat ? 'block' : on ? 'toggle' : 'pass';
+  // `Esc` schließt zuerst ein offenes Formular, dann den Himmel
+  if (e.key === 'Escape') return e.repeat ? 'block' : !on ? 'pass' : formOpen ? 'closeForm' : 'toggle';
   if (inField || e.ctrlKey || e.metaKey || e.altKey) return 'pass';
   if (e.key === 'v' || e.key === 'V') return !e.repeat ? 'toggle' : on ? 'block' : 'pass';
   if (!on || e.code === 'Space' || e.key === 'Home') return 'pass';
@@ -165,13 +167,7 @@ export function createSkyPanel(
     showSite();
     onSite();
   });
-  const edit = el('button', { type: 'button', textContent: 'Ort ändern' });
-  edit.setAttribute('aria-controls', form.element.id);
-  edit.addEventListener('click', () => {
-    edit.blur();
-    form.toggle();
-  });
-  panel.append(title, site, time, edit, form.element, back);
+  panel.append(title, site, time, form.button, form.element, back);
   bodyPanel.append(panel);
 
   const fader = el('div', { id: 'sky-fade' });
@@ -189,19 +185,18 @@ export function createSkyPanel(
     (e) => {
       const t = e.target;
       const inField = t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && t.type !== 'checkbox');
-      const action = skyKey(e, isOn(), inField);
+      const action = skyKey(e, isOn(), inField, form.isOpen());
       if (action === 'pass') return;
       e.stopPropagation();
-      if (action === 'toggle') {
-        e.preventDefault();
-        // `Esc` schließt zuerst ein offenes Formular, dann den Himmel
-        if (e.key === 'Escape' && form.isOpen()) form.close();
-        else onToggle();
-      }
+      if (action === 'block') return;
+      e.preventDefault();
+      if (action === 'closeForm') form.close();
+      else onToggle();
     },
     { capture: true },
   );
 
+  let shown = '';
   return {
     setOn(on) {
       toggle.classList.toggle('active', on);
@@ -219,8 +214,12 @@ export function createSkyPanel(
       if (!reducedMotion.matches) fader.animate([{ opacity: 1 }, { opacity: 0 }], 300);
     },
     showTime(jd) {
+      // je Frame aufgerufen, die Anzeige wechselt nur je (auf Sekunden gerundeter) Minute
+      const key = `${Math.floor(Math.round((jd - 0.5) * 86_400) / 60)}|${homebase.current.tz}`;
+      if (key === shown) return;
+      shown = key;
       const text = formatLocalTime(jd, homebase.current.tz);
-      if (time.textContent !== text) time.textContent = text;
+      time.textContent = text;
     },
   };
 }

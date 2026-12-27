@@ -882,10 +882,6 @@ body.sky #sky-panel {
   color: #9aa6bd;
 }
 
-#homebase-form .tc-warning:empty {
-  display: none;
-}
-
 @media (max-width: 600px) {
   #sky-panel button,
   #homebase-form input {

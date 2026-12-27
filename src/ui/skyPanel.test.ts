@@ -29,6 +29,12 @@ describe('skyKey', () => {
     for (const k of ['m', 'Escape', ' ', 'Home']) expect(skyKey(key(k), false, false), k).toBe('pass');
   });
 
+  it('offenes Formular: Esc schließt zuerst das Formular, V den Himmel', () => {
+    expect(skyKey(key('Escape'), true, true, true)).toBe('closeForm');
+    expect(skyKey(key('v'), true, false, true)).toBe('toggle');
+    expect(skyKey(key('Escape'), false, false, true)).toBe('pass');
+  });
+
   it('gehaltenes Esc wirkt nur einmal', () => {
     for (const on of [true, false]) expect(skyKey(key('Escape', { repeat: true }), on, false)).toBe('block');
   });

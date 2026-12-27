@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createScaleTransition } from '../scaleTransition';
 import { createClock } from '../sim/clock';
 import { goHome, initialState } from './home';
-import { EXAMPLE_HOMEBASE, HOMEBASE_KEY, browserTimeZone, createHomebaseStore, formatSite, locate, parseCoordinate, parseHomebase } from './homebase';
+import { EXAMPLE_HOMEBASE, HOMEBASE_KEY, browserTimeZone, createHomebaseForm, createHomebaseStore, formatSite, locate, parseCoordinate, parseHomebase } from './homebase';
 import { shareSearch, type ShareContext } from './shareState';
 
 function fakeStorage(initial?: string) {
@@ -116,6 +116,85 @@ describe('Geolocation', () => {
 
   it('ohne API', async () => {
     await expect(locate(undefined)).rejects.toThrow('Standort nicht verfügbar.');
+  });
+});
+
+/** Gerade genug DOM für das Formular (Tests laufen ohne Browser) */
+function fakeDocument() {
+  const all: FakeElement[] = [];
+  return {
+    all,
+    createElement: () => {
+      const listeners = new Map<string, (e: unknown) => void>();
+      const element = {
+        textContent: '',
+        value: '',
+        hidden: false,
+        disabled: false,
+        append: () => {},
+        setAttribute: () => {},
+        blur: () => {},
+        getClientRects: () => [1],
+        addEventListener: (type: string, run: (e: unknown) => void) => void listeners.set(type, run),
+        fire: (type: string) => listeners.get(type)!({ preventDefault: () => {} }),
+      };
+      all.push(element);
+      return element;
+    },
+  };
+}
+type FakeElement = { textContent: string; value: string; hidden: boolean; fire(type: string): void };
+
+describe('Formular', () => {
+  function setup() {
+    const answers: { ok: PositionCallback; fail: PositionErrorCallback }[] = [];
+    const getCurrentPosition = vi.fn((ok: PositionCallback, fail: PositionErrorCallback) => void answers.push({ ok, fail }));
+    const doc = fakeDocument();
+    vi.stubGlobal('document', doc);
+    vi.stubGlobal('navigator', { geolocation: { getCurrentPosition } });
+    const s = fakeStorage(stored({}));
+    const form = createHomebaseForm(store(s), () => {});
+    const byText = (text: string) => doc.all.find((e) => e.textContent === text)!;
+    const fields = () => doc.all.filter((e) => e.value !== '').map((e) => e.value);
+    const open = () => (form.button as unknown as FakeElement).fire('click');
+    const here = () => byText('Standort verwenden').fire('click');
+    return { s, form, answers, getCurrentPosition, byText, fields, open, here, doc };
+  }
+  const position = { coords: { latitude: 47.0707, longitude: 15.4395 } } as GeolocationPosition;
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  it('fragt die Geolocation nur beim Klick auf „Standort verwenden“; Übernahme speichert nicht', async () => {
+    const t = setup();
+    t.open();
+    expect(t.fields()).toEqual(['-33,93', '18,48']);
+    expect(t.getCurrentPosition).not.toHaveBeenCalled();
+    t.here();
+    expect(t.getCurrentPosition).toHaveBeenCalledTimes(1);
+    t.answers[0].ok(position);
+    await settle();
+    expect(t.fields()).toEqual(['47,07', '15,44']);
+    expect(t.s.setItem).not.toHaveBeenCalled();
+  });
+
+  it('Ablehnung: Text, Felder und gespeicherter Ort bleiben', async () => {
+    const t = setup();
+    t.open();
+    t.here();
+    t.answers[0].fail({ code: 1 } as GeolocationPositionError);
+    await settle();
+    expect(t.doc.all.some((e) => e.textContent === 'Standortzugriff abgelehnt.')).toBe(true);
+    expect(t.fields()).toEqual(['-33,93', '18,48']);
+    expect(t.s.data.get(HOMEBASE_KEY)).toBe(stored({}));
+  });
+
+  it('späte Antwort nach dem Schließen überschreibt nichts', async () => {
+    const t = setup();
+    t.open();
+    t.here();
+    t.form.close();
+    t.answers[0].ok(position);
+    await settle();
+    expect(t.fields()).toEqual(['-33,93', '18,48']);
   });
 });
 
