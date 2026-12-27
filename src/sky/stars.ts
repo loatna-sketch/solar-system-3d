@@ -9,8 +9,8 @@ const SIZE_PER_MAG_PX = 1.1;
 const PLANET_MIN_PX = 3;
 const OPAQUE_UP_TO_MAG = 3;
 const FAINTEST_MAG = 6;
-const FAINTEST_OPACITY = 0.25;
-export const MILKY_WAY_OPACITY = 0.5;
+const FAINTEST_OPACITY = 0.5;
+export const MILKY_WAY_OPACITY = 0.7;
 
 /** Farbe nach B−V: Stützstellen, dazwischen linear, außerhalb geklemmt */
 const COLOR_STOPS: readonly (readonly [number, string])[] = [

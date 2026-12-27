@@ -59,8 +59,8 @@ describe('Darstellung', () => {
     expect(starSizePx(6)).toBe(1.5);
     for (let mag = -1.5; mag < 6; mag += 0.1) expect(starSizePx(mag + 0.1)).toBeLessThanOrEqual(starSizePx(mag));
   });
-  it('Deckkraft 1 bis 3 mag, dann linear auf 0,25 bei 6 mag', () => {
-    expect([-1, 3, 4.5, 6, 7].map(starOpacity)).toEqual([1, 1, 0.625, 0.25, 0.25]);
+  it('Deckkraft 1 bis 3 mag, dann linear auf 0,5 bei 6 mag', () => {
+    expect([-1, 3, 4.5, 6, 7].map(starOpacity)).toEqual([1, 1, 0.75, 0.5, 0.5]);
   });
   it('Farbe aus B−V: Stützstellen exakt, dazwischen linear, außen geklemmt', () => {
     const hex = (bv: number) => '#' + starColor(bv).map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('');

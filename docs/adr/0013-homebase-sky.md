@@ -98,12 +98,12 @@ Gemessen in der Plan-Session (Horizons-API, `astronomy-engine`, npm-Pakete, vorh
 
 ### Sterne und Milchstraße (M16.5)
 - `scripts/build-sky.mjs` → `public/data/sky/stars.json` (flach: RA, Dec auf 0,001°, mag, B−V, dazu Namen ≤ 2 mag). `THREE.Points` in J2000-Richtungen.
-- Durchmesser max(1,5; 6,5 − 1,1 · m) px, Deckkraft 1 bis 3 mag, dann linear auf 0,25 bei 6 mag. Farbe aus B−V (Stützstellen −0,3 `#aabfff`, 0 `#cad7ff`,
+- Durchmesser max(1,5; 6,5 − 1,1 · m) px, Deckkraft 1 bis 3 mag, dann linear auf 0,5 bei 6 mag. Farbe aus B−V (Stützstellen −0,3 `#aabfff`, 0 `#cad7ff`,
   0,6 `#fff4ea`, 1,2 `#ffd2a1`, 1,8 `#ffb56c`).
 - Planeten mit derselben Größenregel, m = H + 5 · log10(r · Δ) ohne Phase: Merkur −0,4, Venus −4,4, Mars −1,5, Jupiter −9,4, Saturn −8,9, Uranus −7,2,
   Neptun −6,9; mindestens 3 px, damit Uranus und Neptun auffindbar bleiben.
-- Milchstraße: `scripts/build-milky-way-sky.py` (Pillow: Medianfilter 9 px, 1024 × 512, Helligkeit × 3 vor dem WebP-Schreiben, q 82) →
-  `public/textures/milky-way-sky.webp`, Deckkraft 0,5. Kugelnetz mit Ecken aus (l, b) → `galacticToEquatorial` (`sim/galactic.ts`, transponierte Matrix),
+- Milchstraße: `scripts/build-milky-way-sky.py` (Pillow: Medianfilter 9 px, 1024 × 512, Graustufen, Helligkeit × 5, danach Gauß 3 px, q 92) →
+  `public/textures/milky-way-sky.webp`, Deckkraft 0,7 (Look-Card: so nah wie möglich am Himmel ohne Lichtverschmutzung). Kugelnetz mit Ecken aus (l, b) → `galacticToEquatorial` (`sim/galactic.ts`, transponierte Matrix),
   so ist die Spiegelung des Bildes ohne Sonderfall richtig. Bearbeitung in `ATTRIBUTION.md` vermerken (CC BY 4.0).
 
 ### Sternbilder (M16.6)

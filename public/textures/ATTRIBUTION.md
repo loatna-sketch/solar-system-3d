@@ -12,7 +12,7 @@ Die Namensnennung erscheint zusätzlich in der App (Zeitsteuerungs-Panel) und in
 `2k_moon.webp` (Erdmond, M6.3): gleiche Quelle und Lizenz.
 
 `milky-way-sky.webp` (Himmel von der Erde, M16.5): **bearbeitet** aus `2k_stars_milky_way.webp` (Solar System Scope, CC BY 4.0) mit
-`scripts/build-milky-way-sky.py`: Einzelsterne entfernt (Medianfilter 9 px), auf 1024 × 512 verkleinert, Helligkeit × 3, WebP (q 82).
+`scripts/build-milky-way-sky.py`: Einzelsterne entfernt (Medianfilter 9 px), auf 1024 × 512 verkleinert, in Graustufen, Helligkeit × 5, Gauß-Weichzeichner 3 px, WebP (q 92).
 
 ## USGS Astrogeology / NASA (gemeinfrei)
 
