@@ -19,6 +19,8 @@ export interface HomeView {
   /** Beschriftung des Maßstabsknopfs */
   showScale(real: boolean): void;
   setSandbox(on: boolean): void;
+  /** Himmel von der Erde (ADR 0013) */
+  setSky(on: boolean): void;
   setHidden(hidden: HiddenGroups): void;
   /** Bahnen und Positionen nach dem Datumssprung */
   onTimeJump(): void;
@@ -32,6 +34,7 @@ export interface HomeView {
 
 export function goHome(view: HomeView, state: InitialState): void {
   const { clock } = view;
+  view.setSky(state.sky); // zuerst: Ausschalten stellt das Tempo von vor dem Himmel wieder her
   clock.jd = state.jd;
   clock.direction = state.direction;
   clock.paused = state.paused;

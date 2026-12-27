@@ -46,6 +46,8 @@ export interface ShareState {
   sandbox: boolean;
   /** Ausgeblendete Objektgruppen (ADR 0010) */
   hide: HiddenGroups;
+  /** Himmel von der Erde (ADR 0013); der Standort steht nie im Link */
+  sky: boolean;
 }
 
 export interface ShareContext {
@@ -60,7 +62,7 @@ export interface ShareContext {
 }
 
 /** Von diesem Modul verwaltete Parameter; alle übrigen (`system`, `quality`, …) bleiben unangetastet */
-const MANAGED = ['focus', 't', 'speed', 'dir', 'paused', 'scale', 'sandbox', 'hide'] as const;
+const MANAGED = ['focus', 't', 'speed', 'dir', 'paused', 'scale', 'sandbox', 'hide', 'view'] as const;
 
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
@@ -83,7 +85,7 @@ export function shareTFromJd(jd: number): string | null {
 /** Liest den Zustand aus der Query; ungültige Werte fallen einzeln auf den Default zurück */
 export function parseShareState(search: string, ctx: ShareContext): ShareState {
   const p = new URLSearchParams(search);
-  const state: ShareState = { focus: null, t: null, speed: ctx.defaultSpeed, direction: 1, paused: false, real: false, sandbox: false, hide: parseHide(p.get('hide')) };
+  const state: ShareState = { focus: null, t: null, speed: ctx.defaultSpeed, direction: 1, paused: false, real: false, sandbox: false, hide: parseHide(p.get('hide')), sky: false };
 
   const speed = SPEEDS.find((s) => s.key === p.get('speed'));
   if (speed) state.speed = speed.key;
@@ -91,6 +93,7 @@ export function parseShareState(search: string, ctx: ShareContext): ShareState {
   if (p.get('paused') === '1') state.paused = true;
   if (p.get('scale') === 'real') state.real = true;
   if (ctx.solar && p.get('sandbox') === '1') state.sandbox = true;
+  if (ctx.solar && !state.sandbox && p.get('view') === 'sky') state.sky = true;
   const t = p.get('t');
   if (t !== null && jdFromShareT(t) !== null) state.t = t;
 
@@ -117,6 +120,7 @@ export function shareSearch(state: ShareState, search: string, defaultSpeed: Spe
   if (state.sandbox) own.push(['sandbox', '1']);
   const hide = formatHide(state.hide);
   if (hide) own.push(['hide', hide]);
+  if (state.sky) own.push(['view', 'sky']);
   // ':' und ',' bleiben lesbar (`asteroid:433`, `…T18:26:00Z`, `hide=belt,comets`)
   const mine = own.map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%3A/g, ':').replace(/%2C/g, ',')}`).join('&');
   const query = [rest, mine].filter(Boolean).join('&');

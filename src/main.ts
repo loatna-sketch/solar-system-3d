@@ -79,6 +79,8 @@ import { createPanels } from './ui/panels';
 import { createEventList } from './ui/eventList';
 import { createTimeControls } from './ui/timeControls';
 import { goHome, initialState } from './ui/home';
+import { EXAMPLE_SITE, createSkyMode, createSkyPanel } from './ui/skyPanel';
+import type { SkyView } from './sky/skyView';
 import { SPEEDS, nearestSpeed, parseShareState, pendingMarkerFocus, shareSearch, shareTFromJd, slowedSpeed, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
 import { formatHide, isShown, type HiddenGroups } from './visibility';
 import { createVisibilityPanel } from './ui/visibilityPanel';
@@ -800,6 +802,7 @@ function home(): void {
       setSpeed: timeControls.setSpeed,
       showScale: scaleToggle.setReal,
       setSandbox,
+      setSky: (on) => skyMode.set(on),
       setHidden,
       onTimeJump,
       select,
@@ -1080,6 +1083,7 @@ function applyVisibility(): void {
 
 function setSandbox(on: boolean): void {
   if (on === sandbox.active) return;
+  if (on) skyMode.set(false);
   if (on) {
     pendingFocus = null; // Asteroid/Sonde sind in der Sandbox nicht wählbar
     const focusedId = cameraController.focused?.id;
@@ -1094,6 +1098,7 @@ function setSandbox(on: boolean): void {
   sandboxControls.setActive(on);
   sandboxControls.setLagging(false);
   timeControls.setSandbox(on);
+  skyPanel?.setEnabled(!on);
   eventList.setEnabled(!exo && !on);
   bodyList.refresh(); // Liste und Suchtreffer ohne/mit Monden, Asteroiden, Sonden
   applyVisibility();
@@ -1119,6 +1124,43 @@ const sandboxControls = createSandboxControls(
   },
   !exo,
 );
+
+// --- Himmel von der Erde (ADR 0013, M16.2) -------------------------------------------------------
+const hud = document.getElementById('hud')!;
+const spaceHud = hud.textContent;
+const SKY_HUD = 'Ziehen: umsehen · Rad/Pinch: zoomen · Leertaste: Pause · V/Esc: zurück ins Weltall · Pos1: alles zurücksetzen';
+const skyMode = createSkyMode<SkyView>({
+  clock,
+  now: () => dateToJd(new Date()),
+  setSpeed: timeControls.setSpeed,
+  setMaxSpeed: timeControls.setMaxSpeed,
+  available: () => !exo && !sandbox.active,
+  load: async () => {
+    const { createSkyView } = await import('./sky/skyView');
+    return createSkyView(renderer, container, EXAMPLE_SITE);
+  },
+  switched: (on, byUser) => {
+    // die Ansicht bleibt im Speicher, das Fenster kann sich inzwischen geändert haben
+    skyMode.view?.resize(container.clientWidth, container.clientHeight);
+    document.body.classList.toggle('sky', on);
+    labelRenderer.domElement.style.display = on ? 'none' : '';
+    hud.textContent = on ? SKY_HUD : spaceHud;
+    if (byUser) panels.reset(); // Handy: die Panels geben den Himmel frei
+    skyPanel?.fade();
+    if (!on) onTimeJump(); // Bahnen und Positionen zum inzwischen erreichten Zeitpunkt
+  },
+  wanted: (on) => {
+    skyPanel?.setOn(on);
+    if (on) skyPanel?.showError('');
+  },
+  failed: (error) => {
+    console.warn('Himmel nicht geladen', error);
+    skyPanel?.showError('Himmel konnte nicht geladen werden.');
+  },
+});
+const skyPanel = exo
+  ? null
+  : createSkyPanel(timeControlsRoot, document.getElementById('body-panel')!, container, () => skyMode.on, () => skyMode.set(!skyMode.on));
 
 /**
  * Maßstab auf den aktuellen Überblendwert setzen (pro Frame während des Übergangs).
@@ -1161,6 +1203,7 @@ function resize(): void {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   cameraController.refitOverview();
+  skyMode.view?.resize(w, h);
 }
 window.addEventListener('resize', resize);
 applyQuality();
@@ -1179,7 +1222,7 @@ function shareFocus(): string | null {
 }
 
 /** Schlüssel des diskreten Zustands aus Primitiven (pro Frame, ohne Allokation außer dem String) */
-const shareKeyNow = (): string => `${shareFocus()}|${nearestSpeed(clock.rate).key}|${clock.direction}|${clock.paused}|${scaleTransition.target}|${sandbox.active}|${hideKey}`;
+const shareKeyNow = (): string => `${shareFocus()}|${nearestSpeed(clock.rate).key}|${clock.direction}|${clock.paused}|${scaleTransition.target}|${sandbox.active}|${hideKey}|${skyMode.on}`;
 
 function currentShareState(): ShareState {
   return {
@@ -1191,6 +1234,7 @@ function currentShareState(): ShareState {
     real: scaleTransition.target === 1,
     sandbox: sandbox.active,
     hide: hidden,
+    sky: skyMode.on,
   };
 }
 
@@ -1213,6 +1257,7 @@ if (link.real) {
   applyScale();
 }
 if (link.sandbox) setSandbox(true);
+if (link.sky) skyMode.set(true, false);
 if (link.focus && (focusTargets.has(link.focus) || parseAsteroidId(link.focus) === null)) select(link.focus, false);
 else if (link.focus) pendingFocus = link.focus; // Asteroid: nach dem Laden des Gürtels
 else if (!exo && !link.sandbox) {
@@ -1291,6 +1336,15 @@ renderer.setAnimationLoop((timeMs: number) => {
   if (quality.level !== level) applyQuality();
 
   tick(clock, dt);
+  if (skyMode.view) {
+    // Nur Uhr, Panels und Himmel; die Weltraumansicht ruht und wird beim Verlassen nachgeführt
+    timeControls.update();
+    eventList.update(clock.jd);
+    syncShareUrl(timeMs);
+    skyMode.view.update(clock.jd);
+    skyMode.view.render();
+    return;
+  }
   // Sandbox: die Sim läuft bis clock.jd; hinkt sie (Schrittdeckel), folgt die Uhr ihr – nichts wird übersprungen
   if (sandbox.active) sandboxControls.setLagging(sandbox.step(clock));
   if (stepTransition(scaleTransition, dt)) applyScale();
