@@ -76,7 +76,7 @@ Gemessen in der Plan-Session (Horizons-API, `astronomy-engine`, npm-Pakete, vorh
   `≡`, `⏱` und die Regeln aus M7.6 und M13.8 gelten dadurch unverändert. Die HUD-Zeile wechselt den Text.
 - **Zeit:** Schaltet der User ein und die Uhr läuft, springt sie auf jetzt (User-Entscheidung 2026-12-27: die Weltraumansicht läuft mit Wochen je Sekunde,
   der Himmel zeigte sonst ein beliebiges Datum). Eine pausierte Uhr und die Zeit eines Links bleiben.
-- **Tempo:** Beim Einschalten durch den User höchstens „1 Minute/s“, beim Verlassen das vorige Tempo. Stufen über „1 Stunde/s“ sind im Himmel gesperrt
+- **Tempo:** Beim Einschalten durch den User Echtzeit (User-Entscheidung 2026-12-27, vorher „1 Minute/s“: eine Stunde je Minute), beim Verlassen das vorige Tempo. Stufen über „1 Stunde/s“ sind im Himmel gesperrt
   (der Himmel würde flackern); ein Link mit höherem Tempo wird darauf begrenzt.
 - **Verfügbarkeit:** nur Sonnensystem. In der Sandbox ist der Knopf gesperrt, mit `sandbox=1` oder `system=` wird `view=sky` ignoriert.
 - **Laden:** `import()` beim ersten Einschalten (wie der GLB-Loader). Ladefehler: Hinweis im Panel, die Weltraumansicht bleibt.

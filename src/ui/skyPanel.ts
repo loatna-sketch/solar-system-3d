@@ -7,8 +7,8 @@ export const EXAMPLE_SITE = { name: 'Wien (Beispiel)', lat: 48.21, lon: 16.37 };
 
 /** Schnellste Stufe im Himmel („1 Stunde/s“): darüber würde er flackern */
 export const SKY_MAX_RATE = 1 / 24;
-/** Höchstes Tempo beim Einschalten durch den User („1 Minute/s“) */
-export const SKY_ENTER_RATE = 1 / 1440;
+/** Höchstes Tempo beim Einschalten durch den User (Echtzeit: der Himmel von jetzt bleibt es auch) */
+export const SKY_ENTER_RATE = 1 / 86_400;
 
 /** Tempo beim Einschalten; ein Link (`byUser = false`) wird nur auf die schnellste Stufe begrenzt */
 export const skyRate = (rate: number, byUser: boolean): number => Math.min(rate, byUser ? SKY_ENTER_RATE : SKY_MAX_RATE);

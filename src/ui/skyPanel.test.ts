@@ -43,10 +43,10 @@ describe('skyKey', () => {
 });
 
 describe('Tempo', () => {
-  it('User: höchstens „1 Minute/s“, Link: höchstens „1 Stunde/s“, langsamer bleibt', () => {
-    expect(SKY_ENTER_RATE).toBe(speed('minute'));
+  it('User: Echtzeit, Link: höchstens „1 Stunde/s“, langsamer bleibt', () => {
+    expect(SKY_ENTER_RATE).toBe(speed('realtime'));
     expect(SKY_MAX_RATE).toBe(speed('hour'));
-    expect(skyRate(speed('week'), true)).toBe(speed('minute'));
+    expect(skyRate(speed('week'), true)).toBe(speed('realtime'));
     expect(skyRate(speed('realtime'), true)).toBe(speed('realtime'));
     expect(skyRate(speed('year'), false)).toBe(speed('hour'));
     expect(skyRate(speed('minute'), false)).toBe(speed('minute'));
@@ -80,7 +80,7 @@ describe('createSkyMode', () => {
     mode.set(true);
     await settle();
     expect(mode.view).toBe(view);
-    expect([clock.rate, max()]).toEqual([speed('minute'), SKY_MAX_RATE]);
+    expect([clock.rate, max()]).toEqual([speed('realtime'), SKY_MAX_RATE]);
     mode.set(false);
     expect([clock.rate, max(), mode.view]).toEqual([speed('week'), null, null]);
     expect(view.hide).toHaveBeenCalledTimes(1);
