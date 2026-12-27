@@ -90,10 +90,10 @@ Gemessen in der Plan-Session (Horizons-API, `astronomy-engine`, npm-Pakete, vorh
 - Der Standort steht weder in der URL noch in Konsole oder Fehlertexten.
 
 ### Ortsliste (`public/data/sky/places.json`, M16.4)
-- `scripts/build-places.mjs` lädt die Pakete im Speicher, keine neue Abhängigkeit. Auswahl: Österreich und Liechtenstein alle Orte des Datensatzes, DE/CH ab
+- `scripts/build-places.mjs` nutzt die Pakete als devDependencies (nicht ausgeliefert). AT, LI, DE, CH bekommen die Zone des Landes (`tz-lookup` irrt an Grenzen), Juárez `America/Ciudad_Juarez`. Auswahl: Österreich und Liechtenstein alle Orte des Datensatzes, DE/CH ab
   20 000 Einwohnern, übrige Welt ab 1 Mio.; Stadtteile (`PPLX`) entfallen. Felder: Name, Land, Breite, Länge (0,01°), Zeitzone (Index), Einwohner in Tausend.
 - Deutsche Namen per Tabelle im Skript (Vienna → Wien, Munich → München, Prague → Prag, Rome → Rom, …), beide Schreibweisen sind suchbar.
-- Doppelnamen bekommen in Österreich das Bundesland, sonst das Land. Vier bleiben auch dann gleich (Katzelsdorf, Haag, Doppl, Eggendorf): zusätzlich Koordinaten auf 0,1°.
+- Doppelnamen bekommen in Österreich das Bundesland, sonst das Land. Sechs bleiben auch dann gleich (Katzelsdorf, Haag, Doppl, Eggendorf, Friedberg und Senden in DE): zusätzlich Koordinaten auf 0,1°.
 - Suche: `normalize` aus `ui/bodySearch.ts`, „St.“ = „Sankt“, Präfix vor Teilstring, dann Einwohner, höchstens 8 Treffer. Die Liste lädt beim Öffnen des Formulars.
 
 ### Sterne und Milchstraße (M16.5)

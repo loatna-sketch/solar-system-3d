@@ -3,6 +3,7 @@ import { createScaleTransition } from '../scaleTransition';
 import { createClock } from '../sim/clock';
 import { goHome, initialState } from './home';
 import { EXAMPLE_HOMEBASE, HOMEBASE_KEY, browserTimeZone, createHomebaseForm, createHomebaseStore, formatSite, locate, parseCoordinate, parseHomebase } from './homebase';
+import type { Place } from './placeSearch';
 import { shareSearch, type ShareContext } from './shareState';
 
 function fakeStorage(initial?: string) {
@@ -132,6 +133,10 @@ function fakeDocument() {
         hidden: false,
         disabled: false,
         append: () => {},
+        prepend: () => {},
+        replaceChildren: () => {},
+        focus: () => {},
+        classList: { toggle: () => {} },
         setAttribute: () => {},
         blur: () => {},
         getClientRects: () => [1],
@@ -153,12 +158,15 @@ describe('Formular', () => {
     vi.stubGlobal('document', doc);
     vi.stubGlobal('navigator', { geolocation: { getCurrentPosition } });
     const s = fakeStorage(stored({}));
-    const form = createHomebaseForm(store(s), () => {});
+    let pick!: (place: Place) => void;
+    const search = { element: {} as HTMLDivElement, load: vi.fn(), clear: vi.fn() };
+    const form = createHomebaseForm(store(s), () => {}, (onPick) => ((pick = onPick), search));
+    const submit = () => doc.all[0].fire('submit');
     const byText = (text: string) => doc.all.find((e) => e.textContent === text)!;
     const fields = () => doc.all.filter((e) => e.value !== '').map((e) => e.value);
     const open = () => (form.button as unknown as FakeElement).fire('click');
     const here = () => byText('Standort verwenden').fire('click');
-    return { s, form, answers, getCurrentPosition, byText, fields, open, here, doc };
+    return { s, form, answers, getCurrentPosition, byText, fields, open, here, doc, search, submit, pick: (p: Place) => pick(p) };
   }
   const position = { coords: { latitude: 47.0707, longitude: 15.4395 } } as GeolocationPosition;
   const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -185,6 +193,37 @@ describe('Formular', () => {
     expect(t.doc.all.some((e) => e.textContent === 'Standortzugriff abgelehnt.')).toBe(true);
     expect(t.fields()).toEqual(['-33,93', '18,48']);
     expect(t.s.data.get(HOMEBASE_KEY)).toBe(stored({}));
+  });
+
+  const graz: Place = { name: 'Graz', country: 'AT', lat: 47.07, lon: 15.45, tz: 'Europe/Vienna', keys: ['graz'] };
+  const saved = (s: ReturnType<typeof fakeStorage>) => JSON.parse(s.data.get(HOMEBASE_KEY)!);
+
+  it('Öffnen lädt die Ortsliste; ein Treffer füllt die Felder und wird erst mit „Speichern“ übernommen', () => {
+    const t = setup();
+    expect(t.search.load).not.toHaveBeenCalled();
+    t.open();
+    expect(t.search.load).toHaveBeenCalledTimes(1);
+    t.pick(graz);
+    expect(t.fields()).toEqual(['47,07', '15,45']);
+    expect(t.s.setItem).not.toHaveBeenCalled();
+    t.submit();
+    expect(saved(t.s)).toEqual({ v: 1, name: 'Graz', lat: 47.07, lon: 15.45, tz: 'Europe/Vienna' });
+  });
+
+  it('geänderte Koordinaten verlieren Name und Zeitzone des Treffers', () => {
+    const t = setup();
+    t.open();
+    t.pick(graz);
+    t.doc.all.find((e) => e.value === '47,07')!.value = '10';
+    t.submit();
+    expect(saved(t.s)).toMatchObject({ name: 'Homebase', lat: 10, tz: browserTimeZone() });
+  });
+
+  it('erneutes Speichern ohne Änderung behält Name und Zeitzone', () => {
+    const t = setup();
+    t.open();
+    t.submit();
+    expect(saved(t.s)).toEqual(JSON.parse(stored({})));
   });
 
   it('späte Antwort nach dem Schließen überschreibt nichts', async () => {
