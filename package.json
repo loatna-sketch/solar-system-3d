@@ -20,6 +20,7 @@
     "all-the-cities": "3.1.0",
     "astronomia": "^4.3.1",
     "astronomy-engine": "^2.1.19",
+    "d3-celestial": "0.7.35",
     "eslint": "^10.15.0",
     "globals": "^17.14.0",
     "typescript": "^6.0.3",

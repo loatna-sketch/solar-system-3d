@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exoSystems } from '../data/exoplanets';
-import { R0_PC, equatorialToGalactic, galactocentric, galacticCartesian, skyTextureAxes } from './galactic';
+import { R0_PC, equatorialToGalactic, galacticToEquatorial, galactocentric, galacticCartesian, skyTextureAxes } from './galactic';
 import type { Vec3 } from './kepler';
 
 /** Archivspalten glon/glat (NASA Exoplanet Archive, ps, default_flag=1), ADR 0008 */
@@ -38,6 +38,17 @@ describe('equatorialToGalactic', () => {
       const { lDeg } = equatorialToGalactic(ra, dec);
       expect(lDeg).toBeGreaterThanOrEqual(0);
       expect(lDeg).toBeLessThan(360);
+    }
+  });
+});
+
+describe('galacticToEquatorial', () => {
+  it('kehrt equatorialToGalactic um (< 1e-9°)', () => {
+    for (let ra = 0.5; ra < 360; ra += 13) for (const dec of [-89, -45, -3, 0, 27, 66, 89]) {
+      const { lDeg, bDeg } = equatorialToGalactic(ra, dec);
+      const back = galacticToEquatorial(lDeg, bDeg);
+      expect(angDiff(back.raDeg, ra) * Math.cos((dec * Math.PI) / 180)).toBeLessThan(1e-9);
+      expect(Math.abs(back.decDeg - dec)).toBeLessThan(1e-9);
     }
   });
 });

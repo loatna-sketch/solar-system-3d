@@ -11,6 +11,9 @@ Die Namensnennung erscheint zusätzlich in der App (Zeitsteuerungs-Panel) und in
 
 `2k_moon.webp` (Erdmond, M6.3): gleiche Quelle und Lizenz.
 
+`milky-way-sky.webp` (Himmel von der Erde, M16.5): **bearbeitet** aus `2k_stars_milky_way.webp` (Solar System Scope, CC BY 4.0) mit
+`scripts/build-milky-way-sky.py`: Einzelsterne entfernt (Medianfilter 9 px), auf 1024 × 512 verkleinert, in Graustufen, Helligkeit × 5, Gauß-Weichzeichner 3 px, WebP (q 92).
+
 ## USGS Astrogeology / NASA (gemeinfrei)
 
 Alle `usgs_*.webp` sind Globalmosaike des **USGS Astrogeology Science Center** (https://planetarymaps.usgs.gov/), erzeugt aus Daten
@@ -100,3 +103,21 @@ Orte aus [GeoNames](https://www.geonames.org/), lizenziert unter [CC BY 4.0](htt
 über das npm-Paket `all-the-cities` 3.1.0 (Stand 2020). Zeitzonen aus `tz-lookup` 6.1.25 (CC0).
 Bearbeitet mit `scripts/build-places.mjs`: Auswahl (AT/LI alle Orte, DE/CH ab 20 000, sonst ab 1 Mio. Einwohner, ohne Stadtteile),
 deutsche Namen, Zusätze bei Doppelnamen, Koordinaten auf 0,01° gerundet.
+
+## Sternkatalog (`public/data/sky/stars.json`)
+
+Sterne bis 6 mag (Position J2000, Helligkeit, B−V, Namen bis 2 mag) aus [`d3-celestial`](https://github.com/ofrohn/d3-celestial) 0.7.35,
+BSD-3-Clause; nur diese Daten werden ausgeliefert, nicht der Code. Erzeugt mit `scripts/build-sky.mjs` (RA/Dec und B−V auf 0,001 gerundet).
+
+> Copyright (c) 2015, Olaf Frohn
+> All rights reserved.
+>
+> Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+>
+> 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+>
+> 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+>
+> 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
