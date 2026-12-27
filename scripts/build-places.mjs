@@ -27,6 +27,11 @@ const GERMAN = {
   Yerevan: 'Jerewan', Zulpich: 'Zülpich',
 };
 
+// `tz-lookup` rät an Grenzen das Nachbarland (Kufstein → Berlin): heute gleiche Uhrzeit, historisch nicht
+const COUNTRY_ZONE = { AT: 'Europe/Vienna', LI: 'Europe/Vaduz', DE: 'Europe/Berlin', CH: 'Europe/Zurich' };
+// seit 2022 eigene Zone, die `tz-lookup` nicht kennt; GeoNames-Id
+const CITY_ZONE = { 4013708: 'America/Ciudad_Juarez' };
+
 const STATES = {
   '01': 'Burgenland', '02': 'Kärnten', '03': 'Niederösterreich', '04': 'Oberösterreich', '05': 'Salzburg', '06': 'Steiermark',
   '07': 'Tirol', '08': 'Vorarlberg', '09': 'Wien',
@@ -60,7 +65,7 @@ disambiguate((p) => `${degrees(p.lat, 'N', 'S')} ${degrees(p.lon, 'O', 'W')}`);
 const zones = [];
 const round = (value) => Math.round(value * 100) / 100 + 0;
 const places = selected.map((p) => {
-  const zone = tzLookup(p.lat, p.lon);
+  const zone = CITY_ZONE[p.id] ?? COUNTRY_ZONE[p.country] ?? tzLookup(p.lat, p.lon);
   let index = zones.indexOf(zone);
   if (index < 0) index = zones.push(zone) - 1;
   const row = [p.label, p.country, round(p.lat), round(p.lon), index, Math.round(p.population / 1000)];

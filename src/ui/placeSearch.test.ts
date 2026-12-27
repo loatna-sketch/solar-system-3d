@@ -21,6 +21,12 @@ describe('Ortsliste (Datei)', () => {
     for (const p of places) expect(Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180, p.name).toBe(true);
   });
 
+  it('AT/LI/DE/CH in der Zone des Landes, auch an der Grenze; Juárez', () => {
+    const zones: Record<string, string> = { AT: 'Europe/Vienna', LI: 'Europe/Vaduz', DE: 'Europe/Berlin', CH: 'Europe/Zurich' };
+    for (const p of places) if (p.country in zones) expect(p.tz, p.name).toBe(zones[p.country]);
+    expect(places.find((p) => p.name === 'Juárez')?.tz).toBe('America/Ciudad_Juarez');
+  });
+
   it('enthält Vaduz', () => {
     expect(places.find((p) => p.name === 'Vaduz')).toMatchObject({ country: 'LI', tz: 'Europe/Vaduz' });
   });

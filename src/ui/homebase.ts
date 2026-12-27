@@ -212,6 +212,10 @@ export function createHomebaseForm(
       },
     );
   });
+  // gehaltenes Enter aus der Trefferliste darf nicht gleich „Speichern“ auslösen
+  form.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.repeat) e.preventDefault();
+  });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     reset();
