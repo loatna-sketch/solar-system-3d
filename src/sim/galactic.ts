@@ -28,6 +28,16 @@ export function equatorialToGalactic(raDeg: number, decDeg: number): { lDeg: num
   return { lDeg, bDeg: Math.asin(Math.max(-1, Math.min(1, z))) / DEG };
 }
 
+/** Galaktisch (l, b, Grad) → ICRS: RA ∈ [0°, 360°) und Dec; Umkehrung von `equatorialToGalactic` (transponierte Matrix) */
+export function galacticToEquatorial(lDeg: number, bDeg: number): { raDeg: number; decDeg: number } {
+  const g = galacticCartesian(lDeg, bDeg, 1);
+  const [x, y, z] = [0, 1, 2].map((i) => M[0][i] * g[0] + M[1][i] * g[1] + M[2][i] * g[2]);
+  let raDeg = Math.atan2(y, x) / DEG;
+  if (raDeg < 0) raDeg += 360;
+  if (raDeg >= 360) raDeg = 0;
+  return { raDeg, decDeg: Math.asin(Math.max(-1, Math.min(1, z))) / DEG };
+}
+
 /** Heliozentrisch galaktisch: x zum GC, y nach l = 90° (Drehrichtung), z zum NGP; Einheit wie `dist` */
 export function galacticCartesian(lDeg: number, bDeg: number, dist: number): Vec3 {
   const l = lDeg * DEG;
