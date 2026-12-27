@@ -61,6 +61,7 @@ function setup(available = true) {
   const load = vi.fn(() => Promise.resolve(view));
   const mode = createSkyMode({
     clock,
+    now: () => 2461500,
     setSpeed: (d) => (clock.rate = d),
     setMaxSpeed: (d) => (max = d),
     available: () => available,
@@ -86,6 +87,16 @@ describe('createSkyMode', () => {
     mode.set(true);
     await settle();
     expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('Einschalten durch den User springt auf jetzt; pausierte Uhr und Link behalten ihre Zeit', async () => {
+    for (const [paused, byUser, jd] of [[false, true, 2461500], [true, true, 2461400], [false, false, 2461400]] as const) {
+      const { clock, mode } = setup();
+      clock.paused = paused;
+      mode.set(true, byUser);
+      await settle();
+      expect(clock.jd, `paused ${paused}, byUser ${byUser}`).toBe(jd);
+    }
   });
 
   it('nicht verfügbar (Sandbox, Exosystem): bleibt aus', () => {

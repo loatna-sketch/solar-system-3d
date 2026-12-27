@@ -39,6 +39,8 @@ export interface SkyViewHandle {
 
 export interface SkyHost<V extends SkyViewHandle> {
   clock: Clock;
+  /** aktuelle Zeit als Julianisches Datum */
+  now(): number;
   setSpeed(daysPerSecond: number): void;
   /** `null` = alle Stufen wählbar */
   setMaxSpeed(daysPerSecond: number | null): void;
@@ -70,6 +72,9 @@ export function createSkyMode<V extends SkyViewHandle>(host: SkyHost<V>): SkyMod
   const enter = (view: V) => {
     if (!on || active) return; // inzwischen wieder ausgeschaltet
     active = view;
+    // Die Weltraumansicht läuft mit Wochen je Sekunde davon: Wer den Himmel einschaltet, will den von jetzt sehen.
+    // Eine pausierte Uhr ist bewusst gestellt und bleibt, ebenso die Zeit eines Links.
+    if (byUser && !host.clock.paused) host.clock.jd = host.now();
     view.show();
     host.switched(true, byUser);
   };

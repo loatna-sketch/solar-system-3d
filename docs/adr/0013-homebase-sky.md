@@ -74,6 +74,8 @@ Gemessen in der Plan-Session (Horizons-API, `astronomy-engine`, npm-Pakete, vorh
   Beim Verlassen `onTimeJump()`. Ereignis-Sprünge setzen in M16.2 nur die Uhr, die Auswahl wirkt nach der Rückkehr.
 - **Panel:** `#sky-panel` liegt in `#body-panel`. Die Klasse `sky` am `body` blendet dort alles andere aus, dazu `#info-panel`, Maßstab- und Sandbox-Zeile.
   `≡`, `⏱` und die Regeln aus M7.6 und M13.8 gelten dadurch unverändert. Die HUD-Zeile wechselt den Text.
+- **Zeit:** Schaltet der User ein und die Uhr läuft, springt sie auf jetzt (User-Entscheidung 2026-12-27: die Weltraumansicht läuft mit Wochen je Sekunde,
+  der Himmel zeigte sonst ein beliebiges Datum). Eine pausierte Uhr und die Zeit eines Links bleiben.
 - **Tempo:** Beim Einschalten durch den User höchstens „1 Minute/s“, beim Verlassen das vorige Tempo. Stufen über „1 Stunde/s“ sind im Himmel gesperrt
   (der Himmel würde flackern); ein Link mit höherem Tempo wird darauf begrenzt.
 - **Verfügbarkeit:** nur Sonnensystem. In der Sandbox ist der Knopf gesperrt, mit `sandbox=1` oder `system=` wird `view=sky` ignoriert.

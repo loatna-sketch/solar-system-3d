@@ -1131,6 +1131,7 @@ const spaceHud = hud.textContent;
 const SKY_HUD = 'Ziehen: umsehen · Rad/Pinch: zoomen · Leertaste: Pause · V/Esc: zurück ins Weltall · Pos1: alles zurücksetzen';
 const skyMode = createSkyMode<SkyView>({
   clock,
+  now: () => dateToJd(new Date()),
   setSpeed: timeControls.setSpeed,
   setMaxSpeed: timeControls.setMaxSpeed,
   available: () => !exo && !sandbox.active,
