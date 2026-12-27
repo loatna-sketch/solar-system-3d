@@ -159,8 +159,6 @@ interface SkyLabel {
 }
 
 export interface SkyView {
-  /** Schalter „Sternbilder“: Linien und Namen */
-  setConstellations(on: boolean): void;
   /** Ebene zeigen, Blick auf den Start */
   show(): void;
   hide(): void;
@@ -171,7 +169,13 @@ export interface SkyView {
   resize(width: number, height: number): void;
 }
 
-export function createSkyView(renderer: THREE.WebGLRenderer, container: HTMLElement, site: Site): SkyView {
+export function createSkyView(
+  renderer: THREE.WebGLRenderer,
+  container: HTMLElement,
+  site: Site,
+  /** Schalter „Sternbilder“ (Linien und Namen), je Frame gelesen: so kann die Ansicht nicht davon abweichen */
+  constellationsOn: () => boolean,
+): SkyView {
   const layer = document.createElement('div');
   layer.id = 'sky-layer';
   layer.hidden = true;
@@ -218,7 +222,7 @@ export function createSkyView(renderer: THREE.WebGLRenderer, container: HTMLElem
     const label = marker(kind, text, celestial, mag);
     label.direction = equatorialDirection(raDeg, decDeg);
     label.object.position.set(...label.direction).multiplyScalar(RADIUS);
-    label.object.visible = false; // bis `updateLabels`
+    label.object.visible = false; // bis `render`
     return label;
   };
   COMPASS.forEach((name, i) => marker('compass', name).object.position.set(...directionOf(i * 45, 0)).multiplyScalar(RADIUS));
@@ -235,12 +239,10 @@ export function createSkyView(renderer: THREE.WebGLRenderer, container: HTMLElem
     })
     .catch((err) => console.warn('Sterne nicht geladen', err));
 
-  let constellationsOn = true;
   let lines: THREE.LineSegments | undefined;
   loadConstellations()
     .then((catalog) => {
       lines = createConstellationLines(catalog);
-      lines.visible = constellationsOn;
       celestial.add(lines);
       for (const [ra, dec, name] of catalog.labels) celestialLabel('constellation', name, ra, dec);
     })
@@ -267,12 +269,14 @@ export function createSkyView(renderer: THREE.WebGLRenderer, container: HTMLElem
   const size = { width: 1, height: 1 };
   const point = new THREE.Vector3();
 
-  /** Nach `labels.render`: Labels, die einander oder die Bedienelemente überlappen, fallen weg (Rang: `skyLabelPriority`) */
-  function placeLabels(): void {
-    const blocked = [...document.querySelectorAll<HTMLElement>(UI_SELECTOR)].flatMap((element) => {
+  const uiRects = () =>
+    [...document.querySelectorAll<HTMLElement>(UI_SELECTOR)].flatMap((element) => {
       const r = element.getBoundingClientRect();
       return r.width > 0 ? [{ x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }] : [];
     });
+
+  /** Nach `labels.render`: Labels, die einander oder die Bedienelemente überlappen, fallen weg (Rang: `skyLabelPriority`) */
+  function placeLabels(blocked: ReturnType<typeof uiRects>): void {
     const rects: LabelRect[] = skyLabels.map((label) => {
       const rect = { x: 0, y: 0, w: 0, h: 0, priority: skyLabelPriority(label.kind, label.mag), visible: false };
       if (!label.object.visible) return rect;
@@ -288,15 +292,12 @@ export function createSkyView(renderer: THREE.WebGLRenderer, container: HTMLElem
     });
     const show = declutterSkyLabels(rects, blocked);
     skyLabels.forEach(({ text }, i) => {
-      text.style.visibility = show[i] ? '' : 'hidden';
+      const visibility = show[i] ? '' : 'hidden';
+      if (text.style.visibility !== visibility) text.style.visibility = visibility;
     });
   }
 
   return {
-    setConstellations(on) {
-      constellationsOn = on;
-      if (lines) lines.visible = on;
-    },
     show() {
       look = startLook(site.lat, window.innerWidth <= PHONE_MAX_WIDTH && window.innerHeight > window.innerWidth);
       layer.hidden = false;
@@ -333,12 +334,15 @@ export function createSkyView(renderer: THREE.WebGLRenderer, container: HTMLElem
       }
       camera.lookAt(...directionOf(look.azimuthDeg, look.altitudeDeg));
       if (stars) stars.material.uniforms.pixelRatio.value = renderer.getPixelRatio(); // adaptive Qualität (M7.8)
+      const constellations = constellationsOn();
+      if (lines) lines.visible = constellations;
       for (const { object, kind, direction } of skyLabels) {
-        if (direction) object.visible = skyLabelShown(kind, aboveHorizon(direction, up), constellationsOn);
+        if (direction) object.visible = skyLabelShown(kind, aboveHorizon(direction, up), constellations);
       }
+      const blocked = uiRects(); // vor `labels.render`, sonst erzwingt das Messen ein Layout je Frame
       renderer.render(scene, camera);
       labels.render(scene, camera);
-      placeLabels();
+      placeLabels(blocked);
     },
     resize(width, height) {
       Object.assign(size, { width, height });

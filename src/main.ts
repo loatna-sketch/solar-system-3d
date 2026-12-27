@@ -1140,7 +1140,7 @@ const skyMode = createSkyMode<SkyView>({
   available: () => !exo && !sandbox.active,
   load: async () => {
     const { createSkyView } = await import('./sky/skyView');
-    return createSkyView(renderer, container, homebase.current);
+    return createSkyView(renderer, container, homebase.current, (): boolean => skyPanel?.constellations ?? true);
   },
   switched: (on, byUser) => {
     // die Ansicht bleibt im Speicher, das Fenster kann sich inzwischen geändert haben
@@ -1171,8 +1171,6 @@ const skyPanel = exo
       () => skyMode.set(!skyMode.on),
       homebase,
       () => skyMode.view?.setSite(homebase.current),
-      // der Schalter ist nur bei sichtbarem Himmel erreichbar, die Ansicht also geladen; sie behält den Zustand
-      (on) => skyMode.view?.setConstellations(on),
     );
 
 /**

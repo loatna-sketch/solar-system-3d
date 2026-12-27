@@ -50,6 +50,7 @@ describe('stars.json', () => {
   it('eingedeutschte Sternnamen', () => {
     const names = catalog.names.map(([, name]) => name);
     expect(names).toEqual(expect.arrayContaining(['Wega', 'Arktur', 'Beteigeuze', 'Prokyon', 'Kapella', 'Atair', 'Kastor', 'Polarstern']));
+    expect(names.length).toBe(49);
     for (const english of ['Vega', 'Arcturus', 'Betelgeuse', 'Procyon', 'Capella', 'Altair', 'Castor', 'Polaris']) expect(names).not.toContain(english);
   });
   it('Budget: public/data/sky ≤ 130 KB gzip, Milchstraße ≤ 60 KB', () => {

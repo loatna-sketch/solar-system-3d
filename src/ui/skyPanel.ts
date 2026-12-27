@@ -125,7 +125,7 @@ export function createSkyMode<V extends SkyViewHandle>(host: SkyHost<V>): SkyMod
 }
 
 /** Schalter „Sternbilder“: beim Start an, wird nicht gespeichert; `reset` = „Home“ */
-export function createConstellationSwitch(onChange: (on: boolean) => void): { readonly on: boolean; set(on: boolean): void; reset(): void } {
+export function createConstellationSwitch(onChange: (on: boolean) => void = () => {}): { readonly on: boolean; set(on: boolean): void; reset(): void } {
   let on = true;
   const set = (next: boolean) => {
     on = next;
@@ -142,6 +142,8 @@ export function createConstellationSwitch(onChange: (on: boolean) => void): { re
 
 export interface SkyPanel {
   setOn(on: boolean): void;
+  /** Stand des Schalters „Sternbilder“ */
+  readonly constellations: boolean;
   /** „Home“: Schalter auf den Zustand des ersten Ladens */
   reset(): void;
   /** Aus in der Sandbox */
@@ -163,8 +165,6 @@ export function createSkyPanel(
   homebase: HomebaseStore,
   /** Ort gespeichert oder gelöscht */
   onSite: () => void,
-  /** Schalter „Sternbilder“ */
-  onConstellations: (on: boolean) => void,
 ): SkyPanel {
   const toggle = el('button', { type: 'button', textContent: 'Himmel', title: 'Himmel von der Erde (Taste V)' });
   toggle.setAttribute('aria-pressed', 'false');
@@ -188,10 +188,7 @@ export function createSkyPanel(
     onSite();
   });
   const box = el('input', { type: 'checkbox', checked: true });
-  const constellations = createConstellationSwitch((on) => {
-    box.checked = on;
-    onConstellations(on);
-  });
+  const constellations = createConstellationSwitch((on) => (box.checked = on));
   box.addEventListener('change', () => {
     box.blur(); // wie bei den Knöpfen: die Leertaste gehört der Uhr
     constellations.set(box.checked);
@@ -233,6 +230,9 @@ export function createSkyPanel(
       toggle.classList.toggle('active', on);
       toggle.setAttribute('aria-pressed', String(on));
       if (!on) form.close();
+    },
+    get constellations() {
+      return constellations.on;
     },
     reset() {
       constellations.reset();
