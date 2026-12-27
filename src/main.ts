@@ -811,6 +811,7 @@ function home(): void {
         bodyList.reset();
         visibilityPanel.close();
         eventList.close();
+        skyPanel?.reset();
         panels.reset();
       },
       syncUrl: () => syncShareUrl(performance.now(), true),
@@ -1170,6 +1171,8 @@ const skyPanel = exo
       () => skyMode.set(!skyMode.on),
       homebase,
       () => skyMode.view?.setSite(homebase.current),
+      // der Schalter ist nur bei sichtbarem Himmel erreichbar, die Ansicht also geladen; sie behält den Zustand
+      (on) => skyMode.view?.setConstellations(on),
     );
 
 /**

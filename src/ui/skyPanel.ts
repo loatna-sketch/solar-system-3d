@@ -124,8 +124,26 @@ export function createSkyMode<V extends SkyViewHandle>(host: SkyHost<V>): SkyMod
   };
 }
 
+/** Schalter „Sternbilder“: beim Start an, wird nicht gespeichert; `reset` = „Home“ */
+export function createConstellationSwitch(onChange: (on: boolean) => void): { readonly on: boolean; set(on: boolean): void; reset(): void } {
+  let on = true;
+  const set = (next: boolean) => {
+    on = next;
+    onChange(on);
+  };
+  return {
+    get on() {
+      return on;
+    },
+    set,
+    reset: () => set(true),
+  };
+}
+
 export interface SkyPanel {
   setOn(on: boolean): void;
+  /** „Home“: Schalter auf den Zustand des ersten Ladens */
+  reset(): void;
   /** Aus in der Sandbox */
   setEnabled(enabled: boolean): void;
   /** Ladefehler; `''` blendet den Hinweis aus */
@@ -145,6 +163,8 @@ export function createSkyPanel(
   homebase: HomebaseStore,
   /** Ort gespeichert oder gelöscht */
   onSite: () => void,
+  /** Schalter „Sternbilder“ */
+  onConstellations: (on: boolean) => void,
 ): SkyPanel {
   const toggle = el('button', { type: 'button', textContent: 'Himmel', title: 'Himmel von der Erde (Taste V)' });
   toggle.setAttribute('aria-pressed', 'false');
@@ -167,7 +187,18 @@ export function createSkyPanel(
     showSite();
     onSite();
   });
-  panel.append(title, site, time, form.button, form.element, back);
+  const box = el('input', { type: 'checkbox', checked: true });
+  const constellations = createConstellationSwitch((on) => {
+    box.checked = on;
+    onConstellations(on);
+  });
+  box.addEventListener('change', () => {
+    box.blur(); // wie bei den Knöpfen: die Leertaste gehört der Uhr
+    constellations.set(box.checked);
+  });
+  const switchRow = el('label', { className: 'sky-switch' });
+  switchRow.append(box, 'Sternbilder');
+  panel.append(title, site, time, switchRow, form.button, form.element, back);
   bodyPanel.append(panel);
 
   const fader = el('div', { id: 'sky-fade' });
@@ -202,6 +233,9 @@ export function createSkyPanel(
       toggle.classList.toggle('active', on);
       toggle.setAttribute('aria-pressed', String(on));
       if (!on) form.close();
+    },
+    reset() {
+      constellations.reset();
     },
     setEnabled(enabled) {
       toggle.disabled = !enabled;

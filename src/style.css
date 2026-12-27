@@ -809,7 +809,9 @@ button.galaxy-label-link {
 }
 
 .sky-body span,
-.sky-compass span {
+.sky-compass span,
+.sky-star span,
+.sky-constellation span {
   position: absolute;
   left: 50%;
   bottom: calc(100% + 3px);
@@ -821,6 +823,27 @@ button.galaxy-label-link {
 .sky-compass span {
   color: #a9bba9;
   font-weight: 600;
+}
+
+.sky-star span {
+  color: #c3ccdd;
+  font-size: 11px;
+}
+
+/* Sternbild-Name mittig auf seinem Ort */
+.sky-constellation span {
+  bottom: auto;
+  top: 0;
+  transform: translate(-50%, -50%);
+  color: #8fa6c8;
+  font-size: 11px;
+}
+
+#sky-panel label.sky-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
 }
 
 #sky-panel {

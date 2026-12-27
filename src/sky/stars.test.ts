@@ -40,15 +40,21 @@ describe('stars.json', () => {
     expect(Math.min(...catalog.stars.filter((_, i) => i % 4 === 2))).toBe(sirius.mag);
   });
   it('Polarstern steht so hoch wie die Breite (± 1°)', () => {
-    const polaris = star('Polaris');
+    const polaris = star('Polarstern');
     const v = equatorialDirection(polaris.ra, polaris.dec);
     for (const lat of [48.21, 69.65, 16]) for (const hour of [0, 6, 12, 18]) {
       const up = equatorialToHorizon(dateToJd(new Date(Date.UTC(2026, 11, 27, hour))), { lat, lon: 16.37 })[1];
       expect(Math.abs(Math.asin(up[0] * v[0] + up[1] * v[1] + up[2] * v[2]) / DEG - lat)).toBeLessThan(1);
     }
   });
-  it('Budget: stars.json + places.json ≤ 130 KB gzip, Milchstraße ≤ 60 KB', () => {
-    expect(gzipSync(json).length + gzipSync(file('data/sky/places.json')).length).toBeLessThanOrEqual(130 * 1024);
+  it('eingedeutschte Sternnamen', () => {
+    const names = catalog.names.map(([, name]) => name);
+    expect(names).toEqual(expect.arrayContaining(['Wega', 'Arktur', 'Beteigeuze', 'Prokyon', 'Kapella', 'Atair', 'Kastor', 'Polarstern']));
+    for (const english of ['Vega', 'Arcturus', 'Betelgeuse', 'Procyon', 'Capella', 'Altair', 'Castor', 'Polaris']) expect(names).not.toContain(english);
+  });
+  it('Budget: public/data/sky ≤ 130 KB gzip, Milchstraße ≤ 60 KB', () => {
+    const total = ['stars', 'places', 'constellations'].reduce((sum, name) => sum + gzipSync(file(`data/sky/${name}.json`)).length, 0);
+    expect(total).toBeLessThanOrEqual(130 * 1024);
     expect(file('textures/milky-way-sky.webp').length).toBeLessThanOrEqual(60 * 1024);
   });
 });
