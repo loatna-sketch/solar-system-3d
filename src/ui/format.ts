@@ -16,6 +16,30 @@ export function formatUtc(jd: number): string {
   );
 }
 
+const localFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** Ortszeit, z. B. „Sa., 26.12.2026, 21:51 MEZ“; vor dem Jahr 1 (Intl verschweigt die Ära) als UTC */
+export function formatLocalTime(jd: number, timeZone: string): string {
+  const d = new Date(Math.round(jdToDate(jd).getTime() / 1000) * 1000); // wie `formatUtc`
+  if (Number.isNaN(d.getTime()) || d.getUTCFullYear() < 1) return formatUtc(jd);
+  let format = localFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('de-AT', {
+      timeZone,
+      weekday: 'short',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZoneName: 'short',
+    });
+    localFormats.set(timeZone, format);
+  }
+  return format.format(d);
+}
+
 /** Wert für <input type="date">; '' außerhalb 0001–9999, weil das Feld das nicht darstellen kann */
 export function toDateInputValue(jd: number): string {
   const d = jdToDate(jd);

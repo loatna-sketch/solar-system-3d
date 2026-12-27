@@ -21,6 +21,8 @@ export interface SkyView {
   /** Ebene zeigen, Blick auf den Start */
   show(): void;
   hide(): void;
+  /** neuer Standort (Homebase) */
+  setSite(site: Site): void;
   update(jd: number): void;
   render(): void;
   resize(width: number, height: number): void;
@@ -84,6 +86,11 @@ export function createSkyView(renderer: THREE.WebGLRenderer, container: HTMLElem
     },
     hide() {
       layer.hidden = true;
+    },
+    setSite(next) {
+      // Wechsel der Halbkugel: Die Planeten stehen auf der anderen Seite
+      if (next.lat < 0 !== site.lat < 0) look = { ...look, azimuthDeg: startLook(next.lat, false).azimuthDeg };
+      site = next;
     },
     update(jd) {
       heliocentricPositions(used, jd, positions);
