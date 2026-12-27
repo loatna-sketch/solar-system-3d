@@ -1,0 +1,1153 @@
+{
+  "source": "JPL Horizons, Azimut (N über O)/Höhe topozentrisch, AIRLESS, Grad, UT",
+  "sites": {
+    "greenwich": {
+      "lon": 0,
+      "lat": 51.4779
+    },
+    "capetown": {
+      "lon": 18.4775,
+      "lat": -33.9344
+    },
+    "equator": {
+      "lon": -78.45,
+      "lat": 0
+    }
+  },
+  "samples": [
+    {
+      "id": "sun",
+      "site": "greenwich",
+      "jd": 2433282.6,
+      "az": 56.988807,
+      "alt": -50.794524
+    },
+    {
+      "id": "sun",
+      "site": "greenwich",
+      "jd": 2451545.3,
+      "az": 267.97151,
+      "alt": -28.348022
+    },
+    {
+      "id": "sun",
+      "site": "greenwich",
+      "jd": 2460676.7,
+      "az": 90.661154,
+      "alt": -29.411056
+    },
+    {
+      "id": "sun",
+      "site": "greenwich",
+      "jd": 2461400.4,
+      "az": 301.680676,
+      "alt": -50.584946
+    },
+    {
+      "id": "sun",
+      "site": "greenwich",
+      "jd": 2461500.9,
+      "az": 133.20296,
+      "alt": 35.387863
+    },
+    {
+      "id": "sun",
+      "site": "greenwich",
+      "jd": 2469807.6,
+      "az": 56.885379,
+      "alt": -50.748467
+    },
+    {
+      "id": "moon",
+      "site": "greenwich",
+      "jd": 2433282.6,
+      "az": 275.868237,
+      "alt": 26.380994
+    },
+    {
+      "id": "moon",
+      "site": "greenwich",
+      "jd": 2451545.3,
+      "az": 334.349156,
+      "alt": -48.71432
+    },
+    {
+      "id": "moon",
+      "site": "greenwich",
+      "jd": 2460676.7,
+      "az": 77.965867,
+      "alt": -42.676799
+    },
+    {
+      "id": "moon",
+      "site": "greenwich",
+      "jd": 2461400.4,
+      "az": 95.490325,
+      "alt": 31.901401
+    },
+    {
+      "id": "moon",
+      "site": "greenwich",
+      "jd": 2461500.9,
+      "az": 157.340778,
+      "alt": 36.876541
+    },
+    {
+      "id": "moon",
+      "site": "greenwich",
+      "jd": 2469807.6,
+      "az": 300.309925,
+      "alt": -9.899838
+    },
+    {
+      "id": "mercury",
+      "site": "greenwich",
+      "jd": 2433282.6,
+      "az": 25.48663,
+      "alt": -57.990599
+    },
+    {
+      "id": "mercury",
+      "site": "greenwich",
+      "jd": 2451545.3,
+      "az": 273.948824,
+      "alt": -35.012901
+    },
+    {
+      "id": "mercury",
+      "site": "greenwich",
+      "jd": 2460676.7,
+      "az": 106.873383,
+      "alt": -14.785132
+    },
+    {
+      "id": "mercury",
+      "site": "greenwich",
+      "jd": 2461400.4,
+      "az": 305.67376,
+      "alt": -53.861964
+    },
+    {
+      "id": "mercury",
+      "site": "greenwich",
+      "jd": 2461500.9,
+      "az": 158.564869,
+      "alt": 31.849858
+    },
+    {
+      "id": "mercury",
+      "site": "greenwich",
+      "jd": 2469807.6,
+      "az": 67.459286,
+      "alt": -42.054698
+    },
+    {
+      "id": "venus",
+      "site": "greenwich",
+      "jd": 2433282.6,
+      "az": 354.973874,
+      "alt": -53.563678
+    },
+    {
+      "id": "venus",
+      "site": "greenwich",
+      "jd": 2451545.3,
+      "az": 311.243089,
+      "alt": -48.772025
+    },
+    {
+      "id": "venus",
+      "site": "greenwich",
+      "jd": 2460676.7,
+      "az": 33.723711,
+      "alt": -47.916062
+    },
+    {
+      "id": "venus",
+      "site": "greenwich",
+      "jd": 2461400.4,
+      "az": 19.366606,
+      "alt": -51.123871
+    },
+    {
+      "id": "venus",
+      "site": "greenwich",
+      "jd": 2461500.9,
+      "az": 172.566751,
+      "alt": 30.220332
+    },
+    {
+      "id": "venus",
+      "site": "greenwich",
+      "jd": 2469807.6,
+      "az": 56.643387,
+      "alt": -51.537043
+    },
+    {
+      "id": "mars",
+      "site": "greenwich",
+      "jd": 2433282.6,
+      "az": 125.42703,
+      "alt": 26.40879
+    },
+    {
+      "id": "mars",
+      "site": "greenwich",
+      "jd": 2451545.3,
+      "az": 236.597142,
+      "alt": 8.279267
+    },
+    {
+      "id": "mars",
+      "site": "greenwich",
+      "jd": 2460676.7,
+      "az": 251.31829,
+      "alt": 43.985167
+    },
+    {
+      "id": "mars",
+      "site": "greenwich",
+      "jd": 2461400.4,
+      "az": 72.757369,
+      "alt": 0.508125
+    },
+    {
+      "id": "mars",
+      "site": "greenwich",
+      "jd": 2461500.9,
+      "az": 13.268577,
+      "alt": -20.201198
+    },
+    {
+      "id": "mars",
+      "site": "greenwich",
+      "jd": 2469807.6,
+      "az": 101.440754,
+      "alt": -11.891848
+    },
+    {
+      "id": "jupiter",
+      "site": "greenwich",
+      "jd": 2433282.6,
+      "az": 12.464819,
+      "alt": -57.254732
+    },
+    {
+      "id": "jupiter",
+      "site": "greenwich",
+      "jd": 2451545.3,
+      "az": 187.069118,
+      "alt": 46.934668
+    },
+    {
+      "id": "jupiter",
+      "site": "greenwich",
+      "jd": 2460676.7,
+      "az": 292.256218,
+      "alt": 10.23273
+    },
+    {
+      "id": "jupiter",
+      "site": "greenwich",
+      "jd": 2461400.4,
+      "az": 80.856016,
+      "alt": 9.938513
+    },
+    {
+      "id": "jupiter",
+      "site": "greenwich",
+      "jd": 2461500.9,
+      "az": 17.96257,
+      "alt": -20.101426
+    },
+    {
+      "id": "jupiter",
+      "site": "greenwich",
+      "jd": 2469807.6,
+      "az": 202.745547,
+      "alt": 57.151789
+    },
+    {
+      "id": "saturn",
+      "site": "greenwich",
+      "jd": 2433282.6,
+      "az": 135.175777,
+      "alt": 36.162857
+    },
+    {
+      "id": "saturn",
+      "site": "greenwich",
+      "jd": 2451545.3,
+      "az": 164.608396,
+      "alt": 50.299788
+    },
+    {
+      "id": "saturn",
+      "site": "greenwich",
+      "jd": 2460676.7,
+      "az": 9.401379,
+      "alt": -46.097318
+    },
+    {
+      "id": "saturn",
+      "site": "greenwich",
+      "jd": 2461400.4,
+      "az": 237.220874,
+      "alt": 24.424885
+    },
+    {
+      "id": "saturn",
+      "site": "greenwich",
+      "jd": 2461500.9,
+      "az": 131.044529,
+      "alt": 32.988005
+    },
+    {
+      "id": "saturn",
+      "site": "greenwich",
+      "jd": 2469807.6,
+      "az": 30.163114,
+      "alt": -56.533182
+    },
+    {
+      "id": "uranus",
+      "site": "greenwich",
+      "jd": 2433282.6,
+      "az": 246.592424,
+      "alt": 46.867029
+    },
+    {
+      "id": "uranus",
+      "site": "greenwich",
+      "jd": 2451545.3,
+      "az": 244.985039,
+      "alt": -2.158234
+    },
+    {
+      "id": "uranus",
+      "site": "greenwich",
+      "jd": 2460676.7,
+      "az": 306.092363,
+      "alt": -3.6578
+    },
+    {
+      "id": "uranus",
+      "site": "greenwich",
+      "jd": 2461400.4,
+      "az": 176.276067,
+      "alt": 59.000217
+    },
+    {
+      "id": "uranus",
+      "site": "greenwich",
+      "jd": 2461500.9,
+      "az": 81.644061,
+      "alt": 19.987509
+    },
+    {
+      "id": "uranus",
+      "site": "greenwich",
+      "jd": 2469807.6,
+      "az": 136.120797,
+      "alt": 34.721112
+    },
+    {
+      "id": "neptune",
+      "site": "greenwich",
+      "jd": 2433282.6,
+      "az": 117.107909,
+      "alt": 13.550782
+    },
+    {
+      "id": "neptune",
+      "site": "greenwich",
+      "jd": 2451545.3,
+      "az": 252.762488,
+      "alt": -10.890064
+    },
+    {
+      "id": "neptune",
+      "site": "greenwich",
+      "jd": 2460676.7,
+      "az": 353.496673,
+      "alt": -40.600503
+    },
+    {
+      "id": "neptune",
+      "site": "greenwich",
+      "jd": 2461400.4,
+      "az": 242.123195,
+      "alt": 19.689089
+    },
+    {
+      "id": "neptune",
+      "site": "greenwich",
+      "jd": 2461500.9,
+      "az": 146.457543,
+      "alt": 34.155751
+    },
+    {
+      "id": "neptune",
+      "site": "greenwich",
+      "jd": 2469807.6,
+      "az": 277.172432,
+      "alt": 16.101732
+    },
+    {
+      "id": "sun",
+      "site": "capetown",
+      "jd": 2433282.6,
+      "az": 130.34137,
+      "alt": -13.517943
+    },
+    {
+      "id": "sun",
+      "site": "capetown",
+      "jd": 2451545.3,
+      "az": 230.191784,
+      "alt": -13.099061
+    },
+    {
+      "id": "sun",
+      "site": "capetown",
+      "jd": 2460676.7,
+      "az": 109.587121,
+      "alt": 12.268685
+    },
+    {
+      "id": "sun",
+      "site": "capetown",
+      "jd": 2461400.4,
+      "az": 198.734456,
+      "alt": -30.302701
+    },
+    {
+      "id": "sun",
+      "site": "capetown",
+      "jd": 2461500.9,
+      "az": 26.825571,
+      "alt": 46.449105
+    },
+    {
+      "id": "sun",
+      "site": "capetown",
+      "jd": 2469807.6,
+      "az": 130.309153,
+      "alt": -13.591604
+    },
+    {
+      "id": "moon",
+      "site": "capetown",
+      "jd": 2433282.6,
+      "az": 288.314274,
+      "alt": -18.07595
+    },
+    {
+      "id": "moon",
+      "site": "capetown",
+      "jd": 2451545.3,
+      "az": 178.240071,
+      "alt": -44.702637
+    },
+    {
+      "id": "moon",
+      "site": "capetown",
+      "jd": 2460676.7,
+      "az": 120.675723,
+      "alt": -0.600036
+    },
+    {
+      "id": "moon",
+      "site": "capetown",
+      "jd": 2461400.4,
+      "az": 44.896441,
+      "alt": 18.092475
+    },
+    {
+      "id": "moon",
+      "site": "capetown",
+      "jd": 2461500.9,
+      "az": 358.773631,
+      "alt": 54.232756
+    },
+    {
+      "id": "moon",
+      "site": "capetown",
+      "jd": 2469807.6,
+      "az": 248.930191,
+      "alt": -46.126388
+    },
+    {
+      "id": "mercury",
+      "site": "capetown",
+      "jd": 2433282.6,
+      "az": 145.851809,
+      "alt": -26.502772
+    },
+    {
+      "id": "mercury",
+      "site": "capetown",
+      "jd": 2451545.3,
+      "az": 222.762842,
+      "alt": -17.446998
+    },
+    {
+      "id": "mercury",
+      "site": "capetown",
+      "jd": 2460676.7,
+      "az": 97.620012,
+      "alt": 30.00126
+    },
+    {
+      "id": "mercury",
+      "site": "capetown",
+      "jd": 2461400.4,
+      "az": 194.016271,
+      "alt": -30.025808
+    },
+    {
+      "id": "mercury",
+      "site": "capetown",
+      "jd": 2461500.9,
+      "az": 359.322618,
+      "alt": 60.626638
+    },
+    {
+      "id": "mercury",
+      "site": "capetown",
+      "jd": 2469807.6,
+      "az": 120.626583,
+      "alt": -7.450289
+    },
+    {
+      "id": "venus",
+      "site": "capetown",
+      "jd": 2433282.6,
+      "az": 160.811199,
+      "alt": -38.805045
+    },
+    {
+      "id": "venus",
+      "site": "capetown",
+      "jd": 2451545.3,
+      "az": 195.343485,
+      "alt": -36.087673
+    },
+    {
+      "id": "venus",
+      "site": "capetown",
+      "jd": 2460676.7,
+      "az": 133.423318,
+      "alt": -28.60758
+    },
+    {
+      "id": "venus",
+      "site": "capetown",
+      "jd": 2461400.4,
+      "az": 143.156431,
+      "alt": -33.868656
+    },
+    {
+      "id": "venus",
+      "site": "capetown",
+      "jd": 2461500.9,
+      "az": 334.146528,
+      "alt": 61.841306
+    },
+    {
+      "id": "venus",
+      "site": "capetown",
+      "jd": 2469807.6,
+      "az": 131.135756,
+      "alt": -13.571347
+    },
+    {
+      "id": "mars",
+      "site": "capetown",
+      "jd": 2433282.6,
+      "az": 42.931186,
+      "alt": 45.704197
+    },
+    {
+      "id": "mars",
+      "site": "capetown",
+      "jd": 2451545.3,
+      "az": 266.31327,
+      "alt": 18.375527
+    },
+    {
+      "id": "mars",
+      "site": "capetown",
+      "jd": 2460676.7,
+      "az": 302.502618,
+      "alt": 4.575556
+    },
+    {
+      "id": "mars",
+      "site": "capetown",
+      "jd": 2461400.4,
+      "az": 77.983637,
+      "alt": -1.94764
+    },
+    {
+      "id": "mars",
+      "site": "capetown",
+      "jd": 2461500.9,
+      "az": 112.45818,
+      "alt": -57.325396
+    },
+    {
+      "id": "mars",
+      "site": "capetown",
+      "jd": 2469807.6,
+      "az": 93.292385,
+      "alt": 25.351173
+    },
+    {
+      "id": "jupiter",
+      "site": "capetown",
+      "jd": 2433282.6,
+      "az": 151.423272,
+      "alt": -31.531515
+    },
+    {
+      "id": "jupiter",
+      "site": "capetown",
+      "jd": 2451545.3,
+      "az": 328.147033,
+      "alt": 42.04106
+    },
+    {
+      "id": "jupiter",
+      "site": "capetown",
+      "jd": 2460676.7,
+      "az": 273.616289,
+      "alt": -36.09142
+    },
+    {
+      "id": "jupiter",
+      "site": "capetown",
+      "jd": 2461400.4,
+      "az": 68.936673,
+      "alt": 6.552754
+    },
+    {
+      "id": "jupiter",
+      "site": "capetown",
+      "jd": 2461500.9,
+      "az": 108.945806,
+      "alt": -53.393135
+    },
+    {
+      "id": "jupiter",
+      "site": "capetown",
+      "jd": 2469807.6,
+      "az": 326.340039,
+      "alt": 28.135079
+    },
+    {
+      "id": "saturn",
+      "site": "capetown",
+      "jd": 2433282.6,
+      "az": 24.419254,
+      "alt": 47.117934
+    },
+    {
+      "id": "saturn",
+      "site": "capetown",
+      "jd": 2451545.3,
+      "az": 348.707366,
+      "alt": 42.757706
+    },
+    {
+      "id": "saturn",
+      "site": "capetown",
+      "jd": 2460676.7,
+      "az": 145.720717,
+      "alt": -41.88932
+    },
+    {
+      "id": "saturn",
+      "site": "capetown",
+      "jd": 2461400.4,
+      "az": 283.24059,
+      "alt": 17.195682
+    },
+    {
+      "id": "saturn",
+      "site": "capetown",
+      "jd": 2461500.9,
+      "az": 31.170931,
+      "alt": 46.549989
+    },
+    {
+      "id": "saturn",
+      "site": "capetown",
+      "jd": 2469807.6,
+      "az": 142.791233,
+      "alt": -25.528003
+    },
+    {
+      "id": "uranus",
+      "site": "capetown",
+      "jd": 2433282.6,
+      "az": 305.511778,
+      "alt": 7.79319
+    },
+    {
+      "id": "uranus",
+      "site": "capetown",
+      "jd": 2451545.3,
+      "az": 255.888543,
+      "alt": 9.609718
+    },
+    {
+      "id": "uranus",
+      "site": "capetown",
+      "jd": 2460676.7,
+      "az": 256.566171,
+      "alt": -51.424346
+    },
+    {
+      "id": "uranus",
+      "site": "capetown",
+      "jd": 2461400.4,
+      "az": 341.512693,
+      "alt": 33.34118
+    },
+    {
+      "id": "uranus",
+      "site": "capetown",
+      "jd": 2461500.9,
+      "az": 58.83089,
+      "alt": 7.536476
+    },
+    {
+      "id": "uranus",
+      "site": "capetown",
+      "jd": 2469807.6,
+      "az": 25.184141,
+      "alt": 48.670012
+    },
+    {
+      "id": "neptune",
+      "site": "capetown",
+      "jd": 2433282.6,
+      "az": 63.110222,
+      "alt": 41.819626
+    },
+    {
+      "id": "neptune",
+      "site": "capetown",
+      "jd": 2451545.3,
+      "az": 247.616752,
+      "alt": 1.354107
+    },
+    {
+      "id": "neptune",
+      "site": "capetown",
+      "jd": 2460676.7,
+      "az": 157.857544,
+      "alt": -51.632911
+    },
+    {
+      "id": "neptune",
+      "site": "capetown",
+      "jd": 2461400.4,
+      "az": 278.104755,
+      "alt": 12.898215
+    },
+    {
+      "id": "neptune",
+      "site": "capetown",
+      "jd": 2461500.9,
+      "az": 15.175752,
+      "alt": 54.548553
+    },
+    {
+      "id": "neptune",
+      "site": "capetown",
+      "jd": 2469807.6,
+      "az": 277.063677,
+      "alt": -20.574263
+    },
+    {
+      "id": "sun",
+      "site": "equator",
+      "jd": 2433282.6,
+      "az": 238.153403,
+      "alt": -42.062486
+    },
+    {
+      "id": "sun",
+      "site": "equator",
+      "jd": 2451545.3,
+      "az": 228.509744,
+      "alt": 53.842171
+    },
+    {
+      "id": "sun",
+      "site": "equator",
+      "jd": 2460676.7,
+      "az": 196.751593,
+      "alt": -65.938237
+    },
+    {
+      "id": "sun",
+      "site": "equator",
+      "jd": 2461400.4,
+      "az": 244.592118,
+      "alt": 22.382476
+    },
+    {
+      "id": "sun",
+      "site": "equator",
+      "jd": 2461500.9,
+      "az": 83.314928,
+      "alt": -24.999328
+    },
+    {
+      "id": "sun",
+      "site": "equator",
+      "jd": 2469807.6,
+      "az": 238.261119,
+      "alt": -42.065557
+    },
+    {
+      "id": "moon",
+      "site": "equator",
+      "jd": 2433282.6,
+      "az": 4.432017,
+      "alt": 65.066067
+    },
+    {
+      "id": "moon",
+      "site": "equator",
+      "jd": 2451545.3,
+      "az": 257.955474,
+      "alt": 4.607998
+    },
+    {
+      "id": "moon",
+      "site": "equator",
+      "jd": 2460676.7,
+      "az": 221.780944,
+      "alt": -55.633499
+    },
+    {
+      "id": "moon",
+      "site": "equator",
+      "jd": 2461400.4,
+      "az": 56.293878,
+      "alt": -48.407063
+    },
+    {
+      "id": "moon",
+      "site": "equator",
+      "jd": 2461500.9,
+      "az": 88.710415,
+      "alt": -7.147806
+    },
+    {
+      "id": "moon",
+      "site": "equator",
+      "jd": 2469807.6,
+      "az": 286.241773,
+      "alt": 46.907565
+    },
+    {
+      "id": "mercury",
+      "site": "equator",
+      "jd": 2433282.6,
+      "az": 246.454517,
+      "alt": -23.841258
+    },
+    {
+      "id": "mercury",
+      "site": "equator",
+      "jd": 2451545.3,
+      "az": 233.391137,
+      "alt": 46.067059
+    },
+    {
+      "id": "mercury",
+      "site": "equator",
+      "jd": 2460676.7,
+      "az": 146.83532,
+      "alt": -63.43134
+    },
+    {
+      "id": "mercury",
+      "site": "equator",
+      "jd": 2461400.4,
+      "az": 243.895997,
+      "alt": 18.347144
+    },
+    {
+      "id": "mercury",
+      "site": "equator",
+      "jd": 2461500.9,
+      "az": 94.593937,
+      "alt": -6.575091
+    },
+    {
+      "id": "mercury",
+      "site": "equator",
+      "jd": 2469807.6,
+      "az": 234.691844,
+      "alt": -53.135816
+    },
+    {
+      "id": "venus",
+      "site": "equator",
+      "jd": 2433282.6,
+      "az": 254.719232,
+      "alt": -8.171293
+    },
+    {
+      "id": "venus",
+      "site": "equator",
+      "jd": 2451545.3,
+      "az": 250.37451,
+      "alt": 18.884233
+    },
+    {
+      "id": "venus",
+      "site": "equator",
+      "jd": 2460676.7,
+      "az": 253.84169,
+      "alt": -32.989696
+    },
+    {
+      "id": "venus",
+      "site": "equator",
+      "jd": 2461400.4,
+      "az": 254.848836,
+      "alt": -23.192638
+    },
+    {
+      "id": "venus",
+      "site": "equator",
+      "jd": 2461500.9,
+      "az": 98.069504,
+      "alt": 5.015792
+    },
+    {
+      "id": "venus",
+      "site": "equator",
+      "jd": 2469807.6,
+      "az": 237.857157,
+      "alt": -41.31981
+    },
+    {
+      "id": "mars",
+      "site": "equator",
+      "jd": 2433282.6,
+      "az": 88.268455,
+      "alt": -35.328164
+    },
+    {
+      "id": "mars",
+      "site": "equator",
+      "jd": 2451545.3,
+      "az": 123.679667,
+      "alt": 65.878731
+    },
+    {
+      "id": "mars",
+      "site": "equator",
+      "jd": 2460676.7,
+      "az": 49.247491,
+      "alt": 52.22848
+    },
+    {
+      "id": "mars",
+      "site": "equator",
+      "jd": 2461400.4,
+      "az": 350.940104,
+      "alt": -78.814156
+    },
+    {
+      "id": "mars",
+      "site": "equator",
+      "jd": 2461500.9,
+      "az": 288.999506,
+      "alt": -23.404766
+    },
+    {
+      "id": "mars",
+      "site": "equator",
+      "jd": 2469807.6,
+      "az": 142.675743,
+      "alt": -69.223273
+    },
+    {
+      "id": "jupiter",
+      "site": "equator",
+      "jd": 2433282.6,
+      "az": 249.805446,
+      "alt": -17.578364
+    },
+    {
+      "id": "jupiter",
+      "site": "equator",
+      "jd": 2451545.3,
+      "az": 81.039708,
+      "alt": 16.23495
+    },
+    {
+      "id": "jupiter",
+      "site": "equator",
+      "jd": 2460676.7,
+      "az": 315.900043,
+      "alt": 58.881518
+    },
+    {
+      "id": "jupiter",
+      "site": "equator",
+      "jd": 2461400.4,
+      "az": 37.750931,
+      "alt": -72.897478
+    },
+    {
+      "id": "jupiter",
+      "site": "equator",
+      "jd": 2461500.9,
+      "az": 288.967534,
+      "alt": -27.810177
+    },
+    {
+      "id": "jupiter",
+      "site": "equator",
+      "jd": 2469807.6,
+      "az": 67.962386,
+      "alt": 22.866402
+    },
+    {
+      "id": "saturn",
+      "site": "equator",
+      "jd": 2433282.6,
+      "az": 83.437706,
+      "alt": -23.223329
+    },
+    {
+      "id": "saturn",
+      "site": "equator",
+      "jd": 2451545.3,
+      "az": 77.381292,
+      "alt": 1.507459
+    },
+    {
+      "id": "saturn",
+      "site": "equator",
+      "jd": 2460676.7,
+      "az": 261.682525,
+      "alt": -17.938586
+    },
+    {
+      "id": "saturn",
+      "site": "equator",
+      "jd": 2461400.4,
+      "az": 88.018948,
+      "alt": 61.497685
+    },
+    {
+      "id": "saturn",
+      "site": "equator",
+      "jd": 2461500.9,
+      "az": 84.622616,
+      "alt": -27.750923
+    },
+    {
+      "id": "saturn",
+      "site": "equator",
+      "jd": 2469807.6,
+      "az": 246.524676,
+      "alt": -26.755924
+    },
+    {
+      "id": "uranus",
+      "site": "equator",
+      "jd": 2433282.6,
+      "az": 52.72426,
+      "alt": 48.440757
+    },
+    {
+      "id": "uranus",
+      "site": "equator",
+      "jd": 2451545.3,
+      "az": 157.768373,
+      "alt": 71.570508
+    },
+    {
+      "id": "uranus",
+      "site": "equator",
+      "jd": 2460676.7,
+      "az": 295.908303,
+      "alt": 43.633808
+    },
+    {
+      "id": "uranus",
+      "site": "equator",
+      "jd": 2461400.4,
+      "az": 69.219148,
+      "alt": 8.894907
+    },
+    {
+      "id": "uranus",
+      "site": "equator",
+      "jd": 2461500.9,
+      "az": 39.450931,
+      "alt": -62.83947
+    },
+    {
+      "id": "uranus",
+      "site": "equator",
+      "jd": 2469807.6,
+      "az": 85.216342,
+      "alt": -23.225263
+    },
+    {
+      "id": "neptune",
+      "site": "equator",
+      "jd": 2433282.6,
+      "az": 98.035544,
+      "alt": -48.524248
+    },
+    {
+      "id": "neptune",
+      "site": "equator",
+      "jd": 2451545.3,
+      "az": 193.666408,
+      "alt": 70.206372
+    },
+    {
+      "id": "neptune",
+      "site": "equator",
+      "jd": 2460676.7,
+      "az": 267.732114,
+      "alt": -6.607718
+    },
+    {
+      "id": "neptune",
+      "site": "equator",
+      "jd": 2461400.4,
+      "az": 91.611941,
+      "alt": 67.87975
+    },
+    {
+      "id": "neptune",
+      "site": "equator",
+      "jd": 2461500.9,
+      "az": 89.423268,
+      "alt": -15.66039
+    },
+    {
+      "id": "neptune",
+      "site": "equator",
+      "jd": 2469807.6,
+      "az": 338.726589,
+      "alt": 71.75822
+    }
+  ]
+}

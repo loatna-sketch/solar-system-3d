@@ -15,6 +15,13 @@ export function equatorialToEcliptic([x, y, z]: Vec3): Vec3 {
   return [x, c * y + s * z, -s * y + c * z];
 }
 
+/** Ekliptikal J2000 → äquatorial (ICRF): Umkehrung von `equatorialToEcliptic` */
+export function eclipticToEquatorial([x, y, z]: Vec3): Vec3 {
+  const c = Math.cos(OBLIQUITY_J2000_DEG * DEG);
+  const s = Math.sin(OBLIQUITY_J2000_DEG * DEG);
+  return [x, c * y - s * z, s * y + c * z];
+}
+
 /** Einheitsvektor zum IAU-Nordpol, ekliptikal J2000 */
 export function poleEcliptic(pole: PoleOrientation): Vec3 {
   const a = pole.ra * DEG;

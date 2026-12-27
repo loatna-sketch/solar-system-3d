@@ -1,9 +1,10 @@
-// Einmalig ausführen: node scripts/fetch-horizons.mjs [bodies|moons|moon-theory]
+// Einmalig ausführen: node scripts/fetch-horizons.mjs [bodies|moons|moon-theory|sky]
 // (hinter einem HTTP-Proxy: NODE_USE_ENV_PROXY=1 voranstellen)
 // bodies: heliozentrische Positionsvektoren (ekliptikal J2000, AU, TDB) aus JPL Horizons → horizons.json (src/sim/kepler.test.ts).
 // moon-theory: 120 geozentrische Mondvektoren 1950–2050 (Schritt 304,5 d, wechselnde Mondphase) → horizons-moon-theory.json (src/sim/moon.test.ts, M10.5).
 // moons: planetozentrische Vektoren der Monde (Zentrum 500@<Elternkörper>) sowie Erde (399) und Pluto (999) heliozentrisch
 //        → horizons-moons.json (src/sim/system.test.ts). Die CI nutzt nur die committeten Fixtures.
+// sky: Azimut/Höhe (AIRLESS, UT) von 9 Körpern für 3 Orte → horizons-sky.json (src/sim/sky.test.ts, ADR 0013).
 import { writeFileSync } from 'node:fs';
 import { MOONS, PARENT_CENTER } from './fetch-elements.mjs';
 
@@ -46,6 +47,40 @@ async function fetchSamples(id, command, center, jds) {
   });
 }
 
+// Himmel von der Erde (M16.1): Zeitpunkte JD UT, Orte als Länge (Ost positiv) und Breite
+const SKY_JDS = [2433282.6, 2451545.3, 2460676.7, 2461400.4, 2461500.9, 2469807.6];
+const SKY_SITES = { greenwich: { lon: 0, lat: 51.4779 }, capetown: { lon: 18.4775, lat: -33.9344 }, equator: { lon: -78.45, lat: 0 } };
+const SKY_BODIES = { sun: '10', moon: '301', mercury: '199', venus: '299', mars: '499', jupiter: '599', saturn: '699', uranus: '799', neptune: '899' };
+
+async function fetchHorizontal(id, command, site, { lon, lat }) {
+  const query = new URLSearchParams({
+    format: 'json',
+    COMMAND: `'${command}'`,
+    EPHEM_TYPE: 'OBSERVER',
+    CENTER: `'coord@399'`,
+    COORD_TYPE: 'GEODETIC',
+    SITE_COORD: `'${lon},${lat},0'`,
+    QUANTITIES: `'4'`,
+    APPARENT: 'AIRLESS',
+    TIME_TYPE: 'UT',
+    ANG_FORMAT: 'DEG',
+    CAL_FORMAT: 'JD',
+    CSV_FORMAT: 'YES',
+    TLIST_TYPE: 'JD',
+    TLIST: SKY_JDS.map((jd) => `'${jd}'`).join(' '),
+  });
+  const res = await fetch(`https://ssd.jpl.nasa.gov/api/horizons.api?${query}`);
+  if (!res.ok) throw new Error(`${id}/${site}: HTTP ${res.status}`);
+  const { result } = await res.json();
+  const block = result.split('$$SOE')[1]?.split('$$EOE')[0];
+  if (!block) throw new Error(`${id}/${site}: keine Daten\n${result}`);
+  // Spalten: JD, Sonnen-Flag, Mond-Flag, Azimut, Höhe
+  return block.trim().split('\n').map((line) => {
+    const [jd, , , az, alt] = line.split(',').map((s) => s.trim());
+    return { id, site, jd: Number(jd), az: Number(az), alt: Number(alt) };
+  });
+}
+
 const write = (name, out) => writeFileSync(new URL(`../src/sim/__fixtures__/${name}`, import.meta.url), JSON.stringify(out, null, 2) + '\n');
 const mode = process.argv[2] ?? 'all';
 
@@ -78,5 +113,18 @@ if (mode === 'all' || mode === 'moons') {
   out.samples.push(...(await fetchSamples('earth', '399', '500@10', MOON_JDS)));
   out.samples.push(...(await fetchSamples('pluto', '999', '500@10', MOON_JDS)));
   write('horizons-moons.json', out);
+  console.log(`OK: ${out.samples.length} Samples`);
+}
+
+if (mode === 'sky') {
+  const out = { source: 'JPL Horizons, Azimut (N über O)/Höhe topozentrisch, AIRLESS, Grad, UT', sites: SKY_SITES, samples: [] };
+  for (const [site, coords] of Object.entries(SKY_SITES)) {
+    for (const [id, command] of Object.entries(SKY_BODIES)) out.samples.push(...(await fetchHorizontal(id, command, site, coords)));
+  }
+  const expected = Object.keys(SKY_SITES).length * Object.keys(SKY_BODIES).length * SKY_JDS.length;
+  if (out.samples.length !== expected || out.samples.some((s) => !Number.isFinite(s.az) || !Number.isFinite(s.alt))) {
+    throw new Error('Unvollständige Daten');
+  }
+  write('horizons-sky.json', out);
   console.log(`OK: ${out.samples.length} Samples`);
 }
