@@ -126,7 +126,7 @@ scene.backgroundRotation.setFromRotationMatrix(new THREE.Matrix4().makeBasis(sky
 textures('2k_stars_milky_way.webp')
   .then((texture) => {
     texture.mapping = THREE.EquirectangularReflectionMapping;
-    texture.flipY = false;
+    texture.flipY = false; // gehört zu `skyTextureAxes`, sonst wieder gespiegelt
     scene.background = texture;
     scene.backgroundIntensity = 0.45;
   })

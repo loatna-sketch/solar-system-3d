@@ -21,7 +21,7 @@ Gemessen in der Plan-Session (Horizons-API, `astronomy-engine`, npm-Pakete, vorh
 - **Maßstab:** Komprimiert sind die Richtungen von der Erde aus falsch, weil nur der Abstand zur Sonne gestaucht wird. Im realen Maßstab stimmen sie,
   zu sehen wären aber nur Punkte unter 1 px. Marker, Boden, Horizont und Sterne sind in jedem Fall neu.
 - **`2k_stars_milky_way.webp` ist galaktisch ausgerichtet**, Süden oben: l = 360° · (0,5 − x/W), b = 180° · (y/H − 0,5). 16 helle Sterne liegen
-  auf 1 px genau dort. Als Bild ist die Karte damit **gespiegelt**, auch im Hintergrund der Weltraumansicht (dort bisher „kosmetisch“, nicht Teil von M16).
+  auf 1 px genau dort. Als Bild ist die Karte damit **gespiegelt**, auch im Hintergrund der Weltraumansicht (dort bisher „kosmetisch“, nicht Teil von M16; behoben in M15.6).
   Ohne Einzelsterne (Medianfilter 9 px, 1024 × 512) bleibt eine sehr dunkle Karte (Maximum 45 von 255, 2,4 KB).
 - **Daten aus npm** (`registry.npmjs.org` ist erreichbar, CDS und GeoNames direkt nicht):
 
