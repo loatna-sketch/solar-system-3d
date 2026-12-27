@@ -1136,11 +1136,11 @@ const skyMode = createSkyMode<SkyView>({
   available: () => !exo && !sandbox.active,
   load: async () => {
     const { createSkyView } = await import('./sky/skyView');
-    const view = createSkyView(renderer, container, EXAMPLE_SITE);
-    view.resize(container.clientWidth, container.clientHeight);
-    return view;
+    return createSkyView(renderer, container, EXAMPLE_SITE);
   },
   switched: (on, byUser) => {
+    // die Ansicht bleibt im Speicher, das Fenster kann sich inzwischen geändert haben
+    skyMode.view?.resize(container.clientWidth, container.clientHeight);
     document.body.classList.toggle('sky', on);
     labelRenderer.domElement.style.display = on ? 'none' : '';
     hud.textContent = on ? SKY_HUD : spaceHud;

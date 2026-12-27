@@ -24,7 +24,8 @@ export function skyKey(
   on: boolean,
   inField: boolean,
 ): SkyKeyAction {
-  if (on && e.key === 'Escape') return 'toggle';
+  // Gehaltenes `Esc` nach dem Ausschalten darf im Weltraum nicht zur Übersicht springen
+  if (e.key === 'Escape') return e.repeat ? 'block' : on ? 'toggle' : 'pass';
   if (inField || e.ctrlKey || e.metaKey || e.altKey) return 'pass';
   if (e.key === 'v' || e.key === 'V') return !e.repeat ? 'toggle' : on ? 'block' : 'pass';
   if (!on || e.code === 'Space' || e.key === 'Home') return 'pass';
@@ -144,8 +145,12 @@ export function createSkyPanel(timeRoot: HTMLElement, bodyPanel: HTMLElement, ap
   app.after(fader);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  toggle.addEventListener('click', onToggle);
-  back.addEventListener('click', onToggle);
+  for (const button of [toggle, back]) {
+    button.addEventListener('click', () => {
+      button.blur(); // sonst löst die Leertaste den Knopf erneut aus, statt die Uhr anzuhalten
+      onToggle();
+    });
+  }
   window.addEventListener(
     'keydown',
     (e) => {

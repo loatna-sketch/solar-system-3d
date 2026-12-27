@@ -29,6 +29,10 @@ describe('skyKey', () => {
     for (const k of ['m', 'Escape', ' ', 'Home']) expect(skyKey(key(k), false, false), k).toBe('pass');
   });
 
+  it('gehaltenes Esc wirkt nur einmal', () => {
+    for (const on of [true, false]) expect(skyKey(key('Escape', { repeat: true }), on, false)).toBe('block');
+  });
+
   it('Eingabefelder und Strg/Meta/Alt bleiben unberührt; Esc schaltet auch dort aus', () => {
     expect(skyKey(key('v'), false, true)).toBe('pass');
     expect(skyKey(key('m'), true, true)).toBe('pass');
