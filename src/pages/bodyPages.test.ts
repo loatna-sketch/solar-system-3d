@@ -3,6 +3,7 @@ import { bodies, comets } from '../data/bodies';
 import craftIndex from '../../public/data/spacecraft/index.json';
 import satelliteIndex from '../../public/data/satellites/index.json';
 import { facts } from '../data/facts';
+import { infoRows } from '../ui/infoPanel';
 import { buildPages, buildSitemap, SITE } from './bodyPages';
 
 const pages = buildPages();
@@ -58,11 +59,23 @@ describe('statische Körper-Seiten (ADR 0012)', () => {
     expect(page('phobos')).not.toContain('Wusstest du?');
   });
 
-  it('kein Sterntag aus der Platzhalter-Rotation ungebundener Monde, Hyperion „chaotisch“', () => {
-    for (const id of ['himalia', 'phoebe', 'nereid', 'nix', 'hydra', 'dysnomia']) expect(page(id)).not.toContain('Sterntag');
-    expect(page('hyperion')).toContain('<dt>Sterntag</dt><dd>chaotisch</dd>');
-    expect(page('hyperion')).toContain('Die Rotation ist chaotisch');
+  it('kein Sterntag aus der Platzhalter-Rotation, „chaotisch“ für Hyperion, Nix, Hydra', () => {
+    expect(page('dysnomia')).not.toContain('Sterntag');
+    for (const id of ['hyperion', 'nix', 'hydra']) {
+      expect(page(id), id).toContain('<dt>Sterntag</dt><dd>chaotisch</dd>');
+      expect(page(id), id).toContain('Die Rotation ist chaotisch');
+    }
     expect(page('mimas')).toContain('Sterntag');
     expect(page('mimas')).toContain('Inklination i (zur Ekliptik)');
+  });
+
+  it.each([
+    ['himalia', 'Himalia_(moon)'],
+    ['phoebe', 'Phoebe_(moon)'],
+    ['nereid', 'Nereid_(moon)'],
+  ])('%s: Sterntag wie im Panel, Quelle im Fuß (M15.5)', (id, article) => {
+    const day = infoRows(bodies.find((b) => b.id === id)!, new Map(), bodies).find((r) => r.key === 'day')!.value;
+    expect(page(id)).toContain(`<dt>Sterntag</dt><dd>${day}</dd>`);
+    expect(page(id)).toContain(`Rotation: https://en.wikipedia.org/wiki/${article}.`);
   });
 });
