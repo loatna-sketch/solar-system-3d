@@ -1,7 +1,7 @@
 // Himmel von der Erde (ADR 0013, M16.1): ekliptikal J2000 → äquatorial J2000 → Präzession → Sternzeit → Horizont.
 // Rein, ohne Three.js. Nutation und ΔT entfallen.
 import { AU_KM, type Vec3 } from './kepler';
-import { OBLIQUITY_J2000_DEG } from './rotation';
+import { eclipticToEquatorial } from './rotation';
 import { centuriesSinceJ2000, JD_J2000 } from './time';
 
 const DEG = Math.PI / 180;
@@ -85,11 +85,10 @@ function observer(lst: number, latDeg: number): Vec3 {
 }
 
 /** Topozentrische Horizontkoordinaten zu einem geozentrischen Vektor (ekliptikal J2000, AU) */
-export function horizontalOf([x, y, z]: Vec3, jd: number, site: Site): Horizontal {
-  const [c, s] = [Math.cos(OBLIQUITY_J2000_DEG * DEG), Math.sin(OBLIQUITY_J2000_DEG * DEG)];
+export function horizontalOf(geocentricEcliptic: Vec3, jd: number, site: Site): Horizontal {
   const lst = siderealAngle(jd, site.lon);
   const frame = localFrame(lst, site.lat);
-  const geocentric = apply(precession(jd), [x, c * y - s * z, s * y + c * z]);
+  const geocentric = apply(precession(jd), eclipticToEquatorial(geocentricEcliptic));
   const o = observer(lst, site.lat);
   const [east, up, south] = apply(frame, [geocentric[0] - o[0], geocentric[1] - o[1], geocentric[2] - o[2]]);
   const distanceAu = Math.hypot(east, up, south);

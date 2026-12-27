@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bodies } from '../data/bodies';
 import type { Vec3 } from './kepler';
+import { equatorialToEcliptic } from './rotation';
 import { equatorialToHorizon, horizontalOf, refractionDeg, type Site } from './sky';
 import { heliocentricPositions } from './system';
 import { JD_J2000 } from './time';
@@ -43,6 +44,24 @@ describe('equatorialToHorizon', () => {
         const [a, b, c] = m;
         const det = dot(a, [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]]);
         expect(Math.abs(det - 1)).toBeLessThan(1e-9);
+      }
+    }
+  });
+
+  // Sterne laufen über die Matrix, Körper über horizontalOf: beide müssen dieselbe Kette sein
+  it('passt außerhalb von J2000 zu horizontalOf', () => {
+    const directions: Vec3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [-0.48, 0.6, -0.64]];
+    for (const jd of jds) {
+      for (const site of all) {
+        const m = equatorialToHorizon(jd, site);
+        for (const v of directions) {
+          const [east, up, south] = [dot(m[0], v), dot(m[1], v), dot(m[2], v)];
+          // so weit weg, dass die Parallaxe verschwindet
+          const far = equatorialToEcliptic(v).map((c) => c * 1e9) as Vec3;
+          const h = horizontalOf(far, jd, site);
+          const expected: Vec3 = [east, -south, up];
+          expect(separation(direction(h.azimuthDeg, h.altitudeDeg), expected)).toBeLessThan(1e-6);
+        }
       }
     }
   });
