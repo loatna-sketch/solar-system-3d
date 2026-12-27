@@ -111,7 +111,7 @@ describe('infoRows', () => {
 
 describe('Sterntag nur mit belegter Rotationsperiode (M15.4)', () => {
   // Zahlenwert nur für Körper mit belegter Periode (IAU WGCCRE; Eris, Haumea, Makemake: Quellen in ADR 0003); neue Körper hier bewusst ergänzen
-  const MEASURED = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'ceres', 'pluto', 'eris', 'haumea', 'makemake'];
+  const MEASURED = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'ceres', 'pluto', 'eris', 'haumea', 'makemake', 'himalia', 'phoebe', 'nereid'];
   const day = (id: string) => infoRows(byId(id), positions, bodies).find((r) => r.key === 'day')?.value;
 
   it('Zahlenwert genau für die belegten Körper, sonst „gebunden“, „chaotisch“ oder keine Zeile', () => {
@@ -119,13 +119,29 @@ describe('Sterntag nur mit belegter Rotationsperiode (M15.4)', () => {
     expect(numeric).toEqual(MEASURED);
   });
 
-  it('ungebundene Monde: keine Zeile, Hyperion „chaotisch“', () => {
-    for (const id of ['himalia', 'phoebe', 'nereid', 'nix', 'hydra', 'dysnomia']) expect(day(id), id).toBeUndefined();
-    expect(day('hyperion')).toBe('chaotisch');
+  it('ungebundene Monde: Dysnomia keine Zeile, Hyperion, Nix, Hydra „chaotisch“', () => {
+    expect(day('dysnomia')).toBeUndefined();
+    for (const id of ['hyperion', 'nix', 'hydra']) expect(day(id), id).toBe('chaotisch');
   });
 
-  it('jeder Mond ist gebunden oder als ohne belegte Periode markiert', () => {
-    for (const b of bodies.filter((x) => x.type === 'moon')) expect(!!b.synchronous !== !!b.spin, b.id).toBe(true);
+  // Perioden in Stunden laut Quelle (ADR 0003)
+  it.each([
+    ['himalia', 7.7819],
+    ['phoebe', 9.27365],
+    ['nereid', 11.594],
+  ])('%s: Periode %f h wie in der Quelle, rechtläufig', (id, hours) => {
+    expect((360 / byId(id).rotation.rate) * 24).toBeCloseTo(hours, 5);
+    expect(day(id)).not.toContain('rückläufig');
+  });
+
+  it('jeder ungebundene Mond mit Periode oder „chaotisch“ nennt eine Quelle', () => {
+    for (const b of bodies.filter((x) => x.type === 'moon' && !x.synchronous && x.spin !== 'unknown')) {
+      expect(b.spinSource, b.id).toMatch(/^\S.*(,| zitiert nach) https:\/\/(en\.wikipedia\.org|science\.nasa\.gov)\/\S+$/);
+    }
+  });
+
+  it('jeder Mond ist gebunden, belegt oder als ohne belegte Periode markiert', () => {
+    for (const b of bodies.filter((x) => x.type === 'moon')) expect(!!b.synchronous !== !!(b.spin || b.spinSource), b.id).toBe(true);
   });
 });
 
