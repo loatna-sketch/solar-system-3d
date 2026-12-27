@@ -878,6 +878,27 @@ body.sky #sky-panel {
   padding: 3px 8px;
 }
 
+#place-search,
+#place-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-self: stretch;
+}
+
+#sky-panel #place-hits button {
+  text-align: left;
+}
+
+#sky-panel #place-hits button:hover,
+#sky-panel #place-hits button.hit-highlight {
+  background: rgb(140 170 230 / 0.25);
+}
+
+#place-search .tc-warning:empty {
+  display: none;
+}
+
 #homebase-form small {
   color: #9aa6bd;
 }
@@ -888,6 +909,7 @@ body.sky #sky-panel {
     min-height: 32px;
   }
   #homebase-form input {
+    width: 100%;
     font-size: 16px; /* darunter zoomt iOS beim Fokussieren */
   }
 }

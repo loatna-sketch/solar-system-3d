@@ -93,3 +93,10 @@ Metallic ≤ 0,3 und Roughness ≥ 0,4.
 Satelliten (M14.7, ADR 0011): zentriert, JWST und ISS auf ≤ 60 000 Dreiecke reduziert (Normalen neu gerechnet; ISS-Segel als vier Flügel abgetrennt und eingefärbt),
 Animationen der ISS entfernt, dazu sieben abseits schwebende Scheiben der Quelle.
 Chandra und TESS (M14.8): zentriert. Bei TESS hing in der Quelle bei zwei Materialien die Normal-Map als Grundfarbe; sie liegt jetzt im Normal-Kanal, die Flächen sind grau eingefärbt.
+
+## Ortsliste (`public/data/sky/places.json`)
+
+Orte aus [GeoNames](https://www.geonames.org/), lizenziert unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+über das npm-Paket `all-the-cities` 3.1.0 (Stand 2020). Zeitzonen aus `tz-lookup` 6.1.25 (CC0).
+Bearbeitet mit `scripts/build-places.mjs`: Auswahl (AT/LI alle Orte, DE/CH ab 20 000, sonst ab 1 Mio. Einwohner, ohne Stadtteile),
+deutsche Namen, Zusätze bei Doppelnamen, Koordinaten auf 0,01° gerundet.

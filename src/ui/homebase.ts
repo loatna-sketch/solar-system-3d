@@ -1,5 +1,6 @@
 // Homebase (ADR 0013, M16.3): Standort im Browser. Er steht nie in URL, Konsole oder Fehlertexten und wird nirgends hingeschickt.
 import { el } from './dom';
+import { createPlaceSearch, type PlaceSearch } from './placeSearch';
 
 export interface Homebase {
   v: 1;
@@ -15,7 +16,7 @@ export const HOMEBASE_KEY = 'homebase';
 /** Beispielort, solange nichts gespeichert ist; wird selbst nie gespeichert */
 export const EXAMPLE_HOMEBASE: Homebase = { v: 1, name: 'Wien (Beispiel)', lat: 48.21, lon: 16.37, tz: 'Europe/Vienna' };
 
-/** Name eines selbst eingestellten Orts (Namen aus der Ortsliste kommen mit M16.4) */
+/** Name eines selbst eingestellten Orts (sonst der aus der Ortsliste) */
 const OWN_NAME = 'Homebase';
 
 /** Auf 0,01° (≈ 1 km); `+ 0` macht aus −0 eine 0 */
@@ -60,7 +61,7 @@ export interface HomebaseStore {
   /** Gespeicherter Ort, sonst der Beispielort */
   readonly current: Homebase;
   /** `false`: nicht speicherbar, der Ort gilt nur bis zum Neuladen */
-  save(lat: number, lon: number, tz: string): boolean;
+  save(lat: number, lon: number, tz: string, name?: string): boolean;
   /** `false`: der Speicher ist gesperrt */
   remove(): boolean;
 }
@@ -81,8 +82,8 @@ export function createHomebaseStore(storage: () => Storage): HomebaseStore {
     get current() {
       return current;
     },
-    save(lat, lon, tz) {
-      current = { v: 1, name: OWN_NAME, lat: roundCoordinate(lat), lon: roundCoordinate(lon), tz };
+    save(lat, lon, tz, name = OWN_NAME) {
+      current = { v: 1, name, lat: roundCoordinate(lat), lon: roundCoordinate(lon), tz };
       return attempt((s) => s.setItem(HOMEBASE_KEY, JSON.stringify(current)));
     },
     remove() {
@@ -121,7 +122,11 @@ export interface HomebaseForm {
 }
 
 /** Formular im Himmels-Panel; `onChange` nach „Speichern“ und „Löschen“ */
-export function createHomebaseForm(store: HomebaseStore, onChange: () => void): HomebaseForm {
+export function createHomebaseForm(
+  store: HomebaseStore,
+  onChange: () => void,
+  createSearch: (onPick: Parameters<typeof createPlaceSearch>[0]) => PlaceSearch = createPlaceSearch,
+): HomebaseForm {
   // ohne `name`-Attribute: auch ein nativer Submit brächte den Ort nicht in die URL
   const form = el('form', { id: 'homebase-form', hidden: true, noValidate: true, autocomplete: 'off' });
   const field = (label: string) => {
@@ -140,6 +145,16 @@ export function createHomebaseForm(store: HomebaseStore, onChange: () => void): 
   row.append(save, remove);
   const status = el('div', { className: 'tc-warning' });
   status.setAttribute('role', 'status');
+  /** Name und Zeitzone aus Ortsliste oder Speicher: gelten, solange die Koordinaten dazu passen */
+  let picked: { name: string; lat: number; lon: number; tz: string } | null = null;
+  const search = createSearch((place) => {
+    reset();
+    picked = place;
+    fill(place);
+    status.textContent = `${place.name} – mit „Speichern“ bestätigen.`;
+    save.focus();
+  });
+  form.prepend(search.element);
   form.append(here, row, status, el('small', { textContent: 'Bleibt in diesem Browser, wird nie gesendet.' }));
 
   const button = el('button', { type: 'button', textContent: 'Ort ändern' });
@@ -170,7 +185,10 @@ export function createHomebaseForm(store: HomebaseStore, onChange: () => void): 
     button.blur();
     if (!form.hidden) return close();
     reset();
-    fill(store.current === EXAMPLE_HOMEBASE ? null : store.current);
+    search.clear();
+    search.load();
+    picked = store.current === EXAMPLE_HOMEBASE ? null : store.current;
+    fill(picked);
     setOpen(true);
   });
   here.addEventListener('click', () => {
@@ -183,6 +201,7 @@ export function createHomebaseForm(store: HomebaseStore, onChange: () => void): 
       (site) => {
         if (mine !== request) return;
         reset();
+        picked = null;
         fill(site);
         status.textContent = 'Übernommen – mit „Speichern“ bestätigen.';
       },
@@ -201,7 +220,8 @@ export function createHomebaseForm(store: HomebaseStore, onChange: () => void): 
       status.textContent = a === null ? 'Breite: Zahl von −90 bis 90.' : 'Länge: Zahl von −180 bis 180.';
       return;
     }
-    const stored = store.save(a, o, browserTimeZone());
+    const known = picked && picked.lat === roundCoordinate(a) && picked.lon === roundCoordinate(o) ? picked : null;
+    const stored = store.save(a, o, known?.tz ?? browserTimeZone(), known?.name);
     onChange();
     if (stored) close();
     else status.textContent = 'Speicher gesperrt: gilt nur bis zum Neuladen.';
@@ -210,6 +230,7 @@ export function createHomebaseForm(store: HomebaseStore, onChange: () => void): 
     remove.blur();
     reset();
     const removed = store.remove();
+    picked = null;
     fill(null);
     onChange();
     status.textContent = removed ? 'Gelöscht.' : 'Speicher gesperrt: nicht gelöscht.';
