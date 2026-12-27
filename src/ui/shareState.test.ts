@@ -7,15 +7,15 @@ const ctx: ShareContext = {
   solar: true,
   defaultSpeed: 'week',
 };
-const base: ShareState = { focus: null, t: null, speed: 'week', direction: 1, paused: false, real: false, sandbox: false, hide: new Set() };
+const base: ShareState = { focus: null, t: null, speed: 'week', direction: 1, paused: false, real: false, sandbox: false, hide: new Set(), sky: false };
 const roundtrip = (s: ShareState, c = ctx) => parseShareState(shareSearch(s, '', c.defaultSpeed), c);
 
 describe('shareState', () => {
   it('Roundtrip für alle Parameter', () => {
-    const full: ShareState = { focus: 'saturn', t: '2017-08-21T18:26:00Z', speed: 'year', direction: -1, paused: true, real: true, sandbox: false, hide: new Set(['moons', 'labels']) };
+    const full: ShareState = { focus: 'saturn', t: '2017-08-21T18:26:00Z', speed: 'year', direction: -1, paused: true, real: true, sandbox: false, hide: new Set(['moons', 'labels']), sky: true };
     expect(roundtrip(full)).toEqual(full);
     expect(roundtrip({ ...full, focus: 'asteroid:433' })).toEqual({ ...full, focus: 'asteroid:433' });
-    expect(roundtrip({ ...full, focus: 'earth', sandbox: true })).toEqual({ ...full, focus: 'earth', sandbox: true });
+    expect(roundtrip({ ...full, focus: 'earth', sandbox: true })).toEqual({ ...full, focus: 'earth', sandbox: true, sky: false }); // Sandbox: kein Himmel
     expect(roundtrip({ ...base, t: '0001-01-01T00:00:00Z' }).t).toBe('0001-01-01T00:00:00Z');
   });
 
@@ -62,6 +62,15 @@ describe('shareState', () => {
     expect(shareSearch({ ...base, hide: hidden }, '?quality=low&system=trappist-1&hide=moons', 'week')).toBe('?quality=low&system=trappist-1&hide=belt,comets');
     expect(shareSearch(base, '?quality=low&hide=xyz', 'week')).toBe('?quality=low');
     expect(parseShareState('?hide=hz,ghosts', { ...ctx, solar: false }).hide).toEqual(new Set(['hz', 'ghosts']));
+  });
+
+  it('view=sky: Roundtrip; ignoriert mit Sandbox und Exosystem', () => {
+    expect(shareSearch({ ...base, sky: true }, '', 'week')).toBe('?view=sky');
+    expect(parseShareState('?view=sky', ctx).sky).toBe(true);
+    expect(parseShareState('?view=map', ctx).sky).toBe(false);
+    expect(parseShareState('?view=sky&sandbox=1', ctx).sky).toBe(false);
+    expect(parseShareState('?view=sky&system=trappist-1', { ...ctx, solar: false }).sky).toBe(false);
+    expect(shareSearch(base, '?view=sky', 'week')).toBe('');
   });
 
   it('t: jd ↔ ISO auf Sekunden', () => {

@@ -150,12 +150,12 @@ export function createSandboxControls(
   const toggle = el('button', { type: 'button', textContent: 'Sandbox', title: 'Sandbox-Modus (Taste N)' });
   const reset = el('button', { type: 'button', textContent: 'Zurücksetzen', title: 'Sandbox neu starten ab Eintrittsdatum', hidden: true });
   const visitor = el('button', { type: 'button', textContent: 'Besucherstern', title: 'Stern (1 M☉) aus 200 AU Entfernung einfliegen lassen; erneuter Klick ersetzt ihn', hidden: true });
-  const row = el('div', { className: 'tc-row' });
+  const row = el('div', { className: 'tc-row tc-space-only' });
   row.append(toggle, reset, visitor);
   const dec = el('button', { type: 'button', textContent: '−', title: 'Masse des Fokus-Körpers eine Stufe kleiner' });
   const inc = el('button', { type: 'button', textContent: '+', title: 'Masse des Fokus-Körpers eine Stufe größer' });
   const massLabelEl = el('span', { className: 'tc-mass', textContent: NO_FOCUS });
-  const massRow = el('div', { className: 'tc-row', hidden: true });
+  const massRow = el('div', { className: 'tc-row tc-space-only', hidden: true });
   massRow.append(dec, massLabelEl, inc);
   root.append(row, massRow);
   dec.disabled = inc.disabled = true;

@@ -1,0 +1,122 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createClock } from '../sim/clock';
+import { SKY_ENTER_RATE, SKY_MAX_RATE, createSkyMode, skyKey, skyRate } from './skyPanel';
+import { SPEEDS } from './shareState';
+
+const speed = (key: string) => SPEEDS.find((s) => s.key === key)!.daysPerSecond;
+const key = (k: string, extra: Partial<Parameters<typeof skyKey>[0]> = {}) => ({
+  key: k,
+  code: k === ' ' ? 'Space' : '',
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  repeat: false,
+  ...extra,
+});
+
+describe('skyKey', () => {
+  it('im Himmel: nur Leertaste und Pos1 erreichen die anderen Kürzel, V und Esc schalten aus', () => {
+    for (const k of ['m', 'h', 'H', 'n', 's', '1', '8', '/', '[']) expect(skyKey(key(k), true, false), k).toBe('block');
+    expect(skyKey(key(' '), true, false)).toBe('pass');
+    expect(skyKey(key('Home'), true, false)).toBe('pass');
+    expect(skyKey(key('v'), true, false)).toBe('toggle');
+    expect(skyKey(key('Escape'), true, false)).toBe('toggle');
+    expect(skyKey(key('v', { repeat: true }), true, false)).toBe('block');
+  });
+
+  it('im Weltraum: nur V greift', () => {
+    expect(skyKey(key('V'), false, false)).toBe('toggle');
+    for (const k of ['m', 'Escape', ' ', 'Home']) expect(skyKey(key(k), false, false), k).toBe('pass');
+  });
+
+  it('Eingabefelder und Strg/Meta/Alt bleiben unberührt; Esc schaltet auch dort aus', () => {
+    expect(skyKey(key('v'), false, true)).toBe('pass');
+    expect(skyKey(key('m'), true, true)).toBe('pass');
+    expect(skyKey(key('v', { ctrlKey: true }), false, false)).toBe('pass');
+    expect(skyKey(key('r', { metaKey: true }), true, false)).toBe('pass');
+    expect(skyKey(key('Escape'), true, true)).toBe('toggle');
+  });
+});
+
+describe('Tempo', () => {
+  it('User: höchstens „1 Minute/s“, Link: höchstens „1 Stunde/s“, langsamer bleibt', () => {
+    expect(SKY_ENTER_RATE).toBe(speed('minute'));
+    expect(SKY_MAX_RATE).toBe(speed('hour'));
+    expect(skyRate(speed('week'), true)).toBe(speed('minute'));
+    expect(skyRate(speed('realtime'), true)).toBe(speed('realtime'));
+    expect(skyRate(speed('year'), false)).toBe(speed('hour'));
+    expect(skyRate(speed('minute'), false)).toBe(speed('minute'));
+  });
+});
+
+function setup(available = true) {
+  const clock = createClock(2461400, speed('week'));
+  let max: number | null = null;
+  const view = { show: vi.fn(), hide: vi.fn() };
+  const failed = vi.fn();
+  const load = vi.fn(() => Promise.resolve(view));
+  const mode = createSkyMode({
+    clock,
+    setSpeed: (d) => (clock.rate = d),
+    setMaxSpeed: (d) => (max = d),
+    available: () => available,
+    load,
+    switched: () => {},
+    wanted: () => {},
+    failed,
+  });
+  return { clock, view, mode, load, failed, max: () => max };
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+describe('createSkyMode', () => {
+  it('Einschalten bremst, Ausschalten stellt das vorige Tempo wieder her', async () => {
+    const { clock, view, mode, load, max } = setup();
+    mode.set(true);
+    await settle();
+    expect(mode.view).toBe(view);
+    expect([clock.rate, max()]).toEqual([speed('minute'), SKY_MAX_RATE]);
+    mode.set(false);
+    expect([clock.rate, max(), mode.view]).toEqual([speed('week'), null, null]);
+    expect(view.hide).toHaveBeenCalledTimes(1);
+    mode.set(true);
+    await settle();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('nicht verfügbar (Sandbox, Exosystem): bleibt aus', () => {
+    const { mode, load } = setup(false);
+    mode.set(true);
+    expect(mode.on).toBe(false);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('vor dem Laden wieder ausgeschaltet: Ansicht und Tempo bleiben', async () => {
+    const { clock, view, mode } = setup();
+    mode.set(true);
+    mode.set(false);
+    await settle();
+    expect(view.show).not.toHaveBeenCalled();
+    expect(clock.rate).toBe(speed('week'));
+  });
+
+  it('Link: schon während des Ladens höchstens „1 Stunde/s“', () => {
+    const { clock, mode } = setup();
+    clock.rate = speed('year');
+    mode.set(true, false);
+    expect(clock.rate).toBe(speed('hour'));
+  });
+
+  it('Ladefehler: aus, Hinweis, nächster Versuch lädt neu', async () => {
+    const { mode, load, failed } = setup();
+    load.mockImplementationOnce(() => Promise.reject(new Error('offline')));
+    mode.set(true);
+    await settle();
+    expect(mode.on).toBe(false);
+    expect(failed).toHaveBeenCalledTimes(1);
+    mode.set(true);
+    await settle();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(mode.view).not.toBeNull();
+  });
+});

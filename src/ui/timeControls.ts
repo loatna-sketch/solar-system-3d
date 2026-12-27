@@ -14,7 +14,7 @@ const VALID_TO = dateToJd(new Date('2051-01-01T00:00:00Z'));
  * Zeitsteuerung als HTML-Overlay. Schreibt direkt in die Clock;
  * onJump wird nach Datumssprüngen aufgerufen (z. B. um Bahnlinien neu zu berechnen).
  */
-export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () => void, getShareUrl: () => string): { update(): void; setSpeed(daysPerSecond: number): void; setSandbox(active: boolean): void } {
+export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () => void, getShareUrl: () => string): { update(): void; setSpeed(daysPerSecond: number): void; setSandbox(active: boolean): void; setMaxSpeed(daysPerSecond: number | null): void } {
   const date = el('div', { className: 'tc-date' });
   const warning = el('div', { className: 'tc-warning', textContent: 'Außerhalb 1800–2050: Genauigkeit reduziert' });
 
@@ -71,6 +71,7 @@ export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () =
 
   let lastText = '';
   let sandbox = false;
+  let maxSpeed = Infinity;
   return {
     /** Sandbox: Die Gültigkeitswarnung 1800–2050 gilt für die Kepler-Elemente, nicht für die Sim */
     setSandbox(active) {
@@ -78,9 +79,14 @@ export function createTimeControls(root: HTMLElement, clock: Clock, onJump: () =
     },
     /** Geschwindigkeit auf ein Preset setzen (nächstliegendes) und die Auswahl nachführen, z. B. „1 Stunde/s“ für Begegnungen */
     setSpeed(daysPerSecond) {
-      const i = SPEEDS.indexOf(nearestSpeed(daysPerSecond));
+      const i = SPEEDS.indexOf(nearestSpeed(Math.min(daysPerSecond, maxSpeed)));
       clock.rate = SPEEDS[i].daysPerSecond;
       speed.value = String(i);
+    },
+    /** Himmel (ADR 0013): schnellere Stufen sperren; `null` = alle wählbar */
+    setMaxSpeed(daysPerSecond) {
+      maxSpeed = daysPerSecond ?? Infinity;
+      SPEEDS.forEach((s, i) => (speed.options[i].disabled = s.daysPerSecond > maxSpeed));
     },
     update() {
       const text = formatUtc(clock.jd);

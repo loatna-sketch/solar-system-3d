@@ -775,3 +775,83 @@ button.galaxy-label-link {
     pointer-events: auto;
   }
 }
+
+/* Himmel von der Erde (ADR 0013): eigene Ebene über dem Canvas, fängt alle Zeigerereignisse */
+#sky-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+#sky-layer[hidden] {
+  display: none;
+}
+
+#sky-layer:active {
+  cursor: grabbing;
+}
+
+#sky-fade {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sky-body {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.sky-body span,
+.sky-compass span {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  transform: translateX(-50%);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.sky-compass span {
+  color: #a9bba9;
+  font-weight: 600;
+}
+
+#sky-panel {
+  display: none;
+}
+
+body.sky #sky-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  background: rgb(10 14 24 / 0.75);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 8px;
+  font-size: 13px;
+  pointer-events: auto;
+}
+
+#sky-panel button {
+  font: inherit;
+  color: #ddd;
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 4px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+body.sky #body-panel > :not(#sky-panel),
+body.sky #info-panel,
+body.sky .tc-space-only {
+  display: none !important;
+}

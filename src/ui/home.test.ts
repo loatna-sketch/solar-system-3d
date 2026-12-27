@@ -19,6 +19,7 @@ function dirtyView() {
   const ui = {
     scaleLabelReal: true,
     sandbox: true,
+    sky: true,
     hidden: new Set(['belt', 'labels']) as HiddenGroups,
     focus: 'earth' as string | null,
     expanded: true,
@@ -34,6 +35,11 @@ function dirtyView() {
     setSandbox: (on) => {
       ui.calls.push(`setSandbox@${clock.jd}`);
       ui.sandbox = on;
+    },
+    setSky: (on) => {
+      ui.calls.push('setSky');
+      ui.sky = on;
+      if (!on) clock.rate = 7; // wie createSkyMode: voriges Tempo
     },
     setHidden: (h) => (ui.hidden = h),
     onTimeJump: () => {
@@ -58,7 +64,7 @@ function dirtyView() {
 
 describe('initialState', () => {
   it('Standardwerte des Teilen-Links, Zeit = „jetzt“', () => {
-    expect(initialState(solar, NOW)).toEqual({ focus: null, t: null, speed: 'week', direction: 1, paused: false, real: false, sandbox: false, hide: new Set(), jd: NOW });
+    expect(initialState(solar, NOW)).toEqual({ focus: null, t: null, speed: 'week', direction: 1, paused: false, real: false, sandbox: false, hide: new Set(), sky: false, jd: NOW });
     expect(initialState(exo, NOW).speed).toBe('hour');
   });
 });
@@ -72,8 +78,8 @@ describe('goHome', () => {
     goHome(view, initialState(ctx, NOW));
     expect(view.clock).toEqual(createClock(NOW, rate));
     expect(view.scale.target).toBe(0);
-    expect(ui.calls).toEqual([`setSandbox@${NOW}`, 'onTimeJump', 'select', 'resetUi', 'syncUrl']);
-    expect(ui).toMatchObject({ scaleLabelReal: false, sandbox: false, hidden: new Set(), focus: null, expanded: false, jumps: 1, syncs: 1 });
+    expect(ui.calls).toEqual(['setSky', `setSandbox@${NOW}`, 'onTimeJump', 'select', 'resetUi', 'syncUrl']);
+    expect(ui).toMatchObject({ scaleLabelReal: false, sandbox: false, hidden: new Set(), sky: false, focus: null, expanded: false, jumps: 1, syncs: 1 });
   });
 
   it('der Link danach trägt nur noch die Uhrzeit', () => {
@@ -89,8 +95,9 @@ describe('goHome', () => {
         real: view.scale.target === 1,
         sandbox: ui.sandbox,
         hide: ui.hidden,
+        sky: ui.sky,
       },
-      '?quality=low&focus=earth&speed=year&dir=-1&paused=1&scale=real&sandbox=1&hide=belt',
+      '?quality=low&focus=earth&speed=year&dir=-1&paused=1&scale=real&sandbox=1&hide=belt&view=sky',
       solar.defaultSpeed,
     );
     expect(search).toBe(`?quality=low&t=${shareTFromJd(NOW)}`);

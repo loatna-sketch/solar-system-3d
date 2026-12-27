@@ -3,7 +3,7 @@ import { el, isFormControl } from './dom';
 /** Umschalter komprimiert ↔ real (Button + Taste M). Hängt eine Zeile an root an. */
 export function createScaleToggle(root: HTMLElement, onToggle: () => void): { setReal(real: boolean): void } {
   const button = el('button', { type: 'button', title: 'Maßstab umschalten (Taste M)' });
-  const row = el('div', { className: 'tc-row' });
+  const row = el('div', { className: 'tc-row tc-space-only' });
   row.append(button);
   root.append(row);
 
