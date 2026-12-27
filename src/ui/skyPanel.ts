@@ -1,9 +1,8 @@
 // Himmel ein/aus (ADR 0013, M16.2): Tastenfilter, Tempo, Knopf und Panel. Die Ansicht selbst (sky/) lädt erst beim Einschalten.
 import type { Clock } from '../sim/clock';
 import { el } from './dom';
-
-/** Beispielort, bis die Homebase einstellbar ist (M16.3) */
-export const EXAMPLE_SITE = { name: 'Wien (Beispiel)', lat: 48.21, lon: 16.37 };
+import { formatLocalTime } from './format';
+import { createHomebaseForm, formatSite, type HomebaseStore } from './homebase';
 
 /** Schnellste Stufe im Himmel („1 Stunde/s“): darüber würde er flackern */
 export const SKY_MAX_RATE = 1 / 24;
@@ -131,9 +130,20 @@ export interface SkyPanel {
   showError(text: string): void;
   /** Kurze Blende aus Schwarz beim Umschalten; bei „reduzierte Bewegung“ keine */
   fade(): void;
+  /** Ortszeit der Homebase; je Frame aufrufbar */
+  showTime(jd: number): void;
 }
 
-export function createSkyPanel(timeRoot: HTMLElement, bodyPanel: HTMLElement, app: HTMLElement, isOn: () => boolean, onToggle: () => void): SkyPanel {
+export function createSkyPanel(
+  timeRoot: HTMLElement,
+  bodyPanel: HTMLElement,
+  app: HTMLElement,
+  isOn: () => boolean,
+  onToggle: () => void,
+  homebase: HomebaseStore,
+  /** Ort gespeichert oder gelöscht */
+  onSite: () => void,
+): SkyPanel {
   const toggle = el('button', { type: 'button', textContent: 'Himmel', title: 'Himmel von der Erde (Taste V)' });
   toggle.setAttribute('aria-pressed', 'false');
   const row = el('div', { className: 'tc-row' });
@@ -143,7 +153,25 @@ export function createSkyPanel(timeRoot: HTMLElement, bodyPanel: HTMLElement, ap
 
   const panel = el('div', { id: 'sky-panel' });
   const back = el('button', { type: 'button', textContent: 'Zurück ins Weltall', title: 'Himmel ausschalten (Taste V oder Esc)' });
-  panel.append(el('strong', { textContent: `Himmel über ${EXAMPLE_SITE.name}` }), back);
+  const title = el('strong');
+  const site = el('div');
+  const time = el('div', { id: 'sky-time' });
+  const showSite = () => {
+    title.textContent = `Himmel über ${homebase.current.name}`;
+    site.textContent = formatSite(homebase.current);
+  };
+  showSite();
+  const form = createHomebaseForm(homebase, () => {
+    showSite();
+    onSite();
+  });
+  const edit = el('button', { type: 'button', textContent: 'Ort ändern' });
+  edit.setAttribute('aria-controls', form.element.id);
+  edit.addEventListener('click', () => {
+    edit.blur();
+    form.toggle();
+  });
+  panel.append(title, site, time, edit, form.element, back);
   bodyPanel.append(panel);
 
   const fader = el('div', { id: 'sky-fade' });
@@ -166,7 +194,9 @@ export function createSkyPanel(timeRoot: HTMLElement, bodyPanel: HTMLElement, ap
       e.stopPropagation();
       if (action === 'toggle') {
         e.preventDefault();
-        onToggle();
+        // `Esc` schließt zuerst ein offenes Formular, dann den Himmel
+        if (e.key === 'Escape' && form.isOpen()) form.close();
+        else onToggle();
       }
     },
     { capture: true },
@@ -176,6 +206,7 @@ export function createSkyPanel(timeRoot: HTMLElement, bodyPanel: HTMLElement, ap
     setOn(on) {
       toggle.classList.toggle('active', on);
       toggle.setAttribute('aria-pressed', String(on));
+      if (!on) form.close();
     },
     setEnabled(enabled) {
       toggle.disabled = !enabled;
@@ -186,6 +217,10 @@ export function createSkyPanel(timeRoot: HTMLElement, bodyPanel: HTMLElement, ap
     },
     fade() {
       if (!reducedMotion.matches) fader.animate([{ opacity: 1 }, { opacity: 0 }], 300);
+    },
+    showTime(jd) {
+      const text = formatLocalTime(jd, homebase.current.tz);
+      if (time.textContent !== text) time.textContent = text;
     },
   };
 }

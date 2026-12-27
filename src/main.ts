@@ -79,7 +79,8 @@ import { createPanels } from './ui/panels';
 import { createEventList } from './ui/eventList';
 import { createTimeControls } from './ui/timeControls';
 import { goHome, initialState } from './ui/home';
-import { EXAMPLE_SITE, createSkyMode, createSkyPanel } from './ui/skyPanel';
+import { createHomebaseStore } from './ui/homebase';
+import { createSkyMode, createSkyPanel } from './ui/skyPanel';
 import type { SkyView } from './sky/skyView';
 import { SPEEDS, nearestSpeed, parseShareState, pendingMarkerFocus, shareSearch, shareTFromJd, slowedSpeed, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
 import { formatHide, isShown, type HiddenGroups } from './visibility';
@@ -1129,6 +1130,7 @@ const sandboxControls = createSandboxControls(
 const hud = document.getElementById('hud')!;
 const spaceHud = hud.textContent;
 const SKY_HUD = 'Ziehen: umsehen · Rad/Pinch: zoomen · Leertaste: Pause · V/Esc: zurück ins Weltall · Pos1: alles zurücksetzen';
+const homebase = createHomebaseStore(() => window.localStorage);
 const skyMode = createSkyMode<SkyView>({
   clock,
   now: () => dateToJd(new Date()),
@@ -1137,7 +1139,7 @@ const skyMode = createSkyMode<SkyView>({
   available: () => !exo && !sandbox.active,
   load: async () => {
     const { createSkyView } = await import('./sky/skyView');
-    return createSkyView(renderer, container, EXAMPLE_SITE);
+    return createSkyView(renderer, container, homebase.current);
   },
   switched: (on, byUser) => {
     // die Ansicht bleibt im Speicher, das Fenster kann sich inzwischen geändert haben
@@ -1160,7 +1162,15 @@ const skyMode = createSkyMode<SkyView>({
 });
 const skyPanel = exo
   ? null
-  : createSkyPanel(timeControlsRoot, document.getElementById('body-panel')!, container, () => skyMode.on, () => skyMode.set(!skyMode.on));
+  : createSkyPanel(
+      timeControlsRoot,
+      document.getElementById('body-panel')!,
+      container,
+      () => skyMode.on,
+      () => skyMode.set(!skyMode.on),
+      homebase,
+      () => skyMode.view?.setSite(homebase.current),
+    );
 
 /**
  * Maßstab auf den aktuellen Überblendwert setzen (pro Frame während des Übergangs).
@@ -1341,6 +1351,7 @@ renderer.setAnimationLoop((timeMs: number) => {
     timeControls.update();
     eventList.update(clock.jd);
     syncShareUrl(timeMs);
+    skyPanel?.showTime(clock.jd);
     skyMode.view.update(clock.jd);
     skyMode.view.render();
     return;

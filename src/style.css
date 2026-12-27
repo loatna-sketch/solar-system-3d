@@ -850,6 +850,52 @@ body.sky #sky-panel {
   cursor: pointer;
 }
 
+#homebase-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 230px;
+}
+
+#homebase-form[hidden] {
+  display: none;
+}
+
+#homebase-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#homebase-form input {
+  font: inherit;
+  width: 150px;
+  color: #ddd;
+  background: rgb(10 14 24 / 0.65);
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+
+#homebase-form small {
+  color: #9aa6bd;
+}
+
+#homebase-form .tc-warning:empty {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  #sky-panel button,
+  #homebase-form input {
+    min-height: 32px;
+  }
+  #homebase-form input {
+    font-size: 16px; /* darunter zoomt iOS beim Fokussieren */
+  }
+}
+
 body.sky #body-panel > :not(#sky-panel),
 body.sky #info-panel,
 body.sky .tc-space-only {
