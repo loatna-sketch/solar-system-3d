@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exoSystems } from '../data/exoplanets';
-import { R0_PC, equatorialToGalactic, galactocentric, galacticCartesian } from './galactic';
+import { R0_PC, equatorialToGalactic, galactocentric, galacticCartesian, skyTextureAxes } from './galactic';
+import type { Vec3 } from './kepler';
 
 /** Archivspalten glon/glat (NASA Exoplanet Archive, ps, default_flag=1), ADR 0008 */
 const ARCHIVE: Record<string, [number, number]> = {
@@ -57,6 +58,34 @@ describe('galacticCartesian / galactocentric', () => {
     expect(Math.abs(Math.hypot(...galactocentric([0, 0, 0])) / R0_PC - 1)).toBeLessThan(1e-12);
     expect(galactocentric([0, 0, 0])).toEqual([-R0_PC, 0, 0]);
     expect(Math.hypot(...galactocentric(galacticCartesian(0, 0, R0_PC)))).toBeLessThan(1e-9);
+  });
+});
+
+describe('skyTextureAxes', () => {
+  const [gc, ngp, third] = skyTextureAxes();
+  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const deg = Math.PI / 180;
+  const ecl = (lonDeg: number, latDeg: number): Vec3 => galacticCartesian(lonDeg, latDeg, 1);
+  const separation = (a: Vec3, b: Vec3) => Math.acos(Math.min(1, dot(a, b))) / deg;
+
+  it('orthonormal, Determinante +1 (Drehung, keine Spiegelung)', () => {
+    const axes = [gc, ngp, third];
+    axes.forEach((a, i) => axes.forEach((b, j) => expect(dot(a, b)).toBeCloseTo(i === j ? 1 : 0, 9)));
+    const det = dot(gc, [
+      ngp[1] * third[2] - ngp[2] * third[1],
+      ngp[2] * third[0] - ngp[0] * third[2],
+      ngp[0] * third[1] - ngp[1] * third[0],
+    ]);
+    expect(det).toBeCloseTo(1, 9);
+  });
+  it('galaktisches Zentrum: ekliptikal λ = 266,840°, β = −5,536° (< 0,01°)', () => {
+    expect(separation(gc, ecl(266.84, -5.536))).toBeLessThan(0.01);
+  });
+  it('galaktischer Nordpol: ekliptikal λ = 180,023°, β = 29,811° (< 0,01°)', () => {
+    expect(separation(ngp, ecl(180.023, 29.811))).toBeLessThan(0.01);
+  });
+  it('galaktische Ebene ist 60,2° ± 0,1° zur Ekliptik geneigt', () => {
+    expect(Math.abs(separation(ngp, [0, 0, 1]) - 60.2)).toBeLessThan(0.1);
   });
 });
 

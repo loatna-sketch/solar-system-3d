@@ -50,7 +50,9 @@ npm run build    # Typecheck + Produktions-Build nach dist/
   und Tageszeit stimmen (Erde: Sonnenhöchststand-Länge getestet). Vereinfachung: Pole ohne Präzession/Nutation.
   Rückläufige Rotation (Venus, Uranus) über negatives Ẇ.
 - **Darstellung:** Bloom nur für die HDR-helle Sonne (Schwelle 1,0). Saturnringe in der Äquatorebene, Radien nach dem Mondgesetz
-  (komprimiert 1,13–1,55 R, real unverändert). Sternenhimmel nur kosmetisch ausgerichtet.
+  (komprimiert 1,13–1,55 R, real unverändert). Der Sternenhimmel ist
+  astronomisch ausgerichtet (galaktische Karte, Milchstraße ≈ 60° zur Ekliptik geneigt); in den Exosystemen ist er nur Kulisse
+  (dieselbe Drehung wie von der Sonne aus).
 - **Asteroidengürtel:** 5000 numerierte Asteroiden (2,06 < a < 3,28 AU, ohne Ceres) aus oskulierenden Elementen von JPL SSD
   ([`ELEMENTS.NUMBR`](https://ssd.jpl.nasa.gov/dat/ELEMENTS.NUMBR), `scripts/fetch-belt.mjs` → `public/data/belt.json`), Zweikörper-Propagation auf der CPU, nicht wählbar.
 - **Kometen (M10.4):** Halley, Encke, 67P, Swift-Tuttle, Hale-Bopp und NEOWISE als feste oskulierende Ellipse zum Perihel einer Referenz-Erscheinung (Horizons, ADR 0007, „genähert“), Gruppe „Kometen“ in der Liste, Info mit Kern, letztem/nächstem Perihel und Schweiflänge. Zwei Schweife (M10.8): schmaler bläulicher Ionenschweif gerade von der Sonne weg (Länge ∝ 1/r²) und breiterer gelblich-weißer Staubschweif, gegen die Bahnrichtung gekrümmt, dazu eine Koma um den Kern; aus ab 5 AU und in der Sandbox. Die Darstellung ist genähert: Krümmung und Fächer sind keine Syndynen-Rechnung, die Koma ist stark vergrößert.

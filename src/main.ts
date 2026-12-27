@@ -64,6 +64,7 @@ import { heliocentricPosition, orbitPoints, type Vec3 } from './sim/kepler';
 import { displayedMeridianDeg, orientationAtMeridian, primeMeridianDeg } from './sim/rotation';
 import { heliocentricPositions } from './sim/system';
 import { earthDirection, habitableZoneAu, innerPeriodDays, starLuminositySun, toBodyData } from './sim/exoplanet';
+import { skyTextureAxes } from './sim/galactic';
 import { styleExoBodies } from './scene/exoColors';
 import { createHabitableZone, updateHabitableZone } from './scene/habitableZone';
 import { createGhostOrbits } from './scene/ghostOrbits';
@@ -118,10 +119,14 @@ const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container
 const postProcessing = createPostProcessing(renderer, scene, camera);
 const textures = createTextureSource(renderer);
 
-// Sternenhimmel: Ausrichtung kosmetisch (Koordinatensystem der Karte nicht dokumentiert)
+// Sternenhimmel: Die Karte ist galaktisch ausgerichtet, Süden oben (ADR 0013, M15.6). Three tastet mit der
+// Transponierten von `backgroundRotation` ab, gesetzt wird also die Drehung Bild → Szene.
+const [skyX, skyY, skyZ] = skyTextureAxes().map((axis) => new THREE.Vector3(...toSceneDirection(axis)));
+scene.backgroundRotation.setFromRotationMatrix(new THREE.Matrix4().makeBasis(skyX, skyY, skyZ));
 textures('2k_stars_milky_way.webp')
   .then((texture) => {
     texture.mapping = THREE.EquirectangularReflectionMapping;
+    texture.flipY = false;
     scene.background = texture;
     scene.backgroundIntensity = 0.45;
   })
