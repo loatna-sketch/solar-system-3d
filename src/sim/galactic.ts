@@ -1,5 +1,6 @@
 // Galaktische Koordinaten (ADR 0008, M11.1): rein, ohne Three.js.
 import type { Vec3 } from './kepler';
+import { equatorialToEcliptic } from './rotation';
 
 /** Abstand Sonne – galaktisches Zentrum [pc] (GRAVITY 2018, 8,122 kpc) */
 export const R0_PC = 8122;
@@ -37,4 +38,15 @@ export function galacticCartesian(lDeg: number, bDeg: number, dist: number): Vec
 /** Heliozentrisch → galaktozentrisch [pc]: Sonne bei (−R0, 0, 0), ohne Sonnenhöhe z☉ */
 export function galactocentric([x, y, z]: Vec3, r0Pc: number = R0_PC): Vec3 {
   return [x - r0Pc, y, z];
+}
+
+/**
+ * Bildachsen der galaktisch ausgerichteten Himmelstextur (ADR 0013, M15.6), ekliptikal J2000. Das Bild hat Süden oben
+ * (l = 360° · (0,5 − u), b = 180° · (v − 0,5), v ab Bildoberkante) und wird mit `flipY = false` geladen; dann gilt für die
+ * Abtastrichtung galaktisch (x, y, z) → Bildachsen (x, z, −y). Ergebnis: die Spalten der Drehmatrix Bild → Ekliptik.
+ */
+export function skyTextureAxes(): [Vec3, Vec3, Vec3] {
+  // Zeilen von M sind die galaktischen Achsen in ICRS
+  const [gx, gy, gz] = M.map(([x, y, z]) => equatorialToEcliptic([x, y, z]));
+  return [gx, gz, [-gy[0], -gy[1], -gy[2]]];
 }
