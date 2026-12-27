@@ -136,7 +136,7 @@ describe('Sterntag nur mit belegter Rotationsperiode (M15.4)', () => {
 
   it('jeder ungebundene Mond mit Periode oder „chaotisch“ nennt eine Quelle', () => {
     for (const b of bodies.filter((x) => x.type === 'moon' && !x.synchronous && x.spin !== 'unknown')) {
-      expect(b.spinSource, b.id).toMatch(/^https:\/\/(en\.wikipedia\.org|science\.nasa\.gov)\//);
+      expect(b.spinSource, b.id).toMatch(/^\S.*(,| zitiert nach) https:\/\/(en\.wikipedia\.org|science\.nasa\.gov)\/\S+$/);
     }
   });
 

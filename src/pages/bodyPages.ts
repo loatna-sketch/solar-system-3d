@@ -57,7 +57,7 @@ const allBodies: BodyData[] = [...bodies, ...comets.map(cometToBody)];
 const HORIZONS_SOURCE = 'Bahndaten: JPL Horizons (ssd.jpl.nasa.gov).';
 const ORBIT_SOURCE = 'Bahnen: JPL (Approximate Positions of the Planets bzw. Horizons)';
 const BODY_SOURCE = `${ORBIT_SOURCE}; Radius und Rotation: JPL und IAU.`;
-const spinSourced = (url: string): string => `${ORBIT_SOURCE}; Radius: JPL und IAU; Rotation: ${url}.`;
+const spinSourced = (source: string): string => `${ORBIT_SOURCE}; Radius: JPL und IAU; Rotation: ${source}.`;
 
 function intro(body: BodyData, parent: BodyData | undefined): string {
   const name = escapeHtml(body.name);

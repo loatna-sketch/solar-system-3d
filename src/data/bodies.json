@@ -150,7 +150,7 @@
     }
   },
   {
-    "id": "himalia", "name": "Himalia", "type": "moon", "parent": "jupiter", "radiusKm": 85, "color": "#9a9a9a", "pole": {"ra": 268.057, "dec": 64.495}, "rotation": {"w0": 0, "rate": 1110.2687004}, "spinSource": "https://en.wikipedia.org/wiki/Himalia_(moon)",
+    "id": "himalia", "name": "Himalia", "type": "moon", "parent": "jupiter", "radiusKm": 85, "color": "#9a9a9a", "pole": {"ra": 268.057, "dec": 64.495}, "rotation": {"w0": 0, "rate": 1110.2687004}, "spinSource": "Pilcher et al. 2012, zitiert nach https://en.wikipedia.org/wiki/Himalia_(moon)",
     "orbit": {
       "a": [0.07647577336, 0], "e": [0.1609932145, 0], "I": [29.3298409, -0.1441281385],
       "L": [103.4716706, 52477.04814], "longPeri": [36.84690818, 139.0049547], "longNode": [66.07296489, -118.6123269]
@@ -200,7 +200,7 @@
     }
   },
   {
-    "id": "hyperion", "name": "Hyperion", "type": "moon", "parent": "saturn", "radiusKm": 135, "color": "#9a9a9a", "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 0, "rate": 16.91994697}, "spin": "chaotic", "spinSource": "https://science.nasa.gov/saturn/moons/hyperion/",
+    "id": "hyperion", "name": "Hyperion", "type": "moon", "parent": "saturn", "radiusKm": 135, "color": "#9a9a9a", "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 0, "rate": 16.91994697}, "spin": "chaotic", "spinSource": "NASA, https://science.nasa.gov/saturn/moons/hyperion/",
     "orbit": {
       "a": [0.00990347117, 0], "e": [0.1045695883, 0], "I": [27.44150891, -0.7899175753],
       "L": [58.65961048, 618001.063], "longPeri": [3.944103326, -1865.629743], "longNode": [169.0738161, -0.9748588611]
@@ -214,7 +214,7 @@
     }
   },
   {
-    "id": "phoebe", "name": "Phoebe", "type": "moon", "parent": "saturn", "radiusKm": 106.5, "color": "#9a9a9a", "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 0, "rate": 931.6719954}, "spinSource": "https://en.wikipedia.org/wiki/Phoebe_(moon)",
+    "id": "phoebe", "name": "Phoebe", "type": "moon", "parent": "saturn", "radiusKm": 106.5, "color": "#9a9a9a", "pole": {"ra": 40.589, "dec": 83.537}, "rotation": {"w0": 0, "rate": 931.6719954}, "spinSource": "Gomes-Júnior et al. 2020, zitiert nach https://en.wikipedia.org/wiki/Phoebe_(moon)",
     "orbit": {
       "a": [0.08644930602, 0], "e": [0.1638400381, 0], "I": [173.2924003, -1.499827087],
       "L": [313.9635567, 23962.91203], "longPeri": [260.7655153, 97.05440727], "longNode": [262.4784329, 34.46402542]
@@ -277,7 +277,7 @@
     }
   },
   {
-    "id": "nereid", "name": "Nereid", "type": "moon", "parent": "neptune", "radiusKm": 170, "color": "#9a9a9a", "pole": {"ra": 299.36, "dec": 43.46}, "rotation": {"w0": 0, "rate": 745.2130412}, "spinSource": "https://en.wikipedia.org/wiki/Nereid_(moon)",
+    "id": "nereid", "name": "Nereid", "type": "moon", "parent": "neptune", "radiusKm": 170, "color": "#9a9a9a", "pole": {"ra": 299.36, "dec": 43.46}, "rotation": {"w0": 0, "rate": 745.2130412}, "spinSource": "Kiss et al. 2016, zitiert nach https://en.wikipedia.org/wiki/Nereid_(moon)",
     "orbit": {
       "a": [0.03686602114, 0], "e": [0.7502144902, 0], "I": [5.033020574, 0.08922656421],
       "L": [112.9585959, 36511.84346], "longPeri": [256.0688292, 0.3789850913], "longNode": [320.187284, -4.710324351]
@@ -291,14 +291,14 @@
     }
   },
   {
-    "id": "nix", "name": "Nix", "type": "moon", "parent": "pluto", "radiusKm": 19, "color": "#9a9a9a", "pole": {"ra": 132.993, "dec": -6.163}, "rotation": {"w0": 0, "rate": 14.48416918}, "spin": "chaotic", "spinSource": "https://science.nasa.gov/missions/hubble/nasas-hubble-finds-plutos-moons-tumbling-in-absolute-chaos/",
+    "id": "nix", "name": "Nix", "type": "moon", "parent": "pluto", "radiusKm": 19, "color": "#9a9a9a", "pole": {"ra": 132.993, "dec": -6.163}, "rotation": {"w0": 0, "rate": 14.48416918}, "spin": "chaotic", "spinSource": "NASA 2015, https://science.nasa.gov/missions/hubble/nasas-hubble-finds-plutos-moons-tumbling-in-absolute-chaos/",
     "orbit": {
       "a": [0.0003297831957, 0], "e": [0.01534889069, 0], "I": [112.8895187, -0.001135034773],
       "L": [336.6333849, 529034.2792], "longPeri": [76.65712106, 221272.9867], "longNode": [227.3917052, 0.004923077898]
     }
   },
   {
-    "id": "hydra", "name": "Hydra", "type": "moon", "parent": "pluto", "radiusKm": 19, "color": "#9a9a9a", "pole": {"ra": 132.993, "dec": -6.163}, "rotation": {"w0": 0, "rate": 9.42358406}, "spin": "chaotic", "spinSource": "https://science.nasa.gov/missions/hubble/nasas-hubble-finds-plutos-moons-tumbling-in-absolute-chaos/",
+    "id": "hydra", "name": "Hydra", "type": "moon", "parent": "pluto", "radiusKm": 19, "color": "#9a9a9a", "pole": {"ra": 132.993, "dec": -6.163}, "rotation": {"w0": 0, "rate": 9.42358406}, "spin": "chaotic", "spinSource": "NASA 2015, https://science.nasa.gov/missions/hubble/nasas-hubble-finds-plutos-moons-tumbling-in-absolute-chaos/",
     "orbit": {
       "a": [0.0004357130937, 0], "e": [0.008564074642, 0], "I": [112.8979828, 0.01845805706],
       "L": [117.5006889, 344196.4078], "longPeri": [255.7959654, 109485.4748], "longNode": [227.394037, -0.008346748617]

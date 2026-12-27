@@ -76,7 +76,7 @@ export interface BodyData {
    * `unknown` = im Repo keine belegte Periode, kein Sterntag, `chaotic` = keine feste Periode (Hyperion, Nix, Hydra).
    */
   spin?: 'unknown' | 'chaotic';
-  /** Quelle (URL) für die Rotation ungebundener Monde (M15.5): Periode in `rotation` oder `chaotic` */
+  /** Quelle (Zitat und URL) für die Rotation ungebundener Monde (M15.5): Periode in `rotation` oder `chaotic` */
   spinSource?: string;
   /** Gebundene Rotation (Monde, M6.6): `rotation` folgt der Bahn, die Anzeige deckelt die Drehgeschwindigkeit nicht */
   synchronous?: boolean;

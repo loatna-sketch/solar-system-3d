@@ -70,12 +70,12 @@ describe('statische Körper-Seiten (ADR 0012)', () => {
   });
 
   it.each([
-    ['himalia', 'Himalia_(moon)'],
-    ['phoebe', 'Phoebe_(moon)'],
-    ['nereid', 'Nereid_(moon)'],
-  ])('%s: Sterntag wie im Panel, Quelle im Fuß (M15.5)', (id, article) => {
+    ['himalia', 'Pilcher et al. 2012', 'Himalia_(moon)'],
+    ['phoebe', 'Gomes-Júnior et al. 2020', 'Phoebe_(moon)'],
+    ['nereid', 'Kiss et al. 2016', 'Nereid_(moon)'],
+  ])('%s: Sterntag wie im Panel, Quelle im Fuß (M15.5)', (id, paper, article) => {
     const day = infoRows(bodies.find((b) => b.id === id)!, new Map(), bodies).find((r) => r.key === 'day')!.value;
     expect(page(id)).toContain(`<dt>Sterntag</dt><dd>${day}</dd>`);
-    expect(page(id)).toContain(`Rotation: https://en.wikipedia.org/wiki/${article}.`);
+    expect(page(id)).toContain(`Rotation: ${paper}, zitiert nach https://en.wikipedia.org/wiki/${article}.`);
   });
 });
