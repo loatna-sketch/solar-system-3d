@@ -998,7 +998,7 @@ body.sky #sky-panel {
 /* Scrollbarkeit sichtbar (M16.11): dünne Leiste, die auch im Overlay-Modus stehen bleibt, und Verlauf, solange unten Inhalt folgt */
 body.sky #body-panel {
   --scroll-thumb: rgb(140 170 230 / 0.65);
-  --scroll-fade: 48px;
+  --scroll-fade: 96px;
   scrollbar-gutter: stable;
   scroll-padding-bottom: var(--scroll-fade); /* fokussierte Einträge nicht im Verlauf stehen lassen */
 }
