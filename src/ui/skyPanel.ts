@@ -127,6 +127,10 @@ export function createSkyMode<V extends SkyViewHandle>(host: SkyHost<V>): SkyMod
   };
 }
 
+/** Folgt in einem Scrollbereich unten noch Inhalt? 2 px Toleranz: bei Zoom sind die Maße gebrochen, `scrollTop` endet dann knapp davor. */
+export const hasMoreBelow = (scrollTop: number, scrollHeight: number, clientHeight: number): boolean =>
+  scrollHeight - clientHeight - scrollTop > 2;
+
 /** Schalter im Himmels-Panel, in dieser Reihenfolge */
 export const SKY_SWITCHES = [
   ['constellations', 'Sternbilder'],
@@ -230,6 +234,14 @@ export function createSkyPanel(
   const list = createSkyList(onPick);
   panel.append(title, site, time, list.element, switchList, form.button, form.element, back);
   bodyPanel.append(panel);
+
+  // Verlauf am unteren Rand (CSS, nur `body.sky`): folgt Scrollen, Fensterhöhe und Inhalt
+  const showMore = () =>
+    bodyPanel.classList.toggle('more-below', hasMoreBelow(bodyPanel.scrollTop, bodyPanel.scrollHeight, bodyPanel.clientHeight));
+  bodyPanel.addEventListener('scroll', showMore, { passive: true });
+  const resized = new ResizeObserver(showMore);
+  resized.observe(bodyPanel);
+  resized.observe(panel);
 
   const fader = el('div', { id: 'sky-fade' });
   app.after(fader);

@@ -995,6 +995,40 @@ body.sky #sky-panel {
   }
 }
 
+/* Scrollbarkeit sichtbar (M16.11): dünne Leiste, die auch im Overlay-Modus stehen bleibt, und Verlauf, solange unten Inhalt folgt */
+body.sky #body-panel {
+  --scroll-thumb: rgb(140 170 230 / 0.65);
+  --scroll-fade: min(30%, 144px); /* Anteil der verfügbaren Höhe, höchstens 144 px (Look-Card) */
+  scrollbar-gutter: stable;
+  scroll-padding-bottom: var(--scroll-fade); /* fokussierte Einträge nicht im Verlauf stehen lassen */
+}
+
+body.sky #body-panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+body.sky #body-panel::-webkit-scrollbar-track {
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 3px;
+}
+
+body.sky #body-panel::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 3px;
+}
+
+/* nur Firefox: in Chromium verdrängen diese Eigenschaften die Regeln oben, und die Leiste wäre wieder eine Overlay-Leiste */
+@supports not selector(::-webkit-scrollbar) {
+  body.sky #body-panel {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) rgb(255 255 255 / 0.08);
+  }
+}
+
+body.sky #body-panel.more-below {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--scroll-fade)), transparent);
+}
+
 body.sky #body-panel > :not(#sky-panel),
 body.sky #info-panel,
 body.sky .tc-space-only {
