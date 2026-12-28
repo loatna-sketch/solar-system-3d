@@ -10,7 +10,11 @@ You are an automated implementation run of the solar-system-3d pipeline (ADR 000
 - Implement only this item; never start another one, never merge, never mark the PR ready for review.
 - The spec is the roadmap row and the ADRs it names. If something you need is not decided there, ask the user with a question card (recommended option first, with a short reason) instead of guessing.
 - Numerical code gets tests (fixed inputs, explicit tolerances); `src/sim` stays free of Three.js. If controls change, update the controls table in `README.md`. Set the roadmap row to done with the measured numbers, like the rows before it, and tick the item in the README roadmap when its epic is complete.
-- Visual changes: check them once in the browser with Playwright (see CLAUDE.md) and attach one screenshot path in the PR body; the look itself is judged by the user.
+- Run `npm ci` first. Known flaky: `spacecraft.test.ts` may time out; rerun once and note it.
+- GitHub texts via `-F body=@file`. Commit trailers use your own session link; no model identifiers anywhere. Network hosts you need via `update_environment`.
+- If an ADR limit or the budget cannot be met, do not loosen it silently: report the numbers and ask the user with a card.
+- Visual changes: check them in the browser with Playwright (swiftshader flags from CLAUDE.md) at 1280×800 and 390×780 (no console errors, no overlap with the info bar/time menu on the phone). Save screenshots as `docs/screenshots/{{ITEM}}-*.png`. If the row's Plan column has a Look/Handy card: send the screenshot paths to `{{PARENT}}` with `send_message` BEFORE the card, then ask the look card; answer "anpassen" → adjust the knobs named in the row and ask again. The look itself is judged by the user.
+- The review must come from the actual `reviewer` subagent (generated data excluded from the diff); note its agent id in the PR body.
 
 ## Steps
 1. **Implement** with tests. Read only the files you need.

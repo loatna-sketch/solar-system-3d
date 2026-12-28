@@ -31,5 +31,8 @@ Interaktive 3D-Simulation des Sonnensystems im Browser. Three.js, TypeScript, Vi
 - Log every run (start and end): pipe the gate output into `python3 tools/automation/usage_log.py --phase start|end` (branch `automation/usage-log`); put the usage in the PR body.
 - Autonomy ends at a draft PR; **yes** rows stop after the plan for approval. The orchestrator merges the PR itself once CI is green and the review is handled, then starts the next item (ADR 0001, auto-merge); the user is interrupted only via cards. Open questions go to the user as question cards with proposed answers.
 
+## Orchestrator (standard)
+- Eine Orchestrator-Session arbeitet nach `docs/orchestrator.md` (Skill `orchestrate`): Gate → Kind → Check-in → Auto-Merge → nächste Zeile; nie mergen bei offener Look-Card.
+
 ## Compact instructions
 Keep: current increment goal, decisions made, failing test output, changed files. Drop: file dumps, passing test logs.
