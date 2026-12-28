@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createClock } from '../sim/clock';
-import { SKY_ENTER_RATE, SKY_MAX_RATE, createSkyMode, skyKey, skyRate } from './skyPanel';
+import { SKY_ENTER_RATE, SKY_MAX_RATE, createConstellationSwitch, createSkyMode, skyKey, skyRate } from './skyPanel';
 import { SPEEDS } from './shareState';
 
 const speed = (key: string) => SPEEDS.find((s) => s.key === key)!.daysPerSecond;
@@ -45,6 +45,20 @@ describe('skyKey', () => {
     expect(skyKey(key('v', { ctrlKey: true }), false, false)).toBe('pass');
     expect(skyKey(key('r', { metaKey: true }), true, false)).toBe('pass');
     expect(skyKey(key('Escape'), true, true)).toBe('toggle');
+  });
+});
+
+describe('Schalter „Sternbilder“', () => {
+  it('beim Start an, meldet Änderungen, „Home“ schaltet wieder ein', () => {
+    const changed = vi.fn();
+    const sw = createConstellationSwitch(changed);
+    expect(sw.on).toBe(true);
+    sw.set(false);
+    expect(sw.on).toBe(false);
+    sw.reset();
+    expect(sw.on).toBe(true);
+    expect(changed.mock.calls).toEqual([[false], [true]]);
+    expect(createConstellationSwitch(changed).on).toBe(true); // nichts gespeichert
   });
 });
 

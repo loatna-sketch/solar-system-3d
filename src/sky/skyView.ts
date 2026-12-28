@@ -6,8 +6,21 @@ import type { Vec3 } from '../sim/kepler';
 import { equatorialToHorizon, horizontalOf, refractionDeg, type Site } from '../sim/sky';
 import { heliocentricPositions } from '../sim/system';
 import { PHONE_MAX_WIDTH } from '../ui/panels';
+import {
+  aboveHorizon,
+  declutterSkyLabels,
+  LINE_COLOR,
+  LINE_OPACITY,
+  lineSegments,
+  loadConstellations,
+  skyLabelPriority,
+  skyLabelShown,
+  type ConstellationCatalog,
+  type SkyLabelKind,
+} from './constellations';
 import { attachLook, directionOf, startLook, type Look } from './look';
-import { loadStars, MILKY_WAY_OPACITY, milkyWayMesh, planetSizePx, starBuffers, type StarCatalog } from './stars';
+import { equatorialDirection, loadStars, MILKY_WAY_OPACITY, milkyWayMesh, planetSizePx, starBuffers, starSizePx, type StarCatalog } from './stars';
+import type { LabelRect } from '../scene/labelLayout';
 
 // Stellschrauben (Look-Card M16.2)
 const SKY_COLOR = '#02040a';
@@ -97,6 +110,54 @@ function createMilkyWay(): THREE.Mesh {
   return mesh;
 }
 
+/** Sternbildlinien; unter dem Horizont verworfen (ein Tiefentest reicht nicht: die Sehnen lägen vor dem Boden) */
+const LINE_VERTEX = `
+varying float vUp;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vUp = world.y;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+const LINE_FRAGMENT = `
+uniform vec3 color;
+uniform float opacity;
+varying float vUp;
+void main() {
+  if (vUp < 0.0) discard;
+  gl_FragColor = vec4(color, opacity);
+}`;
+
+function createConstellationLines(catalog: ConstellationCatalog): THREE.LineSegments {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(lineSegments(catalog).map((c) => c * RADIUS), 3));
+  const material = new THREE.ShaderMaterial({
+    // wie bei den Sternen ohne Farbraum-Umrechnung: der sRGB-Wert kommt unverändert an
+    uniforms: { color: { value: new THREE.Color().setStyle(LINE_COLOR, THREE.LinearSRGBColorSpace) }, opacity: { value: LINE_OPACITY } },
+    vertexShader: LINE_VERTEX,
+    fragmentShader: LINE_FRAGMENT,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const lines = new THREE.LineSegments(geometry, material);
+  lines.renderOrder = 0.5; // über der Milchstraße, unter den Sternen
+  lines.frustumCulled = false;
+  return lines;
+}
+
+/** Bedienelemente, unter denen kein Label stehen soll */
+const UI_SELECTOR = '#sky-panel, #time-controls, #hud, .panel-toggle';
+
+interface SkyLabel {
+  object: CSS2DObject;
+  text: HTMLElement;
+  kind: SkyLabelKind;
+  mag: number;
+  /** J2000-Richtung; Körper und Himmelsrichtungen haben keine (ihre Sichtbarkeit steht in `update`) */
+  direction?: Vec3;
+  size?: { w: number; h: number };
+}
+
 export interface SkyView {
   /** Ebene zeigen, Blick auf den Start */
   show(): void;
@@ -108,7 +169,13 @@ export interface SkyView {
   resize(width: number, height: number): void;
 }
 
-export function createSkyView(renderer: THREE.WebGLRenderer, container: HTMLElement, site: Site): SkyView {
+export function createSkyView(
+  renderer: THREE.WebGLRenderer,
+  container: HTMLElement,
+  site: Site,
+  /** Schalter „Sternbilder“ (Linien und Namen), je Frame gelesen: so kann die Ansicht nicht davon abweichen */
+  constellationsOn: () => boolean,
+): SkyView {
   const layer = document.createElement('div');
   layer.id = 'sky-layer';
   layer.hidden = true;
@@ -135,28 +202,56 @@ export function createSkyView(renderer: THREE.WebGLRenderer, container: HTMLElem
   const celestial = new THREE.Group();
   celestial.matrixAutoUpdate = false;
   celestial.add(createMilkyWay());
-  let stars: ReturnType<typeof createStars> | undefined;
-  loadStars()
-    .then((catalog) => celestial.add((stars = createStars(catalog))))
-    .catch((err) => console.warn('Sterne nicht geladen', err));
   scene.add(ground, horizon, celestial);
 
-  const marker = (className: string, text: string): CSS2DObject => {
+  const skyLabels: SkyLabel[] = [];
+  const marker = (kind: SkyLabelKind, text: string, parent: THREE.Object3D = scene, mag = 0): SkyLabel => {
     const element = document.createElement('div');
-    element.className = className;
-    const label = document.createElement('span');
-    label.textContent = text;
-    element.append(label);
+    element.className = `sky-${kind}`;
+    const span = document.createElement('span');
+    span.textContent = text;
+    element.append(span);
     const object = new CSS2DObject(element);
-    scene.add(object);
-    return object;
+    parent.add(object);
+    const label: SkyLabel = { object, text: span, kind, mag };
+    skyLabels.push(label);
+    return label;
   };
-  COMPASS.forEach((name, i) => marker('sky-compass', name).position.set(...directionOf(i * 45, 0)).multiplyScalar(RADIUS));
+  /** Label an einer festen J2000-Richtung; dreht mit den Sternen */
+  const celestialLabel = (kind: SkyLabelKind, text: string, raDeg: number, decDeg: number, mag = 0): SkyLabel => {
+    const label = marker(kind, text, celestial, mag);
+    label.direction = equatorialDirection(raDeg, decDeg);
+    label.object.position.set(...label.direction).multiplyScalar(RADIUS);
+    label.object.visible = false; // bis `render`
+    return label;
+  };
+  COMPASS.forEach((name, i) => marker('compass', name).object.position.set(...directionOf(i * 45, 0)).multiplyScalar(RADIUS));
+
+  let stars: ReturnType<typeof createStars> | undefined;
+  loadStars()
+    .then((catalog) => {
+      celestial.add((stars = createStars(catalog)));
+      for (const [index, name] of catalog.names) {
+        const [ra, dec, mag] = catalog.stars.slice(4 * index, 4 * index + 3);
+        const { element } = celestialLabel('star', name, ra, dec, mag).object;
+        element.style.width = element.style.height = `${starSizePx(mag).toFixed(1)}px`; // das Label steht über dem Punkt
+      }
+    })
+    .catch((err) => console.warn('Sterne nicht geladen', err));
+
+  let lines: THREE.LineSegments | undefined;
+  loadConstellations()
+    .then((catalog) => {
+      lines = createConstellationLines(catalog);
+      celestial.add(lines);
+      for (const [ra, dec, name] of catalog.labels) celestialLabel('constellation', name, ra, dec);
+    })
+    .catch((err) => console.warn('Sternbilder nicht geladen', err));
 
   const used = bodies.filter((b) => b.id === 'earth' || SKY_IDS.includes(b.id));
   const markers = SKY_IDS.map((id) => {
     const body = used.find((b) => b.id === id)!;
-    const object = marker('sky-body', body.name);
+    const { object } = marker('body', body.name);
     object.element.style.background = body.color;
     object.element.dataset.id = id;
     return { id, object };
@@ -169,6 +264,38 @@ export function createSkyView(renderer: THREE.WebGLRenderer, container: HTMLElem
     () => look,
     (next) => (look = next),
   );
+
+  let up: Vec3 = [0, 0, 0];
+  const size = { width: 1, height: 1 };
+  const point = new THREE.Vector3();
+
+  const uiRects = () =>
+    [...document.querySelectorAll<HTMLElement>(UI_SELECTOR)].flatMap((element) => {
+      const r = element.getBoundingClientRect();
+      return r.width > 0 ? [{ x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }] : [];
+    });
+
+  /** Nach `labels.render`: Labels, die einander oder die Bedienelemente überlappen, fallen weg (Rang: `skyLabelPriority`) */
+  function placeLabels(blocked: ReturnType<typeof uiRects>): void {
+    const rects: LabelRect[] = skyLabels.map((label) => {
+      const rect = { x: 0, y: 0, w: 0, h: 0, priority: skyLabelPriority(label.kind, label.mag), visible: false };
+      if (!label.object.visible) return rect;
+      point.setFromMatrixPosition(label.object.matrixWorld).project(camera);
+      if (point.z < -1 || point.z > 1 || Math.abs(point.x) > 1.2 || Math.abs(point.y) > 1.2) return rect;
+      // einmal je Label messen; CSS2DRenderer hat das Element jetzt eingehängt
+      if (!label.size && label.text.offsetWidth > 0) label.size = { w: label.text.offsetWidth, h: label.text.offsetHeight };
+      const { w, h } = label.size ?? { w: 8 * (label.text.textContent ?? '').length, h: 15 };
+      // Sternbild-Namen stehen auf ihrem Punkt, alle übrigen darüber (style.css)
+      const above = label.kind === 'constellation' ? 0 : (parseFloat(label.object.element.style.width) || (label.kind === 'body' ? 6 : 0)) / 2 + 3 + h / 2;
+      Object.assign(rect, { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height - above, w, h, visible: true });
+      return rect;
+    });
+    const show = declutterSkyLabels(rects, blocked);
+    skyLabels.forEach(({ text }, i) => {
+      const visibility = show[i] ? '' : 'hidden';
+      if (text.style.visibility !== visibility) text.style.visibility = visibility;
+    });
+  }
 
   return {
     show() {
@@ -187,13 +314,14 @@ export function createSkyView(renderer: THREE.WebGLRenderer, container: HTMLElem
       const [a, b, c] = equatorialToHorizon(jd, site);
       celestial.matrix.set(a[0], a[1], a[2], 0, b[0], b[1], b[2], 0, c[0], c[1], c[2], 0, 0, 0, 0, 1);
       celestial.matrixWorldNeedsUpdate = true;
+      up = b;
       heliocentricPositions(used, jd, positions);
       const earth = positions.get('earth')!;
       for (const { id, object } of markers) {
         const p = positions.get(id)!;
         const { azimuthDeg, altitudeDeg, distanceAu } = horizontalOf([p[0] - earth[0], p[1] - earth[1], p[2] - earth[2]], jd, site);
-        const size = planetSizePx(id, Math.hypot(...p), distanceAu);
-        if (size !== undefined) object.element.style.width = object.element.style.height = `${size.toFixed(1)}px`;
+        const sizePx = planetSizePx(id, Math.hypot(...p), distanceAu);
+        if (sizePx !== undefined) object.element.style.width = object.element.style.height = `${sizePx.toFixed(1)}px`;
         const apparent = altitudeDeg + refractionDeg(altitudeDeg);
         object.visible = apparent >= 0;
         object.position.set(...directionOf(azimuthDeg, apparent)).multiplyScalar(RADIUS);
@@ -206,10 +334,18 @@ export function createSkyView(renderer: THREE.WebGLRenderer, container: HTMLElem
       }
       camera.lookAt(...directionOf(look.azimuthDeg, look.altitudeDeg));
       if (stars) stars.material.uniforms.pixelRatio.value = renderer.getPixelRatio(); // adaptive Qualität (M7.8)
+      const constellations = constellationsOn();
+      if (lines) lines.visible = constellations;
+      for (const { object, kind, direction } of skyLabels) {
+        if (direction) object.visible = skyLabelShown(kind, aboveHorizon(direction, up), constellations);
+      }
+      const blocked = uiRects(); // vor `labels.render`, sonst erzwingt das Messen ein Layout je Frame
       renderer.render(scene, camera);
       labels.render(scene, camera);
+      placeLabels(blocked);
     },
     resize(width, height) {
+      Object.assign(size, { width, height });
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       labels.setSize(width, height);

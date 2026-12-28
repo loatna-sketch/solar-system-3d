@@ -811,6 +811,7 @@ function home(): void {
         bodyList.reset();
         visibilityPanel.close();
         eventList.close();
+        skyPanel?.reset();
         panels.reset();
       },
       syncUrl: () => syncShareUrl(performance.now(), true),
@@ -1139,7 +1140,7 @@ const skyMode = createSkyMode<SkyView>({
   available: () => !exo && !sandbox.active,
   load: async () => {
     const { createSkyView } = await import('./sky/skyView');
-    return createSkyView(renderer, container, homebase.current);
+    return createSkyView(renderer, container, homebase.current, (): boolean => skyPanel?.constellations ?? true);
   },
   switched: (on, byUser) => {
     // die Ansicht bleibt im Speicher, das Fenster kann sich inzwischen geändert haben
