@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Run the solar-system-3d roadmap as the orchestrator session (ADR 0001, docs/orchestrator.md) - limit gate, child session per item, check-ins, auto-merge, next row. Use when the user starts or resumes "im automode" / asks a session to orchestrate the roadmap.
+description: Run the solar-system-3d roadmap as the orchestrator session (ADR 0001, docs/orchestrator.md) - limit gate, child session per item, check-ins, auto-merge, next row. Default for any non-child session that gets roadmap work ("weiter in der Roadmap", "nächste Zeile", "starte M…", "im automode", status/merge questions about roadmap items); not for child sessions (start prompt names an `auto/<item>` branch and an orchestrator session) and not for work without roadmap context.
 ---
 
 # /orchestrate [item]

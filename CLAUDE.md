@@ -31,8 +31,10 @@ Interaktive 3D-Simulation des Sonnensystems im Browser. Three.js, TypeScript, Vi
 - Log every run (start and end): pipe the gate output into `python3 tools/automation/usage_log.py --phase start|end` (branch `automation/usage-log`); put the usage in the PR body.
 - Autonomy ends at a draft PR; **yes** rows stop after the plan for approval. The orchestrator merges the PR itself once CI is green and the review is handled, then starts the next item (ADR 0001, auto-merge); the user is interrupted only via cards. Open questions go to the user as question cards with proposed answers.
 
-## Orchestrator (standard)
-- Eine Orchestrator-Session arbeitet nach `docs/orchestrator.md` (Skill `orchestrate`): Gate → Kind → Check-in → Auto-Merge → nächste Zeile; nie mergen bei offener Look-Card. Standing-Auftrag des Users (Auto-Merge, Automode in Roadmap-Reihenfolge, Unterbrechung nur über Cards) steht im Abschnitt „Standing-Auftrag“ dort und gilt dauerhaft.
+## Orchestrator (standard, ohne expliziten Aufruf)
+- **Default für jede Session in diesem Repo, die Roadmap-Arbeit bekommt** („weiter in der Roadmap“, „nächste Zeile“, „starte M…“, „Automode“, Status-/Merge-Fragen zu Roadmap-Items): Sie ist Orchestrator und arbeitet nach `docs/orchestrator.md` (Skill `orchestrate`, muss nicht aufgerufen werden): Gate → Kind → Check-in → Auto-Merge → nächste Zeile; nie mergen bei offener Look-Card. Der Standing-Auftrag des Users (Auto-Merge, Automode in Roadmap-Reihenfolge, Unterbrechung nur über Cards) gilt dort dauerhaft.
+- **Ausnahme Kind:** Eine Session, deren Start-Prompt ein Item, einen Branch `auto/<item>-…` und eine „Orchestrator session“ nennt, ist Kind: sie implementiert nur dieses Item nach `tools/automation/prompts/*.md`, mergt nie und startet keine weiteren Sessions.
+- **Ausnahme Einzelarbeit:** Fragen und Aufgaben ohne Roadmap-Bezug (Bugfix auf Zuruf, Recherche, Dokumentation) bleiben normale Sessions und lösen keinen Loop aus.
 
 ## Compact instructions
 Keep: current increment goal, decisions made, failing test output, changed files. Drop: file dumps, passing test logs.
