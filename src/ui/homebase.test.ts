@@ -5,6 +5,7 @@ import { goHome, initialState } from './home';
 import { EXAMPLE_HOMEBASE, HOMEBASE_KEY, browserTimeZone, createHomebaseForm, createHomebaseStore, formatSite, locate, parseCoordinate, parseHomebase } from './homebase';
 import type { Place } from './placeSearch';
 import { shareSearch, type ShareContext } from './shareState';
+import { backToStart } from './skyPanel';
 
 function fakeStorage(initial?: string) {
   const data = new Map<string, string>(initial === undefined ? [] : [[HOMEBASE_KEY, initial]]);
@@ -224,6 +225,18 @@ describe('Formular', () => {
     t.open();
     t.submit();
     expect(saved(t.s)).toEqual(JSON.parse(stored({})));
+  });
+
+  it('„Heimatort“ bei offenem Formular: Eingaben verworfen, nichts gespeichert, neu geöffnet steht der gespeicherte Ort', () => {
+    const t = setup();
+    t.open();
+    t.doc.all.find((e) => e.value === '-33,93')!.value = '4';
+    backToStart(true, t.form, null, EXAMPLE_HOMEBASE);
+    expect(t.form.isOpen()).toBe(false);
+    expect(t.s.setItem).not.toHaveBeenCalled();
+    t.open();
+    expect(t.fields()).toEqual(['-33,93', '18,48']);
+    expect(t.search.clear).toHaveBeenCalledTimes(2);
   });
 
   it('späte Antwort nach dem Schließen überschreibt nichts', async () => {

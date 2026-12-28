@@ -1,8 +1,9 @@
 // Himmel ein/aus (ADR 0013, M16.2): Tastenfilter, Tempo, Knopf und Panel. Die Ansicht selbst (sky/) lädt erst beim Einschalten.
+import type { SkyView } from '../sky/skyView';
 import type { Clock } from '../sim/clock';
 import { el } from './dom';
 import { formatLocalTime } from './format';
-import { createHomebaseForm, formatSite, type HomebaseStore } from './homebase';
+import { createHomebaseForm, formatSite, type Homebase, type HomebaseForm, type HomebaseStore } from './homebase';
 import { createSkyList, type SkyPosition } from './skyList';
 
 /** Schnellste Stufe im Himmel („1 Stunde/s“): darüber würde er flackern */
@@ -127,6 +128,23 @@ export function createSkyMode<V extends SkyViewHandle>(host: SkyHost<V>): SkyMod
   };
 }
 
+/**
+ * „Süden“ (nur der Blick) und „Heimatort“ (`home`: dazu der Ort; ein offenes Formular schließt sich ohne zu speichern), M16.12.
+ * `view` = `null` im Weltraum oder solange der Himmel lädt.
+ */
+export function backToStart(
+  home: boolean,
+  form: Pick<HomebaseForm, 'close'>,
+  view: Pick<SkyView, 'setSite' | 'resetLook'> | null,
+  site: Homebase,
+): void {
+  if (home) {
+    form.close();
+    view?.setSite(site); // vor dem Blick: die Halbkugel bestimmt die Richtung
+  }
+  view?.resetLook();
+}
+
 /** Folgt in einem Scrollbereich unten noch Inhalt? 2 px Toleranz: bei Zoom sind die Maße gebrochen, `scrollTop` endet dann knapp davor. */
 export const hasMoreBelow = (scrollTop: number, scrollHeight: number, clientHeight: number): boolean =>
   scrollHeight - clientHeight - scrollTop > 2;
@@ -195,6 +213,10 @@ export function createSkyPanel(
   onSite: () => void,
   /** Tipp auf eine Zeile der Liste */
   onPick: (id: string) => void,
+  /** Sichtbare Himmelsansicht, für „Süden“ und „Heimatort“ */
+  view: () => Pick<SkyView, 'setSite' | 'resetLook'> | null,
+  /** nach „Süden“ oder „Heimatort“ */
+  onReturn: () => void,
 ): SkyPanel {
   const toggle = el('button', { type: 'button', textContent: 'Himmel', title: 'Himmel von der Erde (Taste V)' });
   toggle.setAttribute('aria-pressed', 'false');
@@ -232,7 +254,20 @@ export function createSkyPanel(
     switchList.append(label);
   }
   const list = createSkyList(onPick);
-  panel.append(title, site, time, list.element, switchList, form.button, form.element, back);
+  const returns = el('div', { id: 'sky-return', className: 'tc-row' });
+  for (const [home, text, hint] of [
+    [false, 'Süden', 'Blick wie beim Einschalten'],
+    [true, 'Heimatort', 'Blick und Ort zurücksetzen'],
+  ] as const) {
+    const button = el('button', { type: 'button', textContent: text, title: hint });
+    button.addEventListener('click', () => {
+      button.blur(); // die Leertaste gehört der Uhr
+      backToStart(home, form, view(), homebase.current);
+      onReturn();
+    });
+    returns.append(button);
+  }
+  panel.append(title, site, time, returns, list.element, switchList, form.button, form.element, back);
   bodyPanel.append(panel);
 
   // Verlauf am unteren Rand (CSS, nur `body.sky`): folgt Scrollen, Fensterhöhe und Inhalt

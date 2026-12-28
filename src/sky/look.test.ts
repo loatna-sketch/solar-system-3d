@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { horizontalOf } from '../sim/sky';
-import { ALTITUDE_MAX_DEG, ALTITUDE_MIN_DEG, FOV_MAX_DEG, FOV_MIN_DEG, clampLook, directionOf, dragLook, startLook, zoomLook, turnLook } from './look';
+import { ALTITUDE_MAX_DEG, ALTITUDE_MIN_DEG, FOV_MAX_DEG, FOV_MIN_DEG, clampLook, directionOf, dragLook, startLook, zoomLook, turnLook, resetLook, START_ALTITUDE_DEG, START_FOV_DEG, START_FOV_PORTRAIT_DEG } from './look';
 
 const expectVector = (actual: readonly number[], expected: readonly number[]) => expected.forEach((v, i) => expect(Math.abs(actual[i] - v)).toBeLessThan(1e-9));
 
@@ -56,5 +56,18 @@ describe('turnLook (Blickziel)', () => {
     expect(turnLook(from, 20, 15, 0.5).azimuthDeg).toBeCloseTo(5, 9);
     expect(turnLook({ ...from, azimuthDeg: 10 }, 340, 15, 0.5).azimuthDeg).toBeCloseTo(355, 9);
     expect(turnLook(from, 0, 90, 1).altitudeDeg).toBe(89.9);
+  });
+});
+
+describe('resetLook („Süden“, M16.12)', () => {
+  it.each([
+    // Breite, Fenster, Azimut, Bildwinkel
+    ['Wien, Desktop', 48.21, 1280, 800, 180, START_FOV_DEG],
+    ['Wien, Handy hochkant', 48.21, 390, 780, 180, START_FOV_PORTRAIT_DEG],
+    ['Handy quer', 48.21, 780, 390, 180, START_FOV_DEG],
+    ['breites Hochformat', 48.21, 900, 1200, 180, START_FOV_DEG],
+    ['Südhalbkugel: Norden', -33.93, 1280, 800, 0, START_FOV_DEG],
+  ])('%s', (_name, lat, width, height, azimuthDeg, fovDeg) => {
+    expect(resetLook(lat, width, height)).toEqual({ azimuthDeg, altitudeDeg: START_ALTITUDE_DEG, fovDeg });
   });
 });

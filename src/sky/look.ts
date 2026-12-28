@@ -1,5 +1,6 @@
 // Blick vom Boden (ADR 0013, M16.2): Richtung, Bildwinkel, Ziehen/Rad/Pinch. Szene: x = Ost, y = Zenit, z = Süd.
 import type { Vec3 } from '../sim/kepler';
+import { PHONE_MAX_WIDTH } from '../ui/panels';
 
 const DEG = Math.PI / 180;
 
@@ -36,6 +37,11 @@ export function clampLook({ azimuthDeg, altitudeDeg, fovDeg }: Look): Look {
 /** Start: nach Süden (Südhalbkugel: Norden), Horizont im unteren Drittel */
 export function startLook(latDeg: number, phonePortrait: boolean): Look {
   return { azimuthDeg: latDeg < 0 ? 0 : 180, altitudeDeg: START_ALTITUDE_DEG, fovDeg: phonePortrait ? START_FOV_PORTRAIT_DEG : START_FOV_DEG };
+}
+
+/** Blick beim Einschalten und nach „Süden“/„Heimatort“ (M16.12); hochkant am Handy mit größerem Bildwinkel */
+export function resetLook(latDeg: number, width: number, height: number): Look {
+  return startLook(latDeg, width <= PHONE_MAX_WIDTH && height > width);
 }
 
 /** Azimut/Höhe → Einheitsvektor der Szene */
