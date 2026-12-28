@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bodies } from '../data/bodies';
 import type { Vec3 } from './kepler';
 import { equatorialToEcliptic } from './rotation';
-import { angularDiameterDeg, equatorialToHorizon, horizontalOf, refractionDeg, type Site } from './sky';
+import { angularDiameterDeg, equatorialToHorizon, horizontalOf, nutation, refractionDeg, type Site } from './sky';
 import { heliocentricPositions } from './system';
 import { JD_J2000 } from './time';
 import fixture from './__fixtures__/horizons-sky.json';
@@ -66,10 +66,12 @@ describe('equatorialToHorizon', () => {
     }
   });
 
-  it('legt den Himmelspol (J2000) auf Höhe = Breite im Norden', () => {
+  it('legt den wahren Himmelspol auf Höhe = Breite im Norden', () => {
+    // Zu J2000 ohne Präzession: Die dritte Zeile der Nutation ist der wahre Pol in J2000-Koordinaten
+    const pole = nutation(JD_J2000)[2];
     for (const site of [...all, { lat: 48.21, lon: 16.37 }]) {
       const m = equatorialToHorizon(JD_J2000, site);
-      const [east, up, south] = [m[0][2], m[1][2], m[2][2]];
+      const [east, up, south] = [dot(m[0], pole), dot(m[1], pole), dot(m[2], pole)];
       expect(Math.abs(Math.asin(up) / DEG - site.lat)).toBeLessThan(1e-6);
       expect(Math.abs(Math.atan2(east, -south) / DEG)).toBeLessThan(1e-6);
     }

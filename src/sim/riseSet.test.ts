@@ -24,17 +24,11 @@ const targets = [
   ['uranus', A.Body.Uranus, 120],
   ['neptune', A.Body.Neptune, 120],
 ] as const;
-/**
- * Abweichung von der ADR-Grenze (10 s), offene Rückfrage: Streift die Sonne in 69,65° N den Horizont (≈ 0,01°/min), werden aus
- * 0,004° Höhenfehler (ohne Nutation und ΔT) über 20 s; 2026/27 höchstens 32 s. Mittlere Breiten: höchstens 4 s.
- */
-const POLAR_SUN_LIMIT_S = 45;
 
 describe('gegen astronomy-engine (1951–2049, vier Orte)', () => {
   it.each(targets)('%s: Auf- und Untergang', (id, body, limitS) => {
     let worst = 0;
-    let polarSun = 0;
-    for (const [name, site] of Object.entries(sites)) {
+    for (const site of Object.values(sites)) {
       const observer = new A.Observer(site.lat, site.lon, 0);
       const height = heightAboveHorizon(bodies, id, site);
       for (const date of dates) {
@@ -44,15 +38,11 @@ describe('gegen astronomy-engine (1951–2049, vier Orte)', () => {
           const expected = A.SearchRiseSet(body, observer, direction, date, 2);
           const jd = ours[key];
           expect(jd === null, `${id} ${key} ${date.toISOString()} ${site.lat}`).toBe(expected === null);
-          if (jd === null) continue;
-          const error = Math.abs(jdToDate(jd).getTime() - expected!.date.getTime()) / 1000;
-          if (id === 'sun' && name === 'tromso') polarSun = Math.max(polarSun, error);
-          else worst = Math.max(worst, error);
+          if (jd !== null) worst = Math.max(worst, Math.abs(jdToDate(jd).getTime() - expected!.date.getTime()) / 1000);
         }
       }
     }
     expect(worst).toBeLessThan(limitS);
-    expect(polarSun).toBeLessThan(POLAR_SUN_LIMIT_S);
   }, 30_000);
 });
 

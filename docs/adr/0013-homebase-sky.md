@@ -49,10 +49,11 @@ Gemessen in der Plan-Session (Horizons-API, `astronomy-engine`, npm-Pakete, vorh
 ## Regeln & Startwerte
 
 ### Koordinaten (`src/sim/sky.ts`, M16.1)
-- Rein, ohne Three.js. Kette: ekliptikal J2000 → äquatorial J2000 (Schiefe `OBLIQUITY_J2000_DEG`) → Präzession → Sternzeit → Horizont.
+- Rein, ohne Three.js. Kette: ekliptikal J2000 → äquatorial J2000 (Schiefe `OBLIQUITY_J2000_DEG`) → Präzession → Nutation → Sternzeit → Horizont.
 - Präzession IAU 1976, T = (jd − 2451545) / 36525, Winkel in Bogensekunden:
   ζ = 2306,2181 T + 0,30188 T², z = 2306,2181 T + 1,09468 T², θ = 2004,3109 T − 0,42665 T². v_Datum = Rz(−z) · Ry(θ) · Rz(−ζ) · v_J2000.
-- Ortssternzeit in Grad: 280,46061837 + 360,98564736629 · (jd − 2451545) + 0,000387933 T² + Länge (Ost positiv). Nutation und ΔT entfallen.
+- Ortssternzeit in Grad: 280,46061837 + 360,98564736629 · (jd − 2451545) + 0,000387933 T² + Länge (Ost positiv). ΔT entfällt.
+- Nutation (M16.9, User-Entscheidung 2026-12-28): die vier größten Glieder von IAU 1980, dazu die Sternzeit um Δψ · cos ε (scheinbar). Aberration und Lichtlaufzeit entfallen weiter.
 - `equatorialToHorizon(jd, site)` liefert die 3×3-Drehmatrix J2000-äquatorial → (Ost, Zenit, Süd). Die Sterngruppe und die Körper nutzen dieselbe.
 - `horizontalOf(...)` liefert Azimut (Nord 0°, Ost 90°), geometrische Höhe und Abstand. Der geozentrische Vektor (aus `heliocentricPositions`,
   `sim/system.ts`) wird um den Beobachterort auf dem Ellipsoid vermindert (a = 6378,137 km, f = 1/298,257, Höhe 0 m).
@@ -137,6 +138,7 @@ Gemessen in der Plan-Session (Horizons-API, `astronomy-engine`, npm-Pakete, vorh
 - Nächster Auf- und Untergang ab jd: Raster 10 min über 2 Tage, dann Bisektion auf 1 s. Schwelle −34′, bei Sonne und Mond minus scheinbarer Radius (Oberrand).
 - Ohne Treffer: „ganztägig sichtbar“ oder „ganztägig unter dem Horizont“ nach der aktuellen Höhe. Neu rechnen nach Ablauf, Zeitsprung, Rücklauf oder Ortswechsel,
   höchstens ein Körper je Frame.
+- Gemessen (M16.9): Sonne in mittleren Breiten ≤ 5 s. In 69,65° N streift sie den Horizont; dort über alle Tage von fünf Jahren bis 40 s (31 von 2502 Ereignissen > 10 s), die Test-Stichprobe bleibt unter 10 s. Unter 10 s in jedem Fall wäre auch mit Aberration und ΔT nicht erreichbar (≈ 20 s).
 - Tabelle im Himmels-Panel (9 Körper): „Mars · 23° SO · ↑ 18:42 · ↓ 07:10“ in Ortszeit, anderer Tag mit Datum. Fußzeile „± 2 min, flacher Horizont“.
 - Tipp auf Zeile oder Körper (`pickScreen`, 8/24 px) dreht den Blick dorthin (0,6 s, reduced motion sofort) und markiert die Zeile. Unter dem Horizont nur markieren.
 - Ereignis-Sprung im Himmel: Uhr wie bisher, höchstens „1 Minute/s“, Blick auf den Körper (Mondfinsternis: Mond, Sonnenfinsternis: Sonne).
