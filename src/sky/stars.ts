@@ -8,7 +8,7 @@ const SIZE_ZERO_PX = 6.5;
 const SIZE_PER_MAG_PX = 1.1;
 const PLANET_MIN_PX = 3;
 const OPAQUE_UP_TO_MAG = 3;
-const FAINTEST_MAG = 6;
+export const FAINTEST_MAG = 6;
 const FAINTEST_OPACITY = 0.5;
 export const MILKY_WAY_OPACITY = 0.7;
 
@@ -62,11 +62,34 @@ export function starColor(bv: number): Vec3 {
   return low.map((c, i) => c + t * (high[i] - c)) as Vec3;
 }
 
-/** Durchmesser eines Planeten aus m = H + 5 · log10(r · Δ); `undefined` für Sonne und Mond */
-export function planetSizePx(id: string, sunDistanceAu: number, distanceAu: number): number | undefined {
+/** m = H + 5 · log10(r · Δ); `undefined` für Sonne und Mond */
+export function planetMagnitude(id: string, sunDistanceAu: number, distanceAu: number): number | undefined {
   const h = PLANET_H[id];
-  if (h === undefined) return undefined;
-  return Math.max(PLANET_MIN_PX, starSizePx(h + 5 * Math.log10(sunDistanceAu * distanceAu)));
+  return h === undefined ? undefined : h + 5 * Math.log10(sunDistanceAu * distanceAu);
+}
+
+/** Phasenterm (Astronomical Almanac), Koeffizienten für i, i², i³ mit dem Phasenwinkel i in Grad; außen spielt er keine Rolle */
+const PHASE_TERMS: Record<string, readonly [number, number, number]> = {
+  mercury: [0.038, -0.000273, 0.000002],
+  venus: [0.0009, 0.000239, -0.00000065],
+};
+
+/**
+ * Helligkeit für die Grenzhelligkeit (M16.8), bei Merkur und Venus mit Phase: ohne sie stünde Venus nahe der unteren
+ * Konjunktion mit −7,9 mag statt ≈ −4 am Taghimmel. Die Punktgröße bleibt ohne Phase (M16.5).
+ */
+export function visualMagnitude(id: string, sunDistanceAu: number, distanceAu: number, earthSunDistanceAu: number): number | undefined {
+  const mag = planetMagnitude(id, sunDistanceAu, distanceAu);
+  const terms = PHASE_TERMS[id];
+  if (mag === undefined || !terms) return mag;
+  const cos = (sunDistanceAu ** 2 + distanceAu ** 2 - earthSunDistanceAu ** 2) / (2 * sunDistanceAu * distanceAu);
+  const i = (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI;
+  return mag + terms[0] * i + terms[1] * i ** 2 + terms[2] * i ** 3;
+}
+
+export function planetSizePx(id: string, sunDistanceAu: number, distanceAu: number): number | undefined {
+  const mag = planetMagnitude(id, sunDistanceAu, distanceAu);
+  return mag === undefined ? undefined : Math.max(PLANET_MIN_PX, starSizePx(mag));
 }
 
 /** RA/Dec (J2000, Grad) → Einheitsvektor äquatorial */
@@ -79,6 +102,8 @@ export interface StarBuffers {
   color: Float32Array;
   sizePx: Float32Array;
   opacity: Float32Array;
+  /** für die Grenzhelligkeit (M16.8) */
+  mag: Float32Array;
 }
 
 export function starBuffers({ stars }: StarCatalog): StarBuffers {
@@ -88,6 +113,7 @@ export function starBuffers({ stars }: StarCatalog): StarBuffers {
     color: new Float32Array(count * 3),
     sizePx: new Float32Array(count),
     opacity: new Float32Array(count),
+    mag: new Float32Array(count),
   };
   for (let i = 0; i < count; i++) {
     const [ra, dec, mag, bv] = stars.slice(4 * i, 4 * i + 4);
@@ -95,6 +121,7 @@ export function starBuffers({ stars }: StarCatalog): StarBuffers {
     buffers.color.set(starColor(bv), 3 * i);
     buffers.sizePx[i] = starSizePx(mag);
     buffers.opacity[i] = starOpacity(mag);
+    buffers.mag[i] = mag;
   }
   return buffers;
 }

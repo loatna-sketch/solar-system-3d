@@ -81,10 +81,10 @@ describe('Darstellung', () => {
     expect(planetSizePx('sun', 0, 1)).toBeUndefined();
     expect(planetSizePx('moon', 1, 0.0026)).toBeUndefined();
   });
-  it('Puffer: je Stern Richtung (Einheitsvektor), Farbe, Größe, Deckkraft', () => {
+  it('Puffer: je Stern Richtung (Einheitsvektor), Farbe, Größe, Deckkraft, mag', () => {
     const b = starBuffers({ stars: [90, 0, 0, 0.6], names: [] });
     expect([...b.position].map((c) => Math.round(c * 1e6))).toEqual([0, 1e6, 0]);
-    expect([b.sizePx[0], b.opacity[0], b.color[0]]).toEqual([6.5, 1, 1]);
+    expect([b.sizePx[0], b.opacity[0], b.color[0], b.mag[0]]).toEqual([6.5, 1, 1, 0]);
   });
 });
 

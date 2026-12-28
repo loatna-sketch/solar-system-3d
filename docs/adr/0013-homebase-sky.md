@@ -129,6 +129,9 @@ Gemessen in der Plan-Session (Horizons-API, `astronomy-engine`, npm-Pakete, vorh
 
 - Sterne und Planeten schwächer als die Grenzhelligkeit verschwinden samt Label (Übergang 1 mag). Sonne und Mond bleiben. Linien und Milchstraße erscheinen ab −12° bis −18°.
 - Schalter „Atmosphäre“, beim Start an, wird nicht gespeichert; aus = Nachtwerte. Kein Mondlicht, keine richtungsabhängige Dämmerung.
+- Für die Grenzhelligkeit haben Merkur und Venus einen Phasenterm (Astronomical Almanac); sonst stünde Venus nahe der unteren Konjunktion mit −7,9 mag am Taghimmel. Die Punktgröße bleibt ohne Phase.
+- Planeten zählen für die Grenzhelligkeit höchstens 6 mag: Neptun (7,9 mag) fiele sonst auch nachts weg, gegen die Regel oben („auffindbar“, M16.5).
+- Die Kuppel liegt aufhellend („Screen“) über Sternen, Sonne und Mond (Luft davor): Die Nachtseite des Mondes hat am Tag die Farbe des Himmels statt Schwarz.
 
 ### Auf- und Untergang, Liste (`src/sim/riseSet.ts`, M16.9)
 - Nächster Auf- und Untergang ab jd: Raster 10 min über 2 Tage, dann Bisektion auf 1 s. Schwelle −34′, bei Sonne und Mond minus scheinbarer Radius (Oberrand).

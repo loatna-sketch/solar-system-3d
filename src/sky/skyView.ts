@@ -19,16 +19,29 @@ import {
   type SkyLabelKind,
 } from './constellations';
 import { attachLook, directionOf, startLook, type Look } from './look';
+import { daylightAt, FADE_MAG, skyColorAt, starVisibility, type Daylight } from './daylight';
 import { behindDisc, createMoonAndSun, moonAxes, type SkyDisc } from './moonSun';
-import { equatorialDirection, loadStars, MILKY_WAY_OPACITY, milkyWayMesh, planetSizePx, starBuffers, starSizePx, type StarCatalog } from './stars';
+import {
+  equatorialDirection,
+  FAINTEST_MAG,
+  loadStars,
+  MILKY_WAY_OPACITY,
+  milkyWayMesh,
+  planetSizePx,
+  starBuffers,
+  starSizePx,
+  type StarCatalog,
+  visualMagnitude,
+} from './stars';
 import type { LabelRect } from '../scene/labelLayout';
 
 // Stellschrauben (Look-Card M16.2)
-const SKY_COLOR = '#02040a';
 const GROUND_COLOR = '#0b0f0c';
 const HORIZON_COLOR = '#5a6b5a';
 
 const RADIUS = 100;
+/** vor allen Himmelskörpern (Mond bei 90): Das Himmelslicht liegt wie die Luft davor */
+const DOME_RADIUS = 0.8 * RADIUS;
 /** hinter dem Boden, der die Milchstraße unter dem Horizont verdeckt */
 const MILKY_WAY_RADIUS = 1.05 * RADIUS;
 const COMPASS = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
@@ -41,14 +54,16 @@ const STAR_VERTEX = `
 attribute vec3 color;
 attribute float sizePx;
 attribute float opacity;
+attribute float mag;
 uniform float pixelRatio;
+uniform float limitMag;
 varying vec3 vColor;
 varying float vOpacity;
 varying float vSize;
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
   vColor = color;
-  vOpacity = opacity;
+  vOpacity = opacity * clamp((limitMag + ${FADE_MAG.toFixed(1)} - mag) / ${FADE_MAG.toFixed(1)}, 0.0, 1.0); // wie starVisibility
   vSize = sizePx * pixelRatio;
   gl_PointSize = vSize + 1.0;
   gl_Position = world.y < 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * world;
@@ -74,8 +89,9 @@ function createStars(catalog: StarCatalog): THREE.Points<THREE.BufferGeometry, T
   geometry.setAttribute('color', new THREE.BufferAttribute(buffers.color, 3));
   geometry.setAttribute('sizePx', new THREE.BufferAttribute(buffers.sizePx, 1));
   geometry.setAttribute('opacity', new THREE.BufferAttribute(buffers.opacity, 1));
+  geometry.setAttribute('mag', new THREE.BufferAttribute(buffers.mag, 1));
   const material = new THREE.ShaderMaterial({
-    uniforms: { pixelRatio: { value: 1 } },
+    uniforms: { pixelRatio: { value: 1 }, limitMag: { value: 0 } },
     vertexShader: STAR_VERTEX,
     fragmentShader: STAR_FRAGMENT,
     transparent: true,
@@ -87,7 +103,7 @@ function createStars(catalog: StarCatalog): THREE.Points<THREE.BufferGeometry, T
   return points;
 }
 
-function createMilkyWay(): THREE.Mesh {
+function createMilkyWay(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
   const { position, uv, index } = milkyWayMesh(96, 48);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(position.map((c) => c * MILKY_WAY_RADIUS), 3));
@@ -137,7 +153,7 @@ void main() {
   #include <logdepthbuf_fragment>
 }`;
 
-function createConstellationLines(catalog: ConstellationCatalog): THREE.LineSegments {
+function createConstellationLines(catalog: ConstellationCatalog): THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial> {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(lineSegments(catalog).map((c) => c * RADIUS), 3));
   const material = new THREE.ShaderMaterial({
@@ -152,6 +168,46 @@ function createConstellationLines(catalog: ConstellationCatalog): THREE.LineSegm
   lines.renderOrder = 0.5; // über der Milchstraße, unter den Sternen
   lines.frustumCulled = false;
   return lines;
+}
+
+/**
+ * Himmelskuppel mit Vertexfarben (M16.8). Aufhellend und über Sternen, Sonne und Mond: So hellt sie wie die Atmosphäre alles
+ * dahinter auf (die Nachtseite des Mondes hat am Tag die Farbe des Himmels), auf schwarzem Hintergrund bleibt die Farbe exakt.
+ */
+function createDome(): { mesh: THREE.Mesh; paint(daylight: Daylight): void } {
+  const geometry = new THREE.SphereGeometry(DOME_RADIUS, 72, 36, 0, 2 * Math.PI, 0, Math.PI / 2);
+  const position = geometry.getAttribute('position');
+  const color = new THREE.BufferAttribute(new Float32Array(3 * position.count), 3);
+  geometry.setAttribute('color', color);
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      side: THREE.BackSide,
+      transparent: true,
+      // „Screen“: wie additiv, aber helle Flächen (Sonne) kippen nicht ins Blaue
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcColorFactor,
+      depthWrite: false,
+      dithering: true, // sonst Stufen in den dunklen Verläufen
+    }),
+  );
+  mesh.renderOrder = 1.5; // nach den Sternen, vor der Horizontlinie
+  const vertex = new THREE.Color();
+  // die Farbe hängt nur von der Höhe ab: einmal je Breitenring rechnen
+  const columns = geometry.parameters.widthSegments + 1;
+  return {
+    mesh,
+    paint(daylight) {
+      for (let row = 0; row < position.count; row += columns) {
+        const [r, g, b] = skyColorAt(daylight, Math.asin(Math.min(1, position.getY(row) / DOME_RADIUS)) * (180 / Math.PI));
+        vertex.setRGB(r, g, b, THREE.SRGBColorSpace);
+        for (let i = row; i < row + columns; i++) color.setXYZ(i, vertex.r, vertex.g, vertex.b);
+      }
+      color.needsUpdate = true;
+    },
+  };
 }
 
 /** Bedienelemente, unter denen kein Label stehen soll */
@@ -184,6 +240,8 @@ export function createSkyView(
   site: Site,
   /** Schalter „Sternbilder“ (Linien und Namen), je Frame gelesen: so kann die Ansicht nicht davon abweichen */
   constellationsOn: () => boolean,
+  /** Schalter „Atmosphäre“ (Tageslicht) */
+  atmosphereOn: () => boolean,
 ): SkyView {
   const layer = document.createElement('div');
   layer.id = 'sky-layer';
@@ -193,7 +251,7 @@ export function createSkyView(
   layer.append(labels.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(SKY_COLOR);
+  scene.background = new THREE.Color(0x000000); // die Farbe kommt aus der Kuppel
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10 * RADIUS);
 
   const ground = new THREE.Mesh(
@@ -210,8 +268,13 @@ export function createSkyView(
   // Sterne und Milchstraße drehen gemeinsam mit derselben Matrix wie die Körper (äquatorial J2000 → Horizont)
   const celestial = new THREE.Group();
   celestial.matrixAutoUpdate = false;
-  celestial.add(createMilkyWay());
-  scene.add(ground, horizon, celestial);
+  const milkyWay = createMilkyWay();
+  celestial.add(milkyWay);
+  const dome = createDome();
+  scene.add(ground, horizon, celestial, dome.mesh);
+  let sunAltitudeDeg = 0; // ab dem ersten `update`
+  let painted: number | undefined;
+  let daylight = daylightAt(sunAltitudeDeg);
 
   renderer.localClippingEnabled = true; // Sonne und Mond enden am Horizont; andere Materialien haben keine Schnittebene
   const moonBody = bodies.find((b) => b.id === 'moon')!;
@@ -261,7 +324,7 @@ export function createSkyView(
     })
     .catch((err) => console.warn('Sterne nicht geladen', err));
 
-  let lines: THREE.LineSegments | undefined;
+  let lines: ReturnType<typeof createConstellationLines> | undefined;
   loadConstellations()
     .then((catalog) => {
       lines = createConstellationLines(catalog);
@@ -277,7 +340,7 @@ export function createSkyView(
     // Sonne und Mond zeichnet `moonAndSun`; das Element trägt dort nur das Label
     if (id !== 'sun' && id !== 'moon') object.element.style.background = body.color;
     object.element.dataset.id = id;
-    return { id, object, above: false, distanceAu: 0 };
+    return { id, object, above: false, distanceAu: 0, mag: 0 };
   });
   const positions = new Map<string, Vec3>();
   let current: Record<string, SkyDisc>; // ab dem ersten `update`
@@ -351,6 +414,9 @@ export function createSkyView(
         const apparent = altitudeDeg + refractionDeg(altitudeDeg);
         object.visible = marker.above = apparent >= 0;
         marker.distanceAu = distanceAu;
+        // Uranus und Neptun zählen höchstens wie die schwächsten Sterne: nachts bleiben sie auffindbar (M16.5)
+        marker.mag = Math.min(visualMagnitude(id, Math.hypot(...p), distanceAu, Math.hypot(...earth)) ?? 0, FAINTEST_MAG);
+        if (id === 'sun') sunAltitudeDeg = altitudeDeg;
         const direction = directionOf(azimuthDeg, apparent);
         object.position.set(...direction).multiplyScalar(RADIUS);
         if (id === 'sun' || id === 'moon') {
@@ -368,7 +434,17 @@ export function createSkyView(
       }
       camera.lookAt(...directionOf(look.azimuthDeg, look.altitudeDeg));
       const discs = moonAndSun.layout(look.fovDeg, size.height);
-      for (const { id, object, above, distanceAu } of markers) {
+      // Die Kuppel nur neu färben, wenn sich die Sonne merklich bewegt hat oder der Schalter wechselt
+      const atmosphere = atmosphereOn();
+      const sunKey = atmosphere ? Math.round(Math.min(10, Math.max(-18, sunAltitudeDeg)) * 20) / 20 : -18;
+      if (sunKey !== painted) {
+        painted = sunKey;
+        daylight = daylightAt(sunKey);
+        dome.paint(daylight);
+      }
+      milkyWay.material.opacity = MILKY_WAY_OPACITY * daylight.nightSky;
+      milkyWay.material.visible = daylight.nightSky > 0; // `mesh.visible` gehört dem Laden der Textur
+      for (const { id, object, above, distanceAu, mag } of markers) {
         if (id === 'sun' || id === 'moon') {
           const { diameterPx, visible } = discs[id];
           object.element.style.width = object.element.style.height = `${diameterPx.toFixed(1)}px`; // Label über der Scheibe
@@ -376,14 +452,26 @@ export function createSkyView(
         } else {
           // Die Punkte liegen als DOM über dem Canvas: hinter Sonne oder Mond ausblenden
           const direction = point.copy(object.position).normalize().toArray();
-          object.visible = above && !(['sun', 'moon'] as const).some((d) => behindDisc(direction, distanceAu, current[d], discs[d].radiusRad));
+          const visibility = starVisibility(mag, daylight.limitMag);
+          object.element.style.opacity = String(visibility);
+          object.visible = above && visibility > 0 && !(['sun', 'moon'] as const).some((d) => behindDisc(direction, distanceAu, current[d], discs[d].radiusRad));
         }
       }
-      if (stars) stars.material.uniforms.pixelRatio.value = renderer.getPixelRatio(); // adaptive Qualität (M7.8)
+      if (stars) {
+        stars.material.uniforms.pixelRatio.value = renderer.getPixelRatio(); // adaptive Qualität (M7.8)
+        stars.material.uniforms.limitMag.value = daylight.limitMag;
+      }
       const constellations = constellationsOn();
-      if (lines) lines.visible = constellations;
-      for (const { object, kind, direction } of skyLabels) {
-        if (direction) object.visible = skyLabelShown(kind, aboveHorizon(direction, up), constellations);
+      if (lines) {
+        lines.visible = constellations && daylight.nightSky > 0;
+        lines.material.uniforms.opacity.value = LINE_OPACITY * daylight.nightSky;
+      }
+      for (const { object, kind, direction, mag } of skyLabels) {
+        if (!direction) continue;
+        // Sternnamen verschwinden mit ihrem Stern, Sternbild-Namen mit den Linien
+        const visibility = kind === 'star' ? starVisibility(mag, daylight.limitMag) : daylight.nightSky;
+        object.element.style.opacity = String(visibility);
+        object.visible = visibility > 0 && skyLabelShown(kind, aboveHorizon(direction, up), constellations);
       }
       const blocked = uiRects(); // vor `labels.render`, sonst erzwingt das Messen ein Layout je Frame
       renderer.render(scene, camera);
