@@ -19,7 +19,7 @@ import {
   type SkyLabelKind,
 } from './constellations';
 import { attachLook, directionOf, startLook, type Look } from './look';
-import { daylightAt, skyColorAt, starVisibility, type Daylight } from './daylight';
+import { daylightAt, FADE_MAG, skyColorAt, starVisibility, type Daylight } from './daylight';
 import { behindDisc, createMoonAndSun, moonAxes, type SkyDisc } from './moonSun';
 import {
   equatorialDirection,
@@ -27,11 +27,11 @@ import {
   loadStars,
   MILKY_WAY_OPACITY,
   milkyWayMesh,
-  planetMagnitude,
   planetSizePx,
   starBuffers,
   starSizePx,
   type StarCatalog,
+  visualMagnitude,
 } from './stars';
 import type { LabelRect } from '../scene/labelLayout';
 
@@ -63,7 +63,7 @@ varying float vSize;
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
   vColor = color;
-  vOpacity = opacity * clamp(limitMag + 1.0 - mag, 0.0, 1.0); // wie starVisibility
+  vOpacity = opacity * clamp((limitMag + ${FADE_MAG.toFixed(1)} - mag) / ${FADE_MAG.toFixed(1)}, 0.0, 1.0); // wie starVisibility
   vSize = sizePx * pixelRatio;
   gl_PointSize = vSize + 1.0;
   gl_Position = world.y < 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * world;
@@ -195,13 +195,15 @@ function createDome(): { mesh: THREE.Mesh; paint(daylight: Daylight): void } {
   );
   mesh.renderOrder = 1.5; // nach den Sternen, vor der Horizontlinie
   const vertex = new THREE.Color();
+  // die Farbe hängt nur von der Höhe ab: einmal je Breitenring rechnen
+  const columns = geometry.parameters.widthSegments + 1;
   return {
     mesh,
     paint(daylight) {
-      for (let i = 0; i < position.count; i++) {
-        const [r, g, b] = skyColorAt(daylight, Math.asin(Math.min(1, position.getY(i) / DOME_RADIUS)) * (180 / Math.PI));
+      for (let row = 0; row < position.count; row += columns) {
+        const [r, g, b] = skyColorAt(daylight, Math.asin(Math.min(1, position.getY(row) / DOME_RADIUS)) * (180 / Math.PI));
         vertex.setRGB(r, g, b, THREE.SRGBColorSpace);
-        color.setXYZ(i, vertex.r, vertex.g, vertex.b);
+        for (let i = row; i < row + columns; i++) color.setXYZ(i, vertex.r, vertex.g, vertex.b);
       }
       color.needsUpdate = true;
     },
@@ -413,7 +415,7 @@ export function createSkyView(
         object.visible = marker.above = apparent >= 0;
         marker.distanceAu = distanceAu;
         // Uranus und Neptun zählen höchstens wie die schwächsten Sterne: nachts bleiben sie auffindbar (M16.5)
-        marker.mag = Math.min(planetMagnitude(id, Math.hypot(...p), distanceAu) ?? 0, FAINTEST_MAG);
+        marker.mag = Math.min(visualMagnitude(id, Math.hypot(...p), distanceAu, Math.hypot(...earth)) ?? 0, FAINTEST_MAG);
         if (id === 'sun') sunAltitudeDeg = altitudeDeg;
         const direction = directionOf(azimuthDeg, apparent);
         object.position.set(...direction).multiplyScalar(RADIUS);
@@ -441,6 +443,7 @@ export function createSkyView(
         dome.paint(daylight);
       }
       milkyWay.material.opacity = MILKY_WAY_OPACITY * daylight.nightSky;
+      milkyWay.material.visible = daylight.nightSky > 0; // `mesh.visible` gehört dem Laden der Textur
       for (const { id, object, above, distanceAu, mag } of markers) {
         if (id === 'sun' || id === 'moon') {
           const { diameterPx, visible } = discs[id];

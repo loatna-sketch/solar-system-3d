@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { daylightAt, skyColorAt, starVisibility } from './daylight';
-import { FAINTEST_MAG, planetMagnitude, type StarCatalog } from './stars';
+import { FAINTEST_MAG, planetMagnitude, visualMagnitude, type StarCatalog } from './stars';
 
 const hex = (c: readonly number[]) => '#' + c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
 const TABLE = [
@@ -68,6 +68,13 @@ describe('skyColorAt', () => {
 describe('Grenzhelligkeit', () => {
   it('voll bis zur Grenze, 1 mag Übergang', () => {
     expect([0, 1, 1.5, 2, 3].map((m) => starVisibility(m, 1))).toEqual([1, 1, 0.5, 0, 0]);
+  });
+  it('Phase: Venus und Merkur nahe der unteren Konjunktion nicht überhell', () => {
+    const venus = visualMagnitude('venus', 0.723, 0.28, 1)!; // i = 180°
+    expect(venus).toBeGreaterThan(-4.5);
+    expect(starVisibility(visualMagnitude('mercury', 0.31, 0.69, 1)!, daylightAt(20).limitMag)).toBe(0);
+    expect(visualMagnitude('venus', 0.723, 1.723, 1)!).toBeCloseTo(planetMagnitude('venus', 0.723, 1.723)!, 6); // voll: i = 0°
+    expect(visualMagnitude('jupiter', 5.2, 4.2, 1)).toBe(planetMagnitude('jupiter', 5.2, 4.2));
   });
   it('nachts bleiben alle Planeten sichtbar (auch Neptun, 7,9 mag)', () => {
     const mag = planetMagnitude('neptune', 30, 30)!;

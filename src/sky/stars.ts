@@ -68,6 +68,25 @@ export function planetMagnitude(id: string, sunDistanceAu: number, distanceAu: n
   return h === undefined ? undefined : h + 5 * Math.log10(sunDistanceAu * distanceAu);
 }
 
+/** Phasenterm (Astronomical Almanac), Koeffizienten für i, i², i³ mit dem Phasenwinkel i in Grad; außen spielt er keine Rolle */
+const PHASE_TERMS: Record<string, readonly [number, number, number]> = {
+  mercury: [0.038, -0.000273, 0.000002],
+  venus: [0.0009, 0.000239, -0.00000065],
+};
+
+/**
+ * Helligkeit für die Grenzhelligkeit (M16.8), bei Merkur und Venus mit Phase: ohne sie stünde Venus nahe der unteren
+ * Konjunktion mit −7,9 mag statt ≈ −4 am Taghimmel. Die Punktgröße bleibt ohne Phase (M16.5).
+ */
+export function visualMagnitude(id: string, sunDistanceAu: number, distanceAu: number, earthSunDistanceAu: number): number | undefined {
+  const mag = planetMagnitude(id, sunDistanceAu, distanceAu);
+  const terms = PHASE_TERMS[id];
+  if (mag === undefined || !terms) return mag;
+  const cos = (sunDistanceAu ** 2 + distanceAu ** 2 - earthSunDistanceAu ** 2) / (2 * sunDistanceAu * distanceAu);
+  const i = (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI;
+  return mag + terms[0] * i + terms[1] * i ** 2 + terms[2] * i ** 3;
+}
+
 export function planetSizePx(id: string, sunDistanceAu: number, distanceAu: number): number | undefined {
   const mag = planetMagnitude(id, sunDistanceAu, distanceAu);
   return mag === undefined ? undefined : Math.max(PLANET_MIN_PX, starSizePx(mag));

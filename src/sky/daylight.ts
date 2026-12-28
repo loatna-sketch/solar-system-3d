@@ -14,7 +14,7 @@ export const DAYLIGHT_STOPS: readonly (readonly [number, string, string, number]
 /** Verlauf Horizont → Zenit: Anteil sin(Höhe)^x; kleiner = das Horizontleuchten bleibt schmaler */
 export const GRADIENT_EXPONENT = 0.5;
 /** Breite des Übergangs an der Grenzhelligkeit in mag */
-const FADE_MAG = 1;
+export const FADE_MAG = 1;
 /** Linien und Milchstraße: unsichtbar bis zu dieser Sonnenhöhe, voll ab der nächsten */
 const NIGHT_SKY_FROM_DEG = -12;
 const NIGHT_SKY_FULL_DEG = -18;
