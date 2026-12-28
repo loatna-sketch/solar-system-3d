@@ -927,10 +927,40 @@ body.sky #sky-panel {
   color: #9aa6bd;
 }
 
+/* Himmelsliste (M16.9) */
+#sky-list {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+#sky-panel #sky-list button {
+  text-align: left;
+  padding: 2px 8px;
+}
+
+#sky-panel #sky-list button.marked {
+  background: rgb(60 90 150 / 0.75);
+  border-color: rgb(140 170 230 / 0.6);
+}
+
+#sky-list small {
+  color: #9aa6bd;
+}
+
 @media (max-width: 600px) {
   #sky-panel button,
   #homebase-form input {
     min-height: 32px;
+  }
+  #sky-panel #sky-list button {
+    min-height: 44px;
+  }
+  /* die aufgeklappte Ereignisliste braucht die ganze Höhe: das Himmels-Panel weicht, statt darunter durchzuscheinen */
+  body.sky #body-panel:has(~ #right-column .tc-events:not([hidden])) {
+    display: none;
   }
   #homebase-form input {
     width: 100%;

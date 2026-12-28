@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { horizontalOf } from '../sim/sky';
-import { ALTITUDE_MAX_DEG, ALTITUDE_MIN_DEG, FOV_MAX_DEG, FOV_MIN_DEG, clampLook, directionOf, dragLook, startLook, zoomLook } from './look';
+import { ALTITUDE_MAX_DEG, ALTITUDE_MIN_DEG, FOV_MAX_DEG, FOV_MIN_DEG, clampLook, directionOf, dragLook, startLook, zoomLook, turnLook } from './look';
 
 const expectVector = (actual: readonly number[], expected: readonly number[]) => expected.forEach((v, i) => expect(Math.abs(actual[i] - v)).toBeLessThan(1e-9));
 
@@ -42,5 +42,19 @@ describe('Start und Grenzen', () => {
     const moved = dragLook(start, 10, 10, 800);
     expect(moved.azimuthDeg).toBeLessThan(start.azimuthDeg);
     expect(moved.altitudeDeg).toBeGreaterThan(start.altitudeDeg);
+  });
+});
+
+describe('turnLook (Blickziel)', () => {
+  const from = { azimuthDeg: 350, altitudeDeg: 15, fovDeg: 60 };
+  it('beginnt am Start und endet auf dem Körper, Bildwinkel bleibt', () => {
+    expect(turnLook(from, 20, 40, 0)).toEqual(from);
+    expect(turnLook(from, 20, 40, 1)).toEqual({ azimuthDeg: 20, altitudeDeg: 40, fovDeg: 60 });
+    expect(turnLook(from, 20, 40, 2)).toEqual(turnLook(from, 20, 40, 1));
+  });
+  it('nimmt den kürzeren Weg über Norden und klemmt die Höhe am Zenit', () => {
+    expect(turnLook(from, 20, 15, 0.5).azimuthDeg).toBeCloseTo(5, 9);
+    expect(turnLook({ ...from, azimuthDeg: 10 }, 340, 15, 0.5).azimuthDeg).toBeCloseTo(355, 9);
+    expect(turnLook(from, 0, 90, 1).altitudeDeg).toBe(89.9);
   });
 });

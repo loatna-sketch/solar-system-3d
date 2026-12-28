@@ -18,7 +18,7 @@ import {
   type ConstellationCatalog,
   type SkyLabelKind,
 } from './constellations';
-import { attachLook, directionOf, startLook, type Look } from './look';
+import { attachLook, directionOf, startLook, TURN_MS, turnLook, type Look } from './look';
 import { daylightAt, FADE_MAG, skyColorAt, starVisibility, type Daylight } from './daylight';
 import { behindDisc, createMoonAndSun, moonAxes, type SkyDisc } from './moonSun';
 import {
@@ -34,6 +34,8 @@ import {
   visualMagnitude,
 } from './stars';
 import type { LabelRect } from '../scene/labelLayout';
+import { onPointerClick, PICK_RADIUS_COARSE_PX, PICK_RADIUS_PX, pickScreen, type ScreenBody, type ScreenLabel } from '../scene/picking';
+import { COMPASS, SKY_IDS, type SkyPosition } from '../ui/skyList';
 
 // Stellschrauben (Look-Card M16.2)
 const GROUND_COLOR = '#0b0f0c';
@@ -44,8 +46,6 @@ const RADIUS = 100;
 const DOME_RADIUS = 0.8 * RADIUS;
 /** hinter dem Boden, der die Milchstraße unter dem Horizont verdeckt */
 const MILKY_WAY_RADIUS = 1.05 * RADIUS;
-const COMPASS = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
-const SKY_IDS = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
 
 /** Runde Punkte mit eigener Größe und Deckkraft; unter dem Horizont fallen sie weg */
 const STAR_VERTEX = `
@@ -230,6 +230,10 @@ export interface SkyView {
   /** neuer Standort (Homebase) */
   setSite(site: Site): void;
   update(jd: number): void;
+  /** scheinbare Lage der neun Körper (Stand des letzten `update`) */
+  readonly positions: readonly SkyPosition[];
+  /** Beim nächsten `update` zum Körper drehen, wenn er über dem Horizont steht; `false`: er steht jetzt darunter */
+  select(id: string): boolean;
   render(): void;
   resize(width: number, height: number): void;
 }
@@ -242,6 +246,8 @@ export function createSkyView(
   constellationsOn: () => boolean,
   /** Schalter „Atmosphäre“ (Tageslicht) */
   atmosphereOn: () => boolean,
+  /** Tipp auf einen Körper am Himmel */
+  onTap: (id: string) => void,
 ): SkyView {
   const layer = document.createElement('div');
   layer.id = 'sky-layer';
@@ -340,17 +346,44 @@ export function createSkyView(
     // Sonne und Mond zeichnet `moonAndSun`; das Element trägt dort nur das Label
     if (id !== 'sun' && id !== 'moon') object.element.style.background = body.color;
     object.element.dataset.id = id;
-    return { id, object, above: false, distanceAu: 0, mag: 0 };
+    return { id, object, above: false, azimuthDeg: 0, altitudeDeg: 0, distanceAu: 0, mag: 0 };
   });
   const positions = new Map<string, Vec3>();
   let current: Record<string, SkyDisc>; // ab dem ersten `update`
 
   let look: Look = startLook(site.lat, false);
+  /** laufende Drehung zu einem Körper; Ziehen und Zoomen brechen sie ab */
+  let turn: { from: Look; azimuthDeg: number; altitudeDeg: number; startMs: number } | null = null;
+  let selected: string | null = null;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   attachLook(
     layer,
     () => look,
-    (next) => (look = next),
+    (next) => {
+      turn = null;
+      look = next;
+    },
   );
+  /** Treffer-Rechtecke der sichtbaren Körper-Labels (Stand des letzten Bildes) */
+  let bodyLabels: ScreenLabel[] = [];
+  const coarsePointer = window.matchMedia('(pointer: coarse)');
+  onPointerClick(layer, (e) => {
+    const tap = { x: e.clientX, y: e.clientY };
+    const onScreen: ScreenBody[] = [];
+    let disc: string | null = null; // Sonne und Mond: die ganze Scheibe trifft
+    for (const { id, object } of markers) {
+      if (!object.visible) continue;
+      point.copy(object.position).project(camera);
+      if (point.z < -1 || point.z > 1) continue;
+      const x = ((point.x + 1) / 2) * size.width;
+      const y = ((1 - point.y) / 2) * size.height;
+      onScreen.push({ id, x, y });
+      if ((id === 'sun' || id === 'moon') && Math.hypot(tap.x - x, tap.y - y) <= parseFloat(object.element.style.width) / 2) disc = id;
+    }
+    const radius = coarsePointer.matches || e.pointerType === 'touch' ? PICK_RADIUS_COARSE_PX : PICK_RADIUS_PX;
+    const id = pickScreen(tap, bodyLabels, () => disc, onScreen, radius);
+    if (id) onTap(id);
+  });
 
   let up: Vec3 = [0, 0, 0];
   const size = { width: 1, height: 1 };
@@ -378,6 +411,7 @@ export function createSkyView(
       return rect;
     });
     const show = declutterSkyLabels(rects, blocked);
+    bodyLabels = skyLabels.flatMap(({ kind, object }, i) => (kind === 'body' && show[i] ? [{ ...rects[i], id: object.element.dataset.id! }] : []));
     skyLabels.forEach(({ text }, i) => {
       const visibility = show[i] ? '' : 'hidden';
       if (text.style.visibility !== visibility) text.style.visibility = visibility;
@@ -391,6 +425,14 @@ export function createSkyView(
     },
     hide() {
       layer.hidden = true;
+      turn = selected = null;
+    },
+    get positions() {
+      return markers;
+    },
+    select(id) {
+      selected = id;
+      return markers.some((m) => m.id === id && m.above);
     },
     setSite(next) {
       // Wechsel der Halbkugel: Die Planeten stehen auf der anderen Seite
@@ -413,6 +455,8 @@ export function createSkyView(
         if (sizePx !== undefined) object.element.style.width = object.element.style.height = `${sizePx.toFixed(1)}px`;
         const apparent = altitudeDeg + refractionDeg(altitudeDeg);
         object.visible = marker.above = apparent >= 0;
+        marker.azimuthDeg = azimuthDeg;
+        marker.altitudeDeg = apparent;
         marker.distanceAu = distanceAu;
         // Uranus und Neptun zählen höchstens wie die schwächsten Sterne: nachts bleiben sie auffindbar (M16.5)
         marker.mag = Math.min(visualMagnitude(id, Math.hypot(...p), distanceAu, Math.hypot(...earth)) ?? 0, FAINTEST_MAG);
@@ -426,8 +470,16 @@ export function createSkyView(
       }
       current = discs;
       moonAndSun.set(discs.sun, discs.moon, moonAxes(moonBody, jd, site));
+      const target = markers.find((m) => m.id === selected);
+      selected = null;
+      if (target?.above) turn = { from: look, azimuthDeg: target.azimuthDeg, altitudeDeg: target.altitudeDeg, startMs: performance.now() };
     },
     render() {
+      if (turn) {
+        const t = reducedMotion.matches ? 1 : (performance.now() - turn.startMs) / TURN_MS;
+        look = turnLook(turn.from, turn.azimuthDeg, turn.altitudeDeg, t);
+        if (t >= 1) turn = null;
+      }
       if (camera.fov !== look.fovDeg) {
         camera.fov = look.fovDeg;
         camera.updateProjectionMatrix();

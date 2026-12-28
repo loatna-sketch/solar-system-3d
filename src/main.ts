@@ -80,7 +80,7 @@ import { createEventList } from './ui/eventList';
 import { createTimeControls } from './ui/timeControls';
 import { goHome, initialState } from './ui/home';
 import { createHomebaseStore } from './ui/homebase';
-import { createSkyMode, createSkyPanel } from './ui/skyPanel';
+import { createSkyMode, createSkyPanel, SKY_EVENT_RATE } from './ui/skyPanel';
 import type { SkyView } from './sky/skyView';
 import { SPEEDS, nearestSpeed, parseShareState, pendingMarkerFocus, shareSearch, shareTFromJd, slowedSpeed, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
 import { formatHide, isShown, type HiddenGroups } from './visibility';
@@ -1041,7 +1041,9 @@ const eventList = createEventList(timeControlsRoot, () => allBodies, (j) => {
   clock.jd = j.jd;
   clock.direction = 1;
   clock.paused = false;
-  timeControls.setSpeed(j.daysPerSecond);
+  // Im Himmel langsam und mit Blick auf den Körper (M16.9); die Auswahl im Weltraum wirkt nach der Rückkehr
+  timeControls.setSpeed(skyMode.on ? Math.min(j.daysPerSecond, SKY_EVENT_RATE) : j.daysPerSecond);
+  if (skyMode.view) pickInSky(j.sky);
   onTimeJump();
   select(j.focus);
   eventReveal = j.reveal;
@@ -1132,6 +1134,11 @@ const hud = document.getElementById('hud')!;
 const spaceHud = hud.textContent;
 const SKY_HUD = 'Ziehen: umsehen · Rad/Pinch: zoomen · Leertaste: Pause · V/Esc: zurück ins Weltall · Pos1: alles zurücksetzen';
 const homebase = createHomebaseStore(() => window.localStorage);
+/** Zeile markieren und hinblicken; `true`: der Körper steht über dem Horizont (oder wird nach einem Zeitsprung geprüft) */
+function pickInSky(id: string): boolean {
+  skyPanel?.mark(id);
+  return skyMode.view?.select(id) ?? false;
+}
 const skyMode = createSkyMode<SkyView>({
   clock,
   now: () => dateToJd(new Date()),
@@ -1146,6 +1153,7 @@ const skyMode = createSkyMode<SkyView>({
       homebase.current,
       (): boolean => skyPanel?.constellations ?? true,
       (): boolean => skyPanel?.atmosphere ?? true,
+      pickInSky,
     );
   },
   switched: (on, byUser) => {
@@ -1177,6 +1185,9 @@ const skyPanel = exo
       () => skyMode.set(!skyMode.on),
       homebase,
       () => skyMode.view?.setSite(homebase.current),
+      (id) => {
+        if (pickInSky(id)) panels.afterSelect(); // Handy: die Liste gibt den Blick frei
+      },
     );
 
 /**
@@ -1360,6 +1371,7 @@ renderer.setAnimationLoop((timeMs: number) => {
     syncShareUrl(timeMs);
     skyPanel?.showTime(clock.jd);
     skyMode.view.update(clock.jd);
+    skyPanel?.showBodies(clock.jd, skyMode.view.positions);
     skyMode.view.render();
     return;
   }

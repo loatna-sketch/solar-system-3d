@@ -44,6 +44,17 @@ export function directionOf(azimuthDeg: number, altitudeDeg: number): Vec3 {
   return [Math.cos(alt) * Math.sin(az), Math.sin(alt), -Math.cos(alt) * Math.cos(az)];
 }
 
+/** Dauer der Drehung zu einem Körper (M16.9) */
+export const TURN_MS = 600;
+
+/** Blick auf dem Weg von `from` zu (Azimut, Höhe), `t` = 0…1: kürzester Weg, sanft an- und auslaufend; der Bildwinkel bleibt */
+export function turnLook(from: Look, azimuthDeg: number, altitudeDeg: number, t: number): Look {
+  const s = clamp(t, 0, 1);
+  const k = s * s * (3 - 2 * s);
+  const delta = ((((azimuthDeg - from.azimuthDeg) % 360) + 540) % 360) - 180;
+  return clampLook({ ...from, azimuthDeg: from.azimuthDeg + k * delta, altitudeDeg: from.altitudeDeg + k * (altitudeDeg - from.altitudeDeg) });
+}
+
 /** Ziehen um (dx, dy) Pixel: Der Himmel folgt dem Finger. `heightPx` = Höhe des Bildes */
 export function dragLook(look: Look, dx: number, dy: number, heightPx: number): Look {
   const degPerPx = (DRAG_SENSITIVITY * 2 * Math.tan((look.fovDeg * DEG) / 2)) / heightPx / DEG;

@@ -77,6 +77,8 @@ export interface Jump {
   daysPerSecond: number;
   /** Körper-ID für den Fokus */
   focus: string;
+  /** Körper, zu dem der Blick im Himmel dreht (M16.9) */
+  sky: string;
   /** Trotz ausgeblendeter Gruppen zeigen (ADR 0010): Erdmond bei Finsternissen */
   reveal: string[];
 }
@@ -86,11 +88,11 @@ export function jumpFor(e: SkyEvent): Jump {
   switch (e.kind) {
     case 'solar-eclipse':
     case 'lunar-eclipse':
-      return { jd: e.jd - 0.25, daysPerSecond: 1 / 24, focus: 'earth', reveal: ['moon'] };
+      return { jd: e.jd - 0.25, daysPerSecond: 1 / 24, focus: 'earth', reveal: ['moon'], sky: e.kind === 'solar-eclipse' ? 'sun' : 'moon' };
     case 'opposition':
-      return { jd: e.jd - 3, daysPerSecond: 1, focus: e.bodies[0], reveal: [] };
+      return { jd: e.jd - 3, daysPerSecond: 1, focus: e.bodies[0], reveal: [], sky: e.bodies[0] };
     case 'conjunction':
-      return { jd: e.jd - 3, daysPerSecond: 1, focus: 'earth', reveal: [] };
+      return { jd: e.jd - 3, daysPerSecond: 1, focus: 'earth', reveal: [], sky: e.bodies[0] };
   }
 }
 

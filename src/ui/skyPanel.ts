@@ -3,11 +3,14 @@ import type { Clock } from '../sim/clock';
 import { el } from './dom';
 import { formatLocalTime } from './format';
 import { createHomebaseForm, formatSite, type HomebaseStore } from './homebase';
+import { createSkyList, type SkyPosition } from './skyList';
 
 /** Schnellste Stufe im Himmel („1 Stunde/s“): darüber würde er flackern */
 export const SKY_MAX_RATE = 1 / 24;
 /** Höchstes Tempo beim Einschalten durch den User (Echtzeit: der Himmel von jetzt bleibt es auch) */
 export const SKY_ENTER_RATE = 1 / 86_400;
+/** Höchstes Tempo nach einem Ereignis-Sprung im Himmel („1 Minute/s“, M16.9) */
+export const SKY_EVENT_RATE = 1 / 1440;
 
 /** Tempo beim Einschalten; ein Link (`byUser = false`) wird nur auf die schnellste Stufe begrenzt */
 export const skyRate = (rate: number, byUser: boolean): number => Math.min(rate, byUser ? SKY_ENTER_RATE : SKY_MAX_RATE);
@@ -156,6 +159,10 @@ export interface SkyPanel {
   fade(): void;
   /** Ortszeit der Homebase; je Frame aufrufbar */
   showTime(jd: number): void;
+  /** Liste mit Höhe, Richtung, Auf- und Untergang nachführen; je Frame aufrufbar */
+  showBodies(jd: number, positions: readonly SkyPosition[]): void;
+  /** Zeile des Körpers markieren */
+  mark(id: string): void;
 }
 
 export function createSkyPanel(
@@ -167,6 +174,8 @@ export function createSkyPanel(
   homebase: HomebaseStore,
   /** Ort gespeichert oder gelöscht */
   onSite: () => void,
+  /** Tipp auf eine Zeile der Liste */
+  onPick: (id: string) => void,
 ): SkyPanel {
   const toggle = el('button', { type: 'button', textContent: 'Himmel', title: 'Himmel von der Erde (Taste V)' });
   toggle.setAttribute('aria-pressed', 'false');
@@ -202,7 +211,8 @@ export function createSkyPanel(
   };
   const constellations = switchRow('Sternbilder');
   const atmosphere = switchRow('Atmosphäre');
-  panel.append(title, site, time, constellations.row, atmosphere.row, form.button, form.element, back);
+  const list = createSkyList(onPick);
+  panel.append(title, site, time, list.element, constellations.row, atmosphere.row, form.button, form.element, back);
   bodyPanel.append(panel);
 
   const fader = el('div', { id: 'sky-fade' });
@@ -247,6 +257,11 @@ export function createSkyPanel(
     reset() {
       constellations.state.reset();
       atmosphere.state.reset();
+      list.mark(null);
+    },
+    mark: list.mark,
+    showBodies(jd, positions) {
+      list.update(jd, homebase.current, positions);
     },
     setEnabled(enabled) {
       toggle.disabled = !enabled;
