@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { bodies } from '../data/bodies';
 import type { Vec3 } from '../sim/kepler';
-import { equatorialToHorizon, horizontalOf, refractionDeg, type Site } from '../sim/sky';
+import { angularDiameterDeg, equatorialToHorizon, horizontalOf, refractionDeg, type Site } from '../sim/sky';
 import { heliocentricPositions } from '../sim/system';
 import { PHONE_MAX_WIDTH } from '../ui/panels';
 import {
@@ -19,6 +19,7 @@ import {
   type SkyLabelKind,
 } from './constellations';
 import { attachLook, directionOf, startLook, type Look } from './look';
+import { behindDisc, createMoonAndSun, moonAxes, type SkyDisc } from './moonSun';
 import { equatorialDirection, loadStars, MILKY_WAY_OPACITY, milkyWayMesh, planetSizePx, starBuffers, starSizePx, type StarCatalog } from './stars';
 import type { LabelRect } from '../scene/labelLayout';
 
@@ -35,6 +36,8 @@ const SKY_IDS = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn',
 
 /** Runde Punkte mit eigener Größe und Deckkraft; unter dem Horizont fallen sie weg */
 const STAR_VERTEX = `
+#include <common>
+#include <logdepthbuf_pars_vertex>
 attribute vec3 color;
 attribute float sizePx;
 attribute float opacity;
@@ -49,8 +52,10 @@ void main() {
   vSize = sizePx * pixelRatio;
   gl_PointSize = vSize + 1.0;
   gl_Position = world.y < 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * world;
+  #include <logdepthbuf_vertex>
 }`;
 const STAR_FRAGMENT = `
+#include <logdepthbuf_pars_fragment>
 varying vec3 vColor;
 varying float vOpacity;
 varying float vSize;
@@ -58,6 +63,7 @@ void main() {
   float r = length(gl_PointCoord - 0.5) * (vSize + 1.0);
   float edge = clamp(0.5 * vSize + 0.5 - r, 0.0, 1.0);
   gl_FragColor = vec4(vColor, vOpacity * edge);
+  #include <logdepthbuf_fragment>
 }`;
 
 /** Sterne als Punkte in J2000-Richtungen; Shader ohne Farbraum-Umrechnung, die Farben sind schon sRGB */
@@ -73,8 +79,7 @@ function createStars(catalog: StarCatalog): THREE.Points<THREE.BufferGeometry, T
     vertexShader: STAR_VERTEX,
     fragmentShader: STAR_FRAGMENT,
     transparent: true,
-    depthTest: false,
-    depthWrite: false,
+    depthWrite: false, // Tiefentest: Der Mond verdeckt die Sterne dahinter
   });
   const points = new THREE.Points(geometry, material);
   points.renderOrder = 1;
@@ -112,19 +117,24 @@ function createMilkyWay(): THREE.Mesh {
 
 /** Sternbildlinien; unter dem Horizont verworfen (ein Tiefentest reicht nicht: die Sehnen lägen vor dem Boden) */
 const LINE_VERTEX = `
+#include <common>
+#include <logdepthbuf_pars_vertex>
 varying float vUp;
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
   vUp = world.y;
   gl_Position = projectionMatrix * viewMatrix * world;
+  #include <logdepthbuf_vertex>
 }`;
 const LINE_FRAGMENT = `
+#include <logdepthbuf_pars_fragment>
 uniform vec3 color;
 uniform float opacity;
 varying float vUp;
 void main() {
   if (vUp < 0.0) discard;
   gl_FragColor = vec4(color, opacity);
+  #include <logdepthbuf_fragment>
 }`;
 
 function createConstellationLines(catalog: ConstellationCatalog): THREE.LineSegments {
@@ -136,7 +146,6 @@ function createConstellationLines(catalog: ConstellationCatalog): THREE.LineSegm
     vertexShader: LINE_VERTEX,
     fragmentShader: LINE_FRAGMENT,
     transparent: true,
-    depthTest: false,
     depthWrite: false,
   });
   const lines = new THREE.LineSegments(geometry, material);
@@ -204,6 +213,19 @@ export function createSkyView(
   celestial.add(createMilkyWay());
   scene.add(ground, horizon, celestial);
 
+  renderer.localClippingEnabled = true; // Sonne und Mond enden am Horizont; andere Materialien haben keine Schnittebene
+  const moonBody = bodies.find((b) => b.id === 'moon')!;
+  const moonAndSun = createMoonAndSun(moonBody.color);
+  scene.add(...moonAndSun.objects);
+  new THREE.TextureLoader()
+    .loadAsync(`${import.meta.env.BASE_URL}textures/${moonBody.texture}`)
+    .then((texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+      moonAndSun.setMoonMap(texture);
+    })
+    .catch((err) => console.warn('Mondtextur nicht geladen', err));
+
   const skyLabels: SkyLabel[] = [];
   const marker = (kind: SkyLabelKind, text: string, parent: THREE.Object3D = scene, mag = 0): SkyLabel => {
     const element = document.createElement('div');
@@ -252,11 +274,13 @@ export function createSkyView(
   const markers = SKY_IDS.map((id) => {
     const body = used.find((b) => b.id === id)!;
     const { object } = marker('body', body.name);
-    object.element.style.background = body.color;
+    // Sonne und Mond zeichnet `moonAndSun`; das Element trägt dort nur das Label
+    if (id !== 'sun' && id !== 'moon') object.element.style.background = body.color;
     object.element.dataset.id = id;
-    return { id, object };
+    return { id, object, above: false, distanceAu: 0 };
   });
   const positions = new Map<string, Vec3>();
+  let current: Record<string, SkyDisc>; // ab dem ersten `update`
 
   let look: Look = startLook(site.lat, false);
   attachLook(
@@ -317,15 +341,25 @@ export function createSkyView(
       up = b;
       heliocentricPositions(used, jd, positions);
       const earth = positions.get('earth')!;
-      for (const { id, object } of markers) {
+      const discs: Record<string, SkyDisc> = {};
+      for (const marker of markers) {
+        const { id, object } = marker;
         const p = positions.get(id)!;
         const { azimuthDeg, altitudeDeg, distanceAu } = horizontalOf([p[0] - earth[0], p[1] - earth[1], p[2] - earth[2]], jd, site);
         const sizePx = planetSizePx(id, Math.hypot(...p), distanceAu);
         if (sizePx !== undefined) object.element.style.width = object.element.style.height = `${sizePx.toFixed(1)}px`;
         const apparent = altitudeDeg + refractionDeg(altitudeDeg);
-        object.visible = apparent >= 0;
-        object.position.set(...directionOf(azimuthDeg, apparent)).multiplyScalar(RADIUS);
+        object.visible = marker.above = apparent >= 0;
+        marker.distanceAu = distanceAu;
+        const direction = directionOf(azimuthDeg, apparent);
+        object.position.set(...direction).multiplyScalar(RADIUS);
+        if (id === 'sun' || id === 'moon') {
+          const { radiusKm } = used.find((b) => b.id === id)!;
+          discs[id] = { direction, geometric: directionOf(azimuthDeg, altitudeDeg), distanceAu, angularDeg: angularDiameterDeg(radiusKm, distanceAu) };
+        }
       }
+      current = discs;
+      moonAndSun.set(discs.sun, discs.moon, moonAxes(moonBody, jd, site));
     },
     render() {
       if (camera.fov !== look.fovDeg) {
@@ -333,6 +367,18 @@ export function createSkyView(
         camera.updateProjectionMatrix();
       }
       camera.lookAt(...directionOf(look.azimuthDeg, look.altitudeDeg));
+      const discs = moonAndSun.layout(look.fovDeg, size.height);
+      for (const { id, object, above, distanceAu } of markers) {
+        if (id === 'sun' || id === 'moon') {
+          const { diameterPx, visible } = discs[id];
+          object.element.style.width = object.element.style.height = `${diameterPx.toFixed(1)}px`; // Label über der Scheibe
+          object.visible = visible;
+        } else {
+          // Die Punkte liegen als DOM über dem Canvas: hinter Sonne oder Mond ausblenden
+          const direction = point.copy(object.position).normalize().toArray();
+          object.visible = above && !(['sun', 'moon'] as const).some((d) => behindDisc(direction, distanceAu, current[d], discs[d].radiusRad));
+        }
+      }
       if (stars) stars.material.uniforms.pixelRatio.value = renderer.getPixelRatio(); // adaptive Qualität (M7.8)
       const constellations = constellationsOn();
       if (lines) lines.visible = constellations;
