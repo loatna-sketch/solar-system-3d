@@ -27,6 +27,7 @@ import {
   FAINTEST_MAG,
   loadStars,
   MILKY_WAY_OPACITY,
+  POLARIS_NAME,
   milkyWayMesh,
   planetSizePx,
   starBuffers,
@@ -324,7 +325,7 @@ export function createSkyView(
       celestial.add((stars = createStars(catalog)));
       for (const [index, name] of catalog.names) {
         const [ra, dec, mag] = catalog.stars.slice(4 * index, 4 * index + 3);
-        const { element } = celestialLabel(name === 'Polarstern' ? 'polaris' : 'star', name, ra, dec, mag).object;
+        const { element } = celestialLabel(name === POLARIS_NAME ? 'polaris' : 'star', name, ra, dec, mag).object;
         element.className = 'sky-star';
         element.style.width = element.style.height = `${starSizePx(mag).toFixed(1)}px`; // das Label steht über dem Punkt
       }
@@ -541,7 +542,7 @@ export function createSkyView(
       }
       ecliptic.visible = on.ecliptic && daylight.nightSky > 0;
       ecliptic.material.uniforms.opacity.value = ECLIPTIC_OPACITY * daylight.nightSky;
-      const place = ecliptic.visible ? eclipticLabelDirection(toEquatorial(directionOf(look.azimuthDeg, look.altitudeDeg)), up, bodyDirections()) : null;
+      const place = ecliptic.visible ? eclipticLabelDirection(toEquatorial(directionOf(look.azimuthDeg, look.altitudeDeg)), up, bodyDirections(), look.fovDeg) : null;
       eclipticLabel.direction = place ?? undefined;
       eclipticLabel.object.visible = false;
       if (place) eclipticLabel.object.position.set(...place).multiplyScalar(RADIUS);

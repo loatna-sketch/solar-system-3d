@@ -13,7 +13,7 @@ import {
   starColor,
   starOpacity,
   starSizePx,
-  type StarCatalog,
+  type StarCatalog, POLARIS_NAME
 } from './stars';
 
 const file = (path: string) => readFileSync(new URL(`../../public/${path}`, import.meta.url));
@@ -28,6 +28,9 @@ const DEG = Math.PI / 180;
 const separation = (a: Vec3, b: Vec3) => Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) / DEG;
 
 describe('stars.json', () => {
+  it('genau ein Katalogname ist der Polarstern', () => {
+    expect(catalog.names.filter(([, name]) => name === POLARIS_NAME).length).toBe(1);
+  });
   it('5044 Sterne, 49 Namen ≤ 2 mag', () => {
     expect(catalog.stars.length).toBe(5044 * 4);
     expect(catalog.names.length).toBe(49);

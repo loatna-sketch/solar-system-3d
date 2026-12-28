@@ -57,17 +57,24 @@ describe('Ekliptik', () => {
   const view = eclipticDirection(90);
   it('Label: Punkt nächst der Blickmitte, mit Abstand zu Körpern', () => {
     const up = eclipticDirection(90);
-    expect(separationDeg(eclipticLabelDirection(view, up, [])!, view)).toBeLessThan(0.01);
-    const moved = eclipticLabelDirection(view, up, [eclipticDirection(90)])!;
+    expect(separationDeg(eclipticLabelDirection(view, up, [], 60)!, view)).toBeLessThan(0.01);
+    const moved = eclipticLabelDirection(view, up, [eclipticDirection(90)], 60)!;
     expect(separationDeg(moved, view)).toBeGreaterThanOrEqual(6 - 0.01);
     expect(separationDeg(moved, view)).toBeLessThan(9);
   });
+  it('Label hineingezoomt: bleibt neben dem Körper im Bild und folgt dem Blick stufenlos', () => {
+    const up = eclipticDirection(90);
+    const beside = eclipticLabelDirection(view, up, [view], 5)!;
+    expect(separationDeg(beside, view)).toBeLessThan(2);
+    const between = eclipticDirection(90.3);
+    expect(separationDeg(eclipticLabelDirection(between, up, [], 5)!, between)).toBeLessThan(1e-4);
+  });
   it('Label: nie unter dem Horizont, sonst keines', () => {
     const up: Vec3 = [-view[0], -view[1], -view[2]];
-    const label = eclipticLabelDirection(view, up, [])!;
+    const label = eclipticLabelDirection(view, up, [], 60)!;
     expect(dot(label, up)).toBeGreaterThan(0);
     // Zenit am Pol der Ekliptik (Polarkreis): die Linie liegt ganz am Horizont
     const e = 23.4392911 * DEG;
-    expect(eclipticLabelDirection(view, [0, -Math.sin(e), Math.cos(e)], [])).toBeNull();
+    expect(eclipticLabelDirection(view, [0, -Math.sin(e), Math.cos(e)], [], 60)).toBeNull();
   });
 });

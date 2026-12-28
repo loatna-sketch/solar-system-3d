@@ -11,6 +11,8 @@ const OPAQUE_UP_TO_MAG = 3;
 export const FAINTEST_MAG = 6;
 const FAINTEST_OPACITY = 0.5;
 export const MILKY_WAY_OPACITY = 0.7;
+/** wie in scripts/build-sky.mjs; an diesem Namen hängen Vorrang und Schalter (M16.10) */
+export const POLARIS_NAME = 'Polarstern';
 
 /** Farbe nach B−V: Stützstellen, dazwischen linear, außerhalb geklemmt */
 const COLOR_STOPS: readonly (readonly [number, string])[] = [
