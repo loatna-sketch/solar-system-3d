@@ -19,7 +19,7 @@ import {
   type SkyLabelKind,
 } from './constellations';
 import { attachLook, directionOf, startLook, type Look } from './look';
-import { createMoonAndSun, moonAxes, type SkyDisc } from './moonSun';
+import { behindDisc, createMoonAndSun, moonAxes, type SkyDisc } from './moonSun';
 import { equatorialDirection, loadStars, MILKY_WAY_OPACITY, milkyWayMesh, planetSizePx, starBuffers, starSizePx, type StarCatalog } from './stars';
 import type { LabelRect } from '../scene/labelLayout';
 
@@ -36,6 +36,8 @@ const SKY_IDS = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn',
 
 /** Runde Punkte mit eigener Größe und Deckkraft; unter dem Horizont fallen sie weg */
 const STAR_VERTEX = `
+#include <common>
+#include <logdepthbuf_pars_vertex>
 attribute vec3 color;
 attribute float sizePx;
 attribute float opacity;
@@ -50,8 +52,10 @@ void main() {
   vSize = sizePx * pixelRatio;
   gl_PointSize = vSize + 1.0;
   gl_Position = world.y < 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * world;
+  #include <logdepthbuf_vertex>
 }`;
 const STAR_FRAGMENT = `
+#include <logdepthbuf_pars_fragment>
 varying vec3 vColor;
 varying float vOpacity;
 varying float vSize;
@@ -59,6 +63,7 @@ void main() {
   float r = length(gl_PointCoord - 0.5) * (vSize + 1.0);
   float edge = clamp(0.5 * vSize + 0.5 - r, 0.0, 1.0);
   gl_FragColor = vec4(vColor, vOpacity * edge);
+  #include <logdepthbuf_fragment>
 }`;
 
 /** Sterne als Punkte in J2000-Richtungen; Shader ohne Farbraum-Umrechnung, die Farben sind schon sRGB */
@@ -112,19 +117,24 @@ function createMilkyWay(): THREE.Mesh {
 
 /** Sternbildlinien; unter dem Horizont verworfen (ein Tiefentest reicht nicht: die Sehnen lägen vor dem Boden) */
 const LINE_VERTEX = `
+#include <common>
+#include <logdepthbuf_pars_vertex>
 varying float vUp;
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
   vUp = world.y;
   gl_Position = projectionMatrix * viewMatrix * world;
+  #include <logdepthbuf_vertex>
 }`;
 const LINE_FRAGMENT = `
+#include <logdepthbuf_pars_fragment>
 uniform vec3 color;
 uniform float opacity;
 varying float vUp;
 void main() {
   if (vUp < 0.0) discard;
   gl_FragColor = vec4(color, opacity);
+  #include <logdepthbuf_fragment>
 }`;
 
 function createConstellationLines(catalog: ConstellationCatalog): THREE.LineSegments {
@@ -267,9 +277,10 @@ export function createSkyView(
     // Sonne und Mond zeichnet `moonAndSun`; das Element trägt dort nur das Label
     if (id !== 'sun' && id !== 'moon') object.element.style.background = body.color;
     object.element.dataset.id = id;
-    return { id, object };
+    return { id, object, above: false, distanceAu: 0 };
   });
   const positions = new Map<string, Vec3>();
+  let current: Record<string, SkyDisc>; // ab dem ersten `update`
 
   let look: Look = startLook(site.lat, false);
   attachLook(
@@ -331,20 +342,23 @@ export function createSkyView(
       heliocentricPositions(used, jd, positions);
       const earth = positions.get('earth')!;
       const discs: Record<string, SkyDisc> = {};
-      for (const { id, object } of markers) {
+      for (const marker of markers) {
+        const { id, object } = marker;
         const p = positions.get(id)!;
         const { azimuthDeg, altitudeDeg, distanceAu } = horizontalOf([p[0] - earth[0], p[1] - earth[1], p[2] - earth[2]], jd, site);
         const sizePx = planetSizePx(id, Math.hypot(...p), distanceAu);
         if (sizePx !== undefined) object.element.style.width = object.element.style.height = `${sizePx.toFixed(1)}px`;
         const apparent = altitudeDeg + refractionDeg(altitudeDeg);
-        object.visible = apparent >= 0;
+        object.visible = marker.above = apparent >= 0;
+        marker.distanceAu = distanceAu;
         const direction = directionOf(azimuthDeg, apparent);
         object.position.set(...direction).multiplyScalar(RADIUS);
         if (id === 'sun' || id === 'moon') {
           const { radiusKm } = used.find((b) => b.id === id)!;
-          discs[id] = { direction, distanceAu, angularDeg: angularDiameterDeg(radiusKm, distanceAu) };
+          discs[id] = { direction, geometric: directionOf(azimuthDeg, altitudeDeg), distanceAu, angularDeg: angularDiameterDeg(radiusKm, distanceAu) };
         }
       }
+      current = discs;
       moonAndSun.set(discs.sun, discs.moon, moonAxes(moonBody, jd, site));
     },
     render() {
@@ -354,11 +368,16 @@ export function createSkyView(
       }
       camera.lookAt(...directionOf(look.azimuthDeg, look.altitudeDeg));
       const discs = moonAndSun.layout(look.fovDeg, size.height);
-      for (const { id, object } of markers) {
-        if (id !== 'sun' && id !== 'moon') continue;
-        const { diameterPx, visible } = discs[id];
-        object.element.style.width = object.element.style.height = `${diameterPx.toFixed(1)}px`; // Label über der Scheibe
-        object.visible = visible;
+      for (const { id, object, above, distanceAu } of markers) {
+        if (id === 'sun' || id === 'moon') {
+          const { diameterPx, visible } = discs[id];
+          object.element.style.width = object.element.style.height = `${diameterPx.toFixed(1)}px`; // Label über der Scheibe
+          object.visible = visible;
+        } else {
+          // Die Punkte liegen als DOM über dem Canvas: hinter Sonne oder Mond ausblenden
+          const direction = point.copy(object.position).normalize().toArray();
+          object.visible = above && !(['sun', 'moon'] as const).some((d) => behindDisc(direction, distanceAu, current[d], discs[d].radiusRad));
+        }
       }
       if (stars) stars.material.uniforms.pixelRatio.value = renderer.getPixelRatio(); // adaptive Qualität (M7.8)
       const constellations = constellationsOn();

@@ -56,6 +56,12 @@ export function moonAxes(body: BodyData, jd: number, site: Site): [Vec3, Vec3, V
   return [x, y, [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]];
 }
 
+/** Liegt ein Körper (Einheitsvektor, Abstand) hinter der angezeigten Scheibe? */
+export function behindDisc(direction: Vec3, distanceAu: number, disc: SkyDisc, radiusRad: number): boolean {
+  const cos = direction[0] * disc.direction[0] + direction[1] * disc.direction[1] + direction[2] * disc.direction[2];
+  return distanceAu > disc.distanceAu && cos > Math.cos(radiusRad);
+}
+
 /** Weißes Licht, linear nach außen auslaufend (ohne Canvas) */
 function glowTexture(size = 128): THREE.DataTexture {
   const data = new Uint8Array(4 * size * size).fill(255);
@@ -75,6 +81,8 @@ function glowTexture(size = 128): THREE.DataTexture {
 export interface SkyDisc {
   /** Einheitsvektor zur angezeigten (refraktierten) Position */
   direction: Vec3;
+  /** ohne Refraktion, für das Licht: Die Phase entsteht im All, nicht in der Atmosphäre */
+  geometric: Vec3;
   distanceAu: number;
   angularDeg: number;
 }
@@ -89,6 +97,8 @@ export interface MoonAndSun {
 
 export interface DiscLayout {
   diameterPx: number;
+  /** angezeigter Winkelradius in Radiant */
+  radiusRad: number;
   /** oberer Rand über dem Horizont */
   visible: boolean;
 }
@@ -121,7 +131,7 @@ export function createMoonAndSun(moonColor: string): MoonAndSun & { setMoonMap(m
     object.position.set(...disc.direction).multiplyScalar(distance);
     object.scale.setScalar(radius);
     object.visible = object.position.y + radius >= 0;
-    return { diameterPx, visible: object.visible };
+    return { diameterPx, radiusRad: Math.asin(radius / distance), visible: object.visible };
   };
 
   return {
@@ -134,14 +144,14 @@ export function createMoonAndSun(moonColor: string): MoonAndSun & { setMoonMap(m
     set(sunDisc, moonDisc, [x, y, z]) {
       state = { sun: sunDisc, moon: moonDisc };
       moon.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z)));
-      light.position.set(...lightDirection(sunDisc.direction, sunDisc.distanceAu, moonDisc.direction, moonDisc.distanceAu));
+      light.position.set(...lightDirection(sunDisc.geometric, sunDisc.distanceAu, moonDisc.geometric, moonDisc.distanceAu));
     },
     layout(fovDeg, heightPx) {
       const { sun: s, moon: m } = state!;
       const layout = { sun: place(sun, s, SUN_DISTANCE, fovDeg, heightPx), moon: place(moon, m, MOON_DISTANCE, fovDeg, heightPx) };
       glow.position.copy(sun.position);
       glow.scale.setScalar(2 * sun.scale.x * GLOW_DIAMETERS);
-      glow.visible = sun.visible;
+      glow.visible = glow.position.y + glow.scale.x / 2 >= 0; // der Schein bleibt nach Sonnenuntergang noch stehen
       return layout;
     },
   };

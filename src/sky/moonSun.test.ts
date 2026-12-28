@@ -8,6 +8,7 @@ import { heliocentricPositions } from '../sim/system';
 import { dateToJd } from '../sim/time';
 import { directionOf } from './look';
 import {
+  behindDisc,
   createMoonAndSun,
   discDiameterPx,
   illuminatedFraction,
@@ -36,7 +37,8 @@ function disc(id: 'sun' | 'moon', date: Date, site: Site): SkyDisc {
   const [earth, p] = [positions.get('earth')!, positions.get(id)!];
   const h = horizontalOf([p[0] - earth[0], p[1] - earth[1], p[2] - earth[2]], jd, site);
   const { radiusKm } = bodies.find((b) => b.id === id)!;
-  return { direction: directionOf(h.azimuthDeg, h.altitudeDeg), distanceAu: h.distanceAu, angularDeg: angularDiameterDeg(radiusKm, h.distanceAu) };
+  const direction = directionOf(h.azimuthDeg, h.altitudeDeg);
+  return { direction, geometric: direction, distanceAu: h.distanceAu, angularDeg: angularDiameterDeg(radiusKm, h.distanceAu) };
 }
 
 function oracle(body: A.Body, date: Date, site: Site) {
@@ -142,7 +144,12 @@ describe('Anzeigegröße', () => {
 });
 
 describe('createMoonAndSun', () => {
-  const at = (altitudeDeg: number): SkyDisc => ({ direction: directionOf(180, altitudeDeg), distanceAu: 1, angularDeg: 0.53 });
+  const at = (altitudeDeg: number, geometricDeg = altitudeDeg): SkyDisc => ({
+    direction: directionOf(180, altitudeDeg),
+    geometric: directionOf(180, geometricDeg),
+    distanceAu: 1,
+    angularDeg: 0.53,
+  });
   const scene = createMoonAndSun('#9a9a9a');
   const [moon, sun, glow, light] = scene.objects;
   const axes = moonAxes(moonBody, dateToJd(dates[0]), sites.wien);
@@ -159,6 +166,12 @@ describe('createMoonAndSun', () => {
     expect(light.position.distanceTo(expected)).toBeLessThan(1e-9);
   });
 
+  it('rechnet das Licht ohne Refraktion', () => {
+    scene.set(at(30, 29), at(10, 8), axes);
+    const expected = new THREE.Vector3(...directionOf(180, 29)).sub(new THREE.Vector3(...directionOf(180, 8))).normalize();
+    expect(light.position.distanceTo(expected)).toBeLessThan(1e-9);
+  });
+
   it('zeigt eine Scheibe, solange ihr oberer Rand über dem Horizont steht', () => {
     scene.set(at(-0.2), at(-5), axes);
     const layout = scene.layout(60, 800);
@@ -166,5 +179,22 @@ describe('createMoonAndSun', () => {
     expect(glow.visible).toBe(true);
     expect(layout.moon.visible).toBe(false);
     expect(moon.visible).toBe(false);
+  });
+
+  it('lässt den Schein kurz nach Sonnenuntergang stehen', () => {
+    scene.set(at(-1), at(-20), axes);
+    expect(scene.layout(60, 800).sun.visible).toBe(false);
+    expect(glow.visible).toBe(true);
+    scene.set(at(-10), at(-20), axes);
+    scene.layout(60, 800);
+    expect(glow.visible).toBe(false);
+  });
+
+  it('verdeckt fernere Körper hinter der Scheibe, nähere nicht', () => {
+    scene.set(at(30), at(10), axes);
+    const { radiusRad } = scene.layout(60, 800).moon;
+    expect(behindDisc(directionOf(180, 10.2), 2, at(10), radiusRad)).toBe(true);
+    expect(behindDisc(directionOf(180, 10.2), 0.5, at(10), radiusRad)).toBe(false);
+    expect(behindDisc(directionOf(180, 12), 2, at(10), radiusRad)).toBe(false);
   });
 });
