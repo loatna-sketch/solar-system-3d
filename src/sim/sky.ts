@@ -101,3 +101,8 @@ export function refractionDeg(altitudeDeg: number): number {
   const h = Math.max(-1, altitudeDeg);
   return 1.02 / Math.tan((h + 10.3 / (h + 5.11)) * DEG) / 60;
 }
+
+/** Scheinbarer Durchmesser einer Kugel in Grad */
+export function angularDiameterDeg(radiusKm: number, distanceAu: number): number {
+  return (2 * Math.asin(radiusKm / (distanceAu * AU_KM))) / DEG;
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bodies } from '../data/bodies';
 import type { Vec3 } from './kepler';
 import { equatorialToEcliptic } from './rotation';
-import { equatorialToHorizon, horizontalOf, refractionDeg, type Site } from './sky';
+import { angularDiameterDeg, equatorialToHorizon, horizontalOf, refractionDeg, type Site } from './sky';
 import { heliocentricPositions } from './system';
 import { JD_J2000 } from './time';
 import fixture from './__fixtures__/horizons-sky.json';
@@ -80,4 +80,9 @@ describe('refractionDeg', () => {
   it('hebt −34′ auf den Horizont (± 2′)', () => expect(Math.abs(-34 / 60 + refractionDeg(-34 / 60))).toBeLessThan(2 / 60));
   it('verschwindet im Zenit', () => expect(Math.abs(refractionDeg(90))).toBeLessThan(0.1 / 60));
   it('bleibt unter −1° konstant', () => expect(refractionDeg(-30)).toBe(refractionDeg(-1)));
+});
+
+describe('angularDiameterDeg', () => {
+  it('Sonne aus 1 AU ≈ 0,533°', () => expect(angularDiameterDeg(695700, 1)).toBeCloseTo(0.5329, 3));
+  it('Kugel im Abstand 2 R ist 60° groß', () => expect(angularDiameterDeg(149597870.7, 2)).toBeCloseTo(60, 9));
 });

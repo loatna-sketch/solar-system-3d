@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { bodies } from '../data/bodies';
 import type { Vec3 } from '../sim/kepler';
-import { equatorialToHorizon, horizontalOf, refractionDeg, type Site } from '../sim/sky';
+import { angularDiameterDeg, equatorialToHorizon, horizontalOf, refractionDeg, type Site } from '../sim/sky';
 import { heliocentricPositions } from '../sim/system';
 import { PHONE_MAX_WIDTH } from '../ui/panels';
 import {
@@ -19,6 +19,7 @@ import {
   type SkyLabelKind,
 } from './constellations';
 import { attachLook, directionOf, startLook, type Look } from './look';
+import { createMoonAndSun, moonAxes, type SkyDisc } from './moonSun';
 import { equatorialDirection, loadStars, MILKY_WAY_OPACITY, milkyWayMesh, planetSizePx, starBuffers, starSizePx, type StarCatalog } from './stars';
 import type { LabelRect } from '../scene/labelLayout';
 
@@ -73,8 +74,7 @@ function createStars(catalog: StarCatalog): THREE.Points<THREE.BufferGeometry, T
     vertexShader: STAR_VERTEX,
     fragmentShader: STAR_FRAGMENT,
     transparent: true,
-    depthTest: false,
-    depthWrite: false,
+    depthWrite: false, // Tiefentest: Der Mond verdeckt die Sterne dahinter
   });
   const points = new THREE.Points(geometry, material);
   points.renderOrder = 1;
@@ -136,7 +136,6 @@ function createConstellationLines(catalog: ConstellationCatalog): THREE.LineSegm
     vertexShader: LINE_VERTEX,
     fragmentShader: LINE_FRAGMENT,
     transparent: true,
-    depthTest: false,
     depthWrite: false,
   });
   const lines = new THREE.LineSegments(geometry, material);
@@ -204,6 +203,19 @@ export function createSkyView(
   celestial.add(createMilkyWay());
   scene.add(ground, horizon, celestial);
 
+  renderer.localClippingEnabled = true; // Sonne und Mond enden am Horizont; andere Materialien haben keine Schnittebene
+  const moonBody = bodies.find((b) => b.id === 'moon')!;
+  const moonAndSun = createMoonAndSun(moonBody.color);
+  scene.add(...moonAndSun.objects);
+  new THREE.TextureLoader()
+    .loadAsync(`${import.meta.env.BASE_URL}textures/${moonBody.texture}`)
+    .then((texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+      moonAndSun.setMoonMap(texture);
+    })
+    .catch((err) => console.warn('Mondtextur nicht geladen', err));
+
   const skyLabels: SkyLabel[] = [];
   const marker = (kind: SkyLabelKind, text: string, parent: THREE.Object3D = scene, mag = 0): SkyLabel => {
     const element = document.createElement('div');
@@ -252,7 +264,8 @@ export function createSkyView(
   const markers = SKY_IDS.map((id) => {
     const body = used.find((b) => b.id === id)!;
     const { object } = marker('body', body.name);
-    object.element.style.background = body.color;
+    // Sonne und Mond zeichnet `moonAndSun`; das Element trägt dort nur das Label
+    if (id !== 'sun' && id !== 'moon') object.element.style.background = body.color;
     object.element.dataset.id = id;
     return { id, object };
   });
@@ -317,6 +330,7 @@ export function createSkyView(
       up = b;
       heliocentricPositions(used, jd, positions);
       const earth = positions.get('earth')!;
+      const discs: Record<string, SkyDisc> = {};
       for (const { id, object } of markers) {
         const p = positions.get(id)!;
         const { azimuthDeg, altitudeDeg, distanceAu } = horizontalOf([p[0] - earth[0], p[1] - earth[1], p[2] - earth[2]], jd, site);
@@ -324,8 +338,14 @@ export function createSkyView(
         if (sizePx !== undefined) object.element.style.width = object.element.style.height = `${sizePx.toFixed(1)}px`;
         const apparent = altitudeDeg + refractionDeg(altitudeDeg);
         object.visible = apparent >= 0;
-        object.position.set(...directionOf(azimuthDeg, apparent)).multiplyScalar(RADIUS);
+        const direction = directionOf(azimuthDeg, apparent);
+        object.position.set(...direction).multiplyScalar(RADIUS);
+        if (id === 'sun' || id === 'moon') {
+          const { radiusKm } = used.find((b) => b.id === id)!;
+          discs[id] = { direction, distanceAu, angularDeg: angularDiameterDeg(radiusKm, distanceAu) };
+        }
       }
+      moonAndSun.set(discs.sun, discs.moon, moonAxes(moonBody, jd, site));
     },
     render() {
       if (camera.fov !== look.fovDeg) {
@@ -333,6 +353,13 @@ export function createSkyView(
         camera.updateProjectionMatrix();
       }
       camera.lookAt(...directionOf(look.azimuthDeg, look.altitudeDeg));
+      const discs = moonAndSun.layout(look.fovDeg, size.height);
+      for (const { id, object } of markers) {
+        if (id !== 'sun' && id !== 'moon') continue;
+        const { diameterPx, visible } = discs[id];
+        object.element.style.width = object.element.style.height = `${diameterPx.toFixed(1)}px`; // Label über der Scheibe
+        object.visible = visible;
+      }
       if (stars) stars.material.uniforms.pixelRatio.value = renderer.getPixelRatio(); // adaptive Qualität (M7.8)
       const constellations = constellationsOn();
       if (lines) lines.visible = constellations;
