@@ -11,6 +11,7 @@ import {
   skyLabelPriority,
   skyLabelShown,
   type ConstellationCatalog,
+  type SkyLabelSwitches,
 } from './constellations';
 import { equatorialDirection, type StarCatalog } from './stars';
 
@@ -51,12 +52,15 @@ describe('constellations.json', () => {
 const rect = (priority: number, x = 100, y = 100): LabelRect => ({ x, y, w: 40, h: 14, priority, visible: true });
 
 describe('Labels', () => {
-  it('Rang: Körper > Himmelsrichtungen > Sterne nach Helligkeit > Sternbilder', () => {
+  it('Rang: Körper > Himmelsrichtungen > Polarstern > Sterne nach Helligkeit > Deep-Sky > Ekliptik > Sternbilder', () => {
     const order = [
       skyLabelPriority('body'),
       skyLabelPriority('compass'),
+      skyLabelPriority('polaris', 2),
       skyLabelPriority('star', -1.44),
       skyLabelPriority('star', 2.5),
+      skyLabelPriority('dso'),
+      skyLabelPriority('ecliptic'),
       skyLabelPriority('constellation'),
     ];
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -75,11 +79,18 @@ describe('Labels', () => {
     const labels = [rect(0, 100, 100), rect(0, 260, 100), rect(0, 500, 100)];
     expect(declutterSkyLabels(labels, blocked)).toEqual([false, false, true]);
   });
-  it('unter dem Horizont kein Label; der Schalter betrifft nur Sternbild-Namen', () => {
-    for (const kind of ['body', 'compass', 'star', 'constellation'] as const) expect(skyLabelShown(kind, false, true), kind).toBe(false);
-    expect(skyLabelShown('constellation', true, false)).toBe(false);
-    expect(skyLabelShown('constellation', true, true)).toBe(true);
-    expect(skyLabelShown('star', true, false)).toBe(true);
+  it('unter dem Horizont kein Label; jeder Schalter betrifft nur seine Art', () => {
+    const on: SkyLabelSwitches = { constellations: true, ecliptic: true, deepSky: true, polaris: true };
+    const kinds = ['body', 'compass', 'polaris', 'star', 'dso', 'ecliptic', 'constellation'] as const;
+    for (const kind of kinds) {
+      expect(skyLabelShown(kind, false, on), kind).toBe(false);
+      expect(skyLabelShown(kind, true, on), kind).toBe(true);
+    }
+    const hidden = (key: keyof SkyLabelSwitches) => kinds.filter((kind) => !skyLabelShown(kind, true, { ...on, [key]: false }));
+    expect(hidden('constellations')).toEqual(['constellation']);
+    expect(hidden('ecliptic')).toEqual(['ecliptic']);
+    expect(hidden('deepSky')).toEqual(['dso']);
+    expect(hidden('polaris')).toEqual(['polaris']);
   });
   it('aboveHorizon über Wien: Polarstern oben, Südpolgegend unten', () => {
     const up = equatorialToHorizon(dateToJd(new Date(Date.UTC(2026, 11, 27, 21))), { lat: 48.21, lon: 16.37 })[1];

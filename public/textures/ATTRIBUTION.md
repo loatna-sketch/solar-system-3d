@@ -104,11 +104,14 @@ Orte aus [GeoNames](https://www.geonames.org/), lizenziert unter [CC BY 4.0](htt
 Bearbeitet mit `scripts/build-places.mjs`: Auswahl (AT/LI alle Orte, DE/CH ab 20 000, sonst ab 1 Mio. Einwohner, ohne Stadtteile),
 deutsche Namen, Zusätze bei Doppelnamen, Koordinaten auf 0,01° gerundet.
 
-## Sternkatalog und Sternbilder (`public/data/sky/stars.json`, `constellations.json`)
+## Sternkatalog und Sternbilder (`public/data/sky/stars.json`, `constellations.json`, `extras.json`)
 
 Sterne bis 6 mag (Position J2000, Helligkeit, B−V, Namen bis 2 mag) aus [`d3-celestial`](https://github.com/ofrohn/d3-celestial) 0.7.35,
 BSD-3-Clause; nur diese Daten werden ausgeliefert, nicht der Code. Erzeugt mit `scripts/build-sky.mjs` (RA/Dec und B−V auf 0,001 gerundet).
 Aus demselben Paket: Linien und deutsche Namen der 88 Sternbilder; acht Sternnamen im Skript eingedeutscht.
+`extras.json` (M16.10): Positionen, Helligkeit und deutsche Namen von fünf Deep-Sky-Objekten aus `dsos.6.json`/`dsonames.json` desselben Pakets
+(Orionnebel und Praesepe anders geschrieben bzw. benannt, h und χ Persei zu einem Eintrag gemittelt, mag 3,1); das Galaktische Zentrum ist der
+Ursprung der galaktischen Koordinaten (IAU), kein Katalogobjekt.
 
 > Copyright (c) 2015, Olaf Frohn
 > All rights reserved.

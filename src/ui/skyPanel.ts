@@ -127,28 +127,43 @@ export function createSkyMode<V extends SkyViewHandle>(host: SkyHost<V>): SkyMod
   };
 }
 
-/** Schalter im Himmels-Panel („Sternbilder“, „Atmosphäre“): beim Start an, wird nicht gespeichert; `reset` = „Home“ */
-export function createSkySwitch(onChange: (on: boolean) => void = () => {}): { readonly on: boolean; set(on: boolean): void; reset(): void } {
-  let on = true;
-  const set = (next: boolean) => {
-    on = next;
-    onChange(on);
-  };
+/** Schalter im Himmels-Panel, in dieser Reihenfolge */
+export const SKY_SWITCHES = [
+  ['constellations', 'Sternbilder'],
+  ['ecliptic', 'Ekliptik'],
+  ['deepSky', 'Deep-Sky'],
+  ['polaris', 'Polarstern'],
+  ['atmosphere', 'Atmosphäre'],
+] as const;
+
+export type SkySwitches = Record<(typeof SKY_SWITCHES)[number][0], boolean>;
+
+const allOn = () => Object.fromEntries(SKY_SWITCHES.map(([key]) => [key, true])) as SkySwitches;
+
+/** Beim Start alle an, wird nicht gespeichert; `reset` = „Home“ */
+export function createSkySwitches(onChange: (values: Readonly<SkySwitches>) => void = () => {}): {
+  readonly values: Readonly<SkySwitches>;
+  set(key: keyof SkySwitches, on: boolean): void;
+  reset(): void;
+} {
+  const values = allOn();
   return {
-    get on() {
-      return on;
+    values,
+    set(key, on) {
+      values[key] = on;
+      onChange(values);
     },
-    set,
-    reset: () => set(true),
+    reset() {
+      Object.assign(values, allOn());
+      onChange(values);
+    },
   };
 }
 
 export interface SkyPanel {
   setOn(on: boolean): void;
-  /** Stand des Schalters „Sternbilder“ */
-  readonly constellations: boolean;
-  /** Stand des Schalters „Atmosphäre“ */
-  readonly atmosphere: boolean;
+  /** Stand der Schalter */
+  readonly switches: Readonly<SkySwitches>;
   /** „Home“: Schalter auf den Zustand des ersten Ladens */
   reset(): void;
   /** Aus in der Sandbox */
@@ -198,21 +213,22 @@ export function createSkyPanel(
     showSite();
     onSite();
   });
-  const switchRow = (text: string) => {
+  const boxes = new Map<keyof SkySwitches, HTMLInputElement>();
+  const switches = createSkySwitches((values) => boxes.forEach((box, key) => (box.checked = values[key])));
+  const switchList = el('div', { id: 'sky-switches' });
+  for (const [key, text] of SKY_SWITCHES) {
     const box = el('input', { type: 'checkbox', checked: true });
-    const state = createSkySwitch((on) => (box.checked = on));
     box.addEventListener('change', () => {
       box.blur(); // wie bei den Knöpfen: die Leertaste gehört der Uhr
-      state.set(box.checked);
+      switches.set(key, box.checked);
     });
-    const row = el('label', { className: 'sky-switch' });
-    row.append(box, text);
-    return { row, state };
-  };
-  const constellations = switchRow('Sternbilder');
-  const atmosphere = switchRow('Atmosphäre');
+    boxes.set(key, box);
+    const label = el('label', { className: 'sky-switch' });
+    label.append(box, text);
+    switchList.append(label);
+  }
   const list = createSkyList(onPick);
-  panel.append(title, site, time, list.element, constellations.row, atmosphere.row, form.button, form.element, back);
+  panel.append(title, site, time, list.element, switchList, form.button, form.element, back);
   bodyPanel.append(panel);
 
   const fader = el('div', { id: 'sky-fade' });
@@ -248,15 +264,9 @@ export function createSkyPanel(
       toggle.setAttribute('aria-pressed', String(on));
       if (!on) form.close();
     },
-    get constellations() {
-      return constellations.state.on;
-    },
-    get atmosphere() {
-      return atmosphere.state.on;
-    },
+    switches: switches.values,
     reset() {
-      constellations.state.reset();
-      atmosphere.state.reset();
+      switches.reset();
       list.mark(null);
     },
     mark: list.mark,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createClock } from '../sim/clock';
-import { SKY_ENTER_RATE, SKY_MAX_RATE, createSkySwitch, createSkyMode, skyKey, skyRate } from './skyPanel';
+import { SKY_ENTER_RATE, SKY_MAX_RATE, createSkySwitches, SKY_SWITCHES, createSkyMode, skyKey, skyRate } from './skyPanel';
 import { SPEEDS } from './shareState';
 
 const speed = (key: string) => SPEEDS.find((s) => s.key === key)!.daysPerSecond;
@@ -48,17 +48,22 @@ describe('skyKey', () => {
   });
 });
 
-describe('Schalter „Sternbilder“ und „Atmosphäre“', () => {
-  it('beim Start an, meldet Änderungen, „Home“ schaltet wieder ein', () => {
+describe('Schalter im Himmels-Panel', () => {
+  it('beim Start alle an, je Schalter unabhängig, „Home“ schaltet wieder ein', () => {
     const changed = vi.fn();
-    const sw = createSkySwitch(changed);
-    expect(sw.on).toBe(true);
-    sw.set(false);
-    expect(sw.on).toBe(false);
-    sw.reset();
-    expect(sw.on).toBe(true);
-    expect(changed.mock.calls).toEqual([[false], [true]]);
-    expect(createSkySwitch(changed).on).toBe(true); // nichts gespeichert
+    const switches = createSkySwitches(changed);
+    expect(SKY_SWITCHES.map(([, text]) => text)).toEqual(['Sternbilder', 'Ekliptik', 'Deep-Sky', 'Polarstern', 'Atmosphäre']);
+    const keys = SKY_SWITCHES.map(([key]) => key);
+    for (const key of keys) expect(switches.values[key], key).toBe(true);
+    for (const key of keys) {
+      switches.set(key, false);
+      expect(keys.filter((k) => !switches.values[k])).toEqual([key]);
+      switches.reset();
+      expect(keys.every((k) => switches.values[k])).toBe(true);
+    }
+    expect(changed).toHaveBeenCalledTimes(2 * keys.length);
+    switches.set('ecliptic', false);
+    expect(createSkySwitches().values.ecliptic).toBe(true); // nichts gespeichert
   });
 });
 

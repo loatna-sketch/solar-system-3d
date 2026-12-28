@@ -110,7 +110,7 @@ Gemessen in der Plan-Session (Horizons-API, `astronomy-engine`, npm-Pakete, vorh
 ### Sternbilder (M16.6)
 - Linien `#6f8fc0`, Deckkraft 0,25; Namen deutsch, `#8fa6c8`, 11 px. Sterne ≤ 2 mag (49) mit Namen, eingedeutscht: Wega, Arktur, Beteigeuze, Prokyon, Kapella,
   Atair, Kastor, Polarstern.
-- Schalter „Sternbilder“ im Himmels-Panel, beim Start an, wird nicht gespeichert. Label-Rang: Körper > Himmelsrichtungen > Sterne (nach mag) > Sternbilder, `declutter` aus `scene/labelLayout.ts`.
+- Schalter „Sternbilder“ im Himmels-Panel, beim Start an, wird nicht gespeichert. Label-Rang: Körper > Himmelsrichtungen > Sterne (nach mag) > Sternbilder (seit M16.10 erweitert, s. u.), `declutter` aus `scene/labelLayout.ts`.
 
 ### Sonne und Mond (M16.7)
 - Winkeldurchmesser aus Radius und topozentrischem Abstand, Anzeige mindestens 12 px (sonst wäre der Mond bei 60° ≈ 7 px groß).
@@ -133,6 +133,13 @@ Gemessen in der Plan-Session (Horizons-API, `astronomy-engine`, npm-Pakete, vorh
 - Für die Grenzhelligkeit haben Merkur und Venus einen Phasenterm (Astronomical Almanac); sonst stünde Venus nahe der unteren Konjunktion mit −7,9 mag am Taghimmel. Die Punktgröße bleibt ohne Phase.
 - Planeten zählen für die Grenzhelligkeit höchstens 6 mag: Neptun (7,9 mag) fiele sonst auch nachts weg, gegen die Regel oben („auffindbar“, M16.5).
 - Die Kuppel liegt aufhellend („Screen“) über Sternen, Sonne und Mond (Luft davor): Die Nachtseite des Mondes hat am Tag die Farbe des Himmels statt Schwarz.
+
+### Zusatzbeschriftung (`src/sky/extras.ts`, M16.10)
+- Ekliptik J2000 als Großkreis, `#6f8fc0`, Deckkraft 0,2, erscheint wie die Sternbildlinien ab −12°. Ein Label: der Punkt der Linie nächst der Blickmitte, ≥ 3° über dem Horizont, mit Abstand min(6°, 0,1 · Bildwinkel) zu Sonne, Mond und Planeten.
+- Deep-Sky aus `d3-celestial` (`dsos.6.json`, `public/data/sky/extras.json`): Andromeda-Galaxie, Orionnebel, Plejaden, Praesepe, Doppelsternhaufen im Perseus (h und χ gemittelt, 3,1 mag), Galaktisches Zentrum (l = b = 0, 5 mag nur für die Dämmerung; selbst nicht sichtbar, bezeichnet die helle Milchstraße im Schützen). M7, M8 und M13 entfallen (von Österreich aus tief bzw. an der Grenze). Ring-Symbol 9 px, verschwindet mit der Grenzhelligkeit.
+- Polarstern: Vorrang vor allen Sternnamen, immer benannt (auch falls unter 2 mag).
+- Schalter „Ekliptik“, „Deep-Sky“, „Polarstern“, beim Start an, nicht gespeichert. Label-Rang: Körper > Himmelsrichtungen > Sterne (Polarstern zuerst) > Deep-Sky > Ekliptik > Sternbilder.
+- Tests: Positionen < 0,1° (M31/M42 < 0,5°), Rang, Schalter, kein Label unter dem Horizont, Budget.
 
 ### Auf- und Untergang, Liste (`src/sim/riseSet.ts`, M16.9)
 - Nächster Auf- und Untergang ab jd: Raster 10 min über 2 Tage, dann Bisektion auf 1 s. Schwelle −34′, bei Sonne und Mond minus scheinbarer Radius (Oberrand).
@@ -159,6 +166,7 @@ Startladung: keine neuen Dateien. Beim Einschalten: `public/data/sky/` zusammen 
 | M16.7 | Sonne und Mond in echter Größe, Mondphase | auto + card (Look) |
 | M16.8 | Tageslicht | auto + card (Look) |
 | M16.9 | Auf-/Untergang, Liste, Ereignisse | auto + card (Handy) |
+| M16.10 | Ekliptik, Deep-Sky, Polarstern | auto + card (Look) |
 
 Reihenfolge wie nummeriert. Harte Abhängigkeiten: M16.2 braucht M16.1, M16.3 bis M16.9 brauchen M16.2, M16.4 und M16.9 brauchen M16.3, M16.6 und M16.8 brauchen M16.5.
 

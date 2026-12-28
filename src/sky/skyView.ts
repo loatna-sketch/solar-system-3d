@@ -15,9 +15,10 @@ import {
   loadConstellations,
   skyLabelPriority,
   skyLabelShown,
-  type ConstellationCatalog,
   type SkyLabelKind,
+  type SkyLabelSwitches,
 } from './constellations';
+import { DSO_SYMBOL_PX, ECLIPTIC_OPACITY, eclipticLabelDirection, eclipticSegments, loadExtras } from './extras';
 import { attachLook, directionOf, startLook, TURN_MS, turnLook, type Look } from './look';
 import { daylightAt, FADE_MAG, skyColorAt, starVisibility, type Daylight } from './daylight';
 import { behindDisc, createMoonAndSun, moonAxes, type SkyDisc } from './moonSun';
@@ -26,6 +27,7 @@ import {
   FAINTEST_MAG,
   loadStars,
   MILKY_WAY_OPACITY,
+  POLARIS_NAME,
   milkyWayMesh,
   planetSizePx,
   starBuffers,
@@ -131,7 +133,7 @@ function createMilkyWay(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMater
   return mesh;
 }
 
-/** Sternbildlinien; unter dem Horizont verworfen (ein Tiefentest reicht nicht: die Sehnen lägen vor dem Boden) */
+/** Sternbildlinien und Ekliptik; unter dem Horizont verworfen (ein Tiefentest reicht nicht: die Sehnen lägen vor dem Boden) */
 const LINE_VERTEX = `
 #include <common>
 #include <logdepthbuf_pars_vertex>
@@ -153,12 +155,13 @@ void main() {
   #include <logdepthbuf_fragment>
 }`;
 
-function createConstellationLines(catalog: ConstellationCatalog): THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial> {
+/** `segments`: je zwei Einheitsvektoren (äquatorial) */
+function createSkyLines(segments: Float32Array, opacity: number): THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial> {
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(lineSegments(catalog).map((c) => c * RADIUS), 3));
+  geometry.setAttribute('position', new THREE.BufferAttribute(segments.map((c) => c * RADIUS), 3));
   const material = new THREE.ShaderMaterial({
     // wie bei den Sternen ohne Farbraum-Umrechnung: der sRGB-Wert kommt unverändert an
-    uniforms: { color: { value: new THREE.Color().setStyle(LINE_COLOR, THREE.LinearSRGBColorSpace) }, opacity: { value: LINE_OPACITY } },
+    uniforms: { color: { value: new THREE.Color().setStyle(LINE_COLOR, THREE.LinearSRGBColorSpace) }, opacity: { value: opacity } },
     vertexShader: LINE_VERTEX,
     fragmentShader: LINE_FRAGMENT,
     transparent: true,
@@ -242,10 +245,8 @@ export function createSkyView(
   renderer: THREE.WebGLRenderer,
   container: HTMLElement,
   site: Site,
-  /** Schalter „Sternbilder“ (Linien und Namen), je Frame gelesen: so kann die Ansicht nicht davon abweichen */
-  constellationsOn: () => boolean,
-  /** Schalter „Atmosphäre“ (Tageslicht) */
-  atmosphereOn: () => boolean,
+  /** Schalter im Himmels-Panel, je Frame gelesen: so kann die Ansicht nicht davon abweichen; `atmosphere` = Tageslicht */
+  switches: () => SkyLabelSwitches & { atmosphere: boolean },
   /** Tipp auf einen Körper am Himmel */
   onTap: (id: string) => void,
 ): SkyView {
@@ -324,20 +325,33 @@ export function createSkyView(
       celestial.add((stars = createStars(catalog)));
       for (const [index, name] of catalog.names) {
         const [ra, dec, mag] = catalog.stars.slice(4 * index, 4 * index + 3);
-        const { element } = celestialLabel('star', name, ra, dec, mag).object;
+        const { element } = celestialLabel(name === POLARIS_NAME ? 'polaris' : 'star', name, ra, dec, mag).object;
+        element.className = 'sky-star';
         element.style.width = element.style.height = `${starSizePx(mag).toFixed(1)}px`; // das Label steht über dem Punkt
       }
     })
     .catch((err) => console.warn('Sterne nicht geladen', err));
 
-  let lines: ReturnType<typeof createConstellationLines> | undefined;
+  let lines: ReturnType<typeof createSkyLines> | undefined;
   loadConstellations()
     .then((catalog) => {
-      lines = createConstellationLines(catalog);
+      lines = createSkyLines(lineSegments(catalog), LINE_OPACITY);
       celestial.add(lines);
       for (const [ra, dec, name] of catalog.labels) celestialLabel('constellation', name, ra, dec);
     })
     .catch((err) => console.warn('Sternbilder nicht geladen', err));
+
+  const ecliptic = createSkyLines(eclipticSegments(), ECLIPTIC_OPACITY);
+  celestial.add(ecliptic);
+  const eclipticLabel = celestialLabel('ecliptic', 'Ekliptik', 0, 0);
+  loadExtras()
+    .then(({ dsos }) => {
+      for (const [ra, dec, mag, name] of dsos) {
+        const { element } = celestialLabel('dso', name, ra, dec, mag).object;
+        element.style.width = element.style.height = `${DSO_SYMBOL_PX}px`;
+      }
+    })
+    .catch((err) => console.warn('Deep-Sky-Objekte nicht geladen', err));
 
   const used = bodies.filter((b) => b.id === 'earth' || SKY_IDS.includes(b.id));
   const markers = SKY_IDS.map((id) => {
@@ -418,6 +432,14 @@ export function createSkyView(
     });
   }
 
+  const behindDiscs = (direction: Vec3, distanceAu: number, discs: ReturnType<typeof moonAndSun.layout>) =>
+    (['sun', 'moon'] as const).some((d) => behindDisc(direction, distanceAu, current[d], discs[d].radiusRad));
+
+  let matrix: ReturnType<typeof equatorialToHorizon>; // ab dem ersten `update`
+  /** Umkehrung (transponiert) der Drehung äquatorial → Horizont */
+  const toEquatorial = ([x, y, z]: Vec3): Vec3 => [0, 1, 2].map((i) => matrix[0][i] * x + matrix[1][i] * y + matrix[2][i] * z) as Vec3;
+  const bodyDirections = () => markers.filter((m) => m.above).map((m) => toEquatorial(point.copy(m.object.position).normalize().toArray()));
+
   return {
     show() {
       look = startLook(site.lat, window.innerWidth <= PHONE_MAX_WIDTH && window.innerHeight > window.innerWidth);
@@ -440,7 +462,8 @@ export function createSkyView(
       site = next;
     },
     update(jd) {
-      const [a, b, c] = equatorialToHorizon(jd, site);
+      matrix = equatorialToHorizon(jd, site);
+      const [a, b, c] = matrix;
       celestial.matrix.set(a[0], a[1], a[2], 0, b[0], b[1], b[2], 0, c[0], c[1], c[2], 0, 0, 0, 0, 1);
       celestial.matrixWorldNeedsUpdate = true;
       up = b;
@@ -487,8 +510,8 @@ export function createSkyView(
       camera.lookAt(...directionOf(look.azimuthDeg, look.altitudeDeg));
       const discs = moonAndSun.layout(look.fovDeg, size.height);
       // Die Kuppel nur neu färben, wenn sich die Sonne merklich bewegt hat oder der Schalter wechselt
-      const atmosphere = atmosphereOn();
-      const sunKey = atmosphere ? Math.round(Math.min(10, Math.max(-18, sunAltitudeDeg)) * 20) / 20 : -18;
+      const on = switches();
+      const sunKey = on.atmosphere ? Math.round(Math.min(10, Math.max(-18, sunAltitudeDeg)) * 20) / 20 : -18;
       if (sunKey !== painted) {
         painted = sunKey;
         daylight = daylightAt(sunKey);
@@ -506,24 +529,34 @@ export function createSkyView(
           const direction = point.copy(object.position).normalize().toArray();
           const visibility = starVisibility(mag, daylight.limitMag);
           object.element.style.opacity = String(visibility);
-          object.visible = above && visibility > 0 && !(['sun', 'moon'] as const).some((d) => behindDisc(direction, distanceAu, current[d], discs[d].radiusRad));
+          object.visible = above && visibility > 0 && !behindDiscs(direction, distanceAu, discs);
         }
       }
       if (stars) {
         stars.material.uniforms.pixelRatio.value = renderer.getPixelRatio(); // adaptive Qualität (M7.8)
         stars.material.uniforms.limitMag.value = daylight.limitMag;
       }
-      const constellations = constellationsOn();
       if (lines) {
-        lines.visible = constellations && daylight.nightSky > 0;
+        lines.visible = on.constellations && daylight.nightSky > 0;
         lines.material.uniforms.opacity.value = LINE_OPACITY * daylight.nightSky;
       }
+      ecliptic.visible = on.ecliptic && daylight.nightSky > 0;
+      ecliptic.material.uniforms.opacity.value = ECLIPTIC_OPACITY * daylight.nightSky;
+      const place = ecliptic.visible ? eclipticLabelDirection(toEquatorial(directionOf(look.azimuthDeg, look.altitudeDeg)), up, bodyDirections(), look.fovDeg) : null;
+      eclipticLabel.direction = place ?? undefined;
+      eclipticLabel.object.visible = false;
+      if (place) eclipticLabel.object.position.set(...place).multiplyScalar(RADIUS);
       for (const { object, kind, direction, mag } of skyLabels) {
         if (!direction) continue;
-        // Sternnamen verschwinden mit ihrem Stern, Sternbild-Namen mit den Linien
-        const visibility = kind === 'star' ? starVisibility(mag, daylight.limitMag) : daylight.nightSky;
+        // Namen von Sternen und Deep-Sky-Objekten verschwinden mit ihrer Helligkeit, die übrigen mit den Linien
+        const byMagnitude = kind === 'star' || kind === 'polaris' || kind === 'dso';
+        const visibility = byMagnitude ? starVisibility(mag, daylight.limitMag) : daylight.nightSky;
         object.element.style.opacity = String(visibility);
-        object.visible = visibility > 0 && skyLabelShown(kind, aboveHorizon(direction, up), constellations);
+        object.visible = visibility > 0 && skyLabelShown(kind, aboveHorizon(direction, up), on);
+        // das Symbol liegt als DOM über dem Canvas: hinter Sonne oder Mond ausblenden
+        if (kind === 'dso' && object.visible) {
+          object.visible = !behindDiscs(point.set(...direction).applyMatrix4(celestial.matrix).toArray(), Infinity, discs);
+        }
       }
       const blocked = uiRects(); // vor `labels.render`, sonst erzwingt das Messen ein Layout je Frame
       renderer.render(scene, camera);
