@@ -19,3 +19,5 @@ Im Quellprojekt werden Inkremente nie verkettet, weil nach jedem Play-Test neu p
 ## Konsequenzen
 - Unbeaufsichtigte Läufe warten unter Umständen Stunden auf das Gate; das ist gewollt und besser als ein stiller Modell-Downgrade.
 - Gut automatisierbar ist, was sich mit Tests messen lässt: Bahnmechanik, Präzision, Datensätze. Was nach Auge oder Gefühl entschieden wird (Look, UX, Kameragefühl), bekommt `card` oder `human`.
+
+**Nachtrag 2026-12-28: Orchestrator-Standard.** Die Regeln des Orchestrators (Gate, Kind-Start, Check-ins, Merge-Bedingungen inkl. Look-Cards, Kommunikation) stehen in `docs/orchestrator.md` und im Skill `orchestrate`; eine neue Orchestrator-Session arbeitet danach. Ein Merge bei offener Look-Card ist ausgeschlossen.
