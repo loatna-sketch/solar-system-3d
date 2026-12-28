@@ -1000,6 +1000,7 @@ body.sky #body-panel {
   --scroll-thumb: rgb(140 170 230 / 0.65);
   --scroll-fade: 48px;
   scrollbar-gutter: stable;
+  scroll-padding-bottom: var(--scroll-fade); /* fokussierte Einträge nicht im Verlauf stehen lassen */
 }
 
 body.sky #body-panel::-webkit-scrollbar {
