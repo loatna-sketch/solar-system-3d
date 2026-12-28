@@ -1,6 +1,6 @@
 // Blick vom Boden (ADR 0013, M16.2): Richtung, Bildwinkel, Ziehen/Rad/Pinch. Szene: x = Ost, y = Zenit, z = Süd.
 import type { Vec3 } from '../sim/kepler';
-import { PHONE_MAX_WIDTH } from '../ui/panels';
+import { isPhoneWidth } from '../ui/panels';
 
 const DEG = Math.PI / 180;
 
@@ -41,7 +41,7 @@ export function startLook(latDeg: number, phonePortrait: boolean): Look {
 
 /** Blick beim Einschalten und nach „Süden“/„Heimatort“ (M16.12); hochkant am Handy mit größerem Bildwinkel */
 export function resetLook(latDeg: number, width: number, height: number): Look {
-  return startLook(latDeg, width <= PHONE_MAX_WIDTH && height > width);
+  return startLook(latDeg, isPhoneWidth(width) && height > width);
 }
 
 /** Azimut/Höhe → Einheitsvektor der Szene */

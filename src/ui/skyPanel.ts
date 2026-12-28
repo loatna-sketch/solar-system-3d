@@ -262,6 +262,7 @@ export function createSkyPanel(
     const button = el('button', { type: 'button', textContent: text, title: hint });
     button.addEventListener('click', () => {
       button.blur(); // die Leertaste gehört der Uhr
+      list.mark(null); // der Blick zeigt nicht mehr auf den Körper
       backToStart(home, form, view(), homebase.current);
       onReturn();
     });
