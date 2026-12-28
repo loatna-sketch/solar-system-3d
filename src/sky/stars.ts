@@ -8,7 +8,7 @@ const SIZE_ZERO_PX = 6.5;
 const SIZE_PER_MAG_PX = 1.1;
 const PLANET_MIN_PX = 3;
 const OPAQUE_UP_TO_MAG = 3;
-const FAINTEST_MAG = 6;
+export const FAINTEST_MAG = 6;
 const FAINTEST_OPACITY = 0.5;
 export const MILKY_WAY_OPACITY = 0.7;
 
@@ -62,11 +62,15 @@ export function starColor(bv: number): Vec3 {
   return low.map((c, i) => c + t * (high[i] - c)) as Vec3;
 }
 
-/** Durchmesser eines Planeten aus m = H + 5 · log10(r · Δ); `undefined` für Sonne und Mond */
-export function planetSizePx(id: string, sunDistanceAu: number, distanceAu: number): number | undefined {
+/** m = H + 5 · log10(r · Δ); `undefined` für Sonne und Mond */
+export function planetMagnitude(id: string, sunDistanceAu: number, distanceAu: number): number | undefined {
   const h = PLANET_H[id];
-  if (h === undefined) return undefined;
-  return Math.max(PLANET_MIN_PX, starSizePx(h + 5 * Math.log10(sunDistanceAu * distanceAu)));
+  return h === undefined ? undefined : h + 5 * Math.log10(sunDistanceAu * distanceAu);
+}
+
+export function planetSizePx(id: string, sunDistanceAu: number, distanceAu: number): number | undefined {
+  const mag = planetMagnitude(id, sunDistanceAu, distanceAu);
+  return mag === undefined ? undefined : Math.max(PLANET_MIN_PX, starSizePx(mag));
 }
 
 /** RA/Dec (J2000, Grad) → Einheitsvektor äquatorial */
@@ -79,6 +83,8 @@ export interface StarBuffers {
   color: Float32Array;
   sizePx: Float32Array;
   opacity: Float32Array;
+  /** für die Grenzhelligkeit (M16.8) */
+  mag: Float32Array;
 }
 
 export function starBuffers({ stars }: StarCatalog): StarBuffers {
@@ -88,6 +94,7 @@ export function starBuffers({ stars }: StarCatalog): StarBuffers {
     color: new Float32Array(count * 3),
     sizePx: new Float32Array(count),
     opacity: new Float32Array(count),
+    mag: new Float32Array(count),
   };
   for (let i = 0; i < count; i++) {
     const [ra, dec, mag, bv] = stars.slice(4 * i, 4 * i + 4);
@@ -95,6 +102,7 @@ export function starBuffers({ stars }: StarCatalog): StarBuffers {
     buffers.color.set(starColor(bv), 3 * i);
     buffers.sizePx[i] = starSizePx(mag);
     buffers.opacity[i] = starOpacity(mag);
+    buffers.mag[i] = mag;
   }
   return buffers;
 }

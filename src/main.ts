@@ -1140,7 +1140,13 @@ const skyMode = createSkyMode<SkyView>({
   available: () => !exo && !sandbox.active,
   load: async () => {
     const { createSkyView } = await import('./sky/skyView');
-    return createSkyView(renderer, container, homebase.current, (): boolean => skyPanel?.constellations ?? true);
+    return createSkyView(
+      renderer,
+      container,
+      homebase.current,
+      (): boolean => skyPanel?.constellations ?? true,
+      (): boolean => skyPanel?.atmosphere ?? true,
+    );
   },
   switched: (on, byUser) => {
     // die Ansicht bleibt im Speicher, das Fenster kann sich inzwischen geändert haben

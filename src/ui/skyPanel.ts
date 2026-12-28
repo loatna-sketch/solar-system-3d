@@ -124,8 +124,8 @@ export function createSkyMode<V extends SkyViewHandle>(host: SkyHost<V>): SkyMod
   };
 }
 
-/** Schalter „Sternbilder“: beim Start an, wird nicht gespeichert; `reset` = „Home“ */
-export function createConstellationSwitch(onChange: (on: boolean) => void = () => {}): { readonly on: boolean; set(on: boolean): void; reset(): void } {
+/** Schalter im Himmels-Panel („Sternbilder“, „Atmosphäre“): beim Start an, wird nicht gespeichert; `reset` = „Home“ */
+export function createSkySwitch(onChange: (on: boolean) => void = () => {}): { readonly on: boolean; set(on: boolean): void; reset(): void } {
   let on = true;
   const set = (next: boolean) => {
     on = next;
@@ -144,6 +144,8 @@ export interface SkyPanel {
   setOn(on: boolean): void;
   /** Stand des Schalters „Sternbilder“ */
   readonly constellations: boolean;
+  /** Stand des Schalters „Atmosphäre“ */
+  readonly atmosphere: boolean;
   /** „Home“: Schalter auf den Zustand des ersten Ladens */
   reset(): void;
   /** Aus in der Sandbox */
@@ -187,15 +189,20 @@ export function createSkyPanel(
     showSite();
     onSite();
   });
-  const box = el('input', { type: 'checkbox', checked: true });
-  const constellations = createConstellationSwitch((on) => (box.checked = on));
-  box.addEventListener('change', () => {
-    box.blur(); // wie bei den Knöpfen: die Leertaste gehört der Uhr
-    constellations.set(box.checked);
-  });
-  const switchRow = el('label', { className: 'sky-switch' });
-  switchRow.append(box, 'Sternbilder');
-  panel.append(title, site, time, switchRow, form.button, form.element, back);
+  const switchRow = (text: string) => {
+    const box = el('input', { type: 'checkbox', checked: true });
+    const state = createSkySwitch((on) => (box.checked = on));
+    box.addEventListener('change', () => {
+      box.blur(); // wie bei den Knöpfen: die Leertaste gehört der Uhr
+      state.set(box.checked);
+    });
+    const row = el('label', { className: 'sky-switch' });
+    row.append(box, text);
+    return { row, state };
+  };
+  const constellations = switchRow('Sternbilder');
+  const atmosphere = switchRow('Atmosphäre');
+  panel.append(title, site, time, constellations.row, atmosphere.row, form.button, form.element, back);
   bodyPanel.append(panel);
 
   const fader = el('div', { id: 'sky-fade' });
@@ -232,10 +239,14 @@ export function createSkyPanel(
       if (!on) form.close();
     },
     get constellations() {
-      return constellations.on;
+      return constellations.state.on;
+    },
+    get atmosphere() {
+      return atmosphere.state.on;
     },
     reset() {
-      constellations.reset();
+      constellations.state.reset();
+      atmosphere.state.reset();
     },
     setEnabled(enabled) {
       toggle.disabled = !enabled;

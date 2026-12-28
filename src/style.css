@@ -818,6 +818,7 @@ button.galaxy-label-link {
   transform: translateX(-50%);
   font-size: 12px;
   white-space: nowrap;
+  text-shadow: 0 0 3px #000, 0 0 2px #000; /* lesbar auch vor dem hellen Taghimmel (M16.8) */
 }
 
 .sky-compass span {
