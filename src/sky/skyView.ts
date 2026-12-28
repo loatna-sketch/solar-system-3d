@@ -5,7 +5,6 @@ import { bodies } from '../data/bodies';
 import type { Vec3 } from '../sim/kepler';
 import { angularDiameterDeg, equatorialToHorizon, horizontalOf, refractionDeg, type Site } from '../sim/sky';
 import { heliocentricPositions } from '../sim/system';
-import { PHONE_MAX_WIDTH } from '../ui/panels';
 import {
   aboveHorizon,
   declutterSkyLabels,
@@ -19,7 +18,7 @@ import {
   type SkyLabelSwitches,
 } from './constellations';
 import { DSO_SYMBOL_PX, ECLIPTIC_OPACITY, eclipticLabelDirection, eclipticSegments, loadExtras } from './extras';
-import { attachLook, directionOf, startLook, TURN_MS, turnLook, type Look } from './look';
+import { attachLook, directionOf, resetLook, startLook, TURN_MS, turnLook, type Look } from './look';
 import { daylightAt, FADE_MAG, skyColorAt, starVisibility, type Daylight } from './daylight';
 import { behindDisc, createMoonAndSun, moonAxes, type SkyDisc } from './moonSun';
 import {
@@ -232,6 +231,8 @@ export interface SkyView {
   hide(): void;
   /** neuer Standort (Homebase) */
   setSite(site: Site): void;
+  /** Blick wie beim Einschalten; bricht eine Drehung ab */
+  resetLook(): void;
   update(jd: number): void;
   /** scheinbare Lage der neun Körper (Stand des letzten `update`) */
   readonly positions: readonly SkyPosition[];
@@ -440,9 +441,15 @@ export function createSkyView(
   const toEquatorial = ([x, y, z]: Vec3): Vec3 => [0, 1, 2].map((i) => matrix[0][i] * x + matrix[1][i] * y + matrix[2][i] * z) as Vec3;
   const bodyDirections = () => markers.filter((m) => m.above).map((m) => toEquatorial(point.copy(m.object.position).normalize().toArray()));
 
+  const reset = () => {
+    turn = selected = null;
+    look = resetLook(site.lat, window.innerWidth, window.innerHeight);
+  };
+
   return {
+    resetLook: reset,
     show() {
-      look = startLook(site.lat, window.innerWidth <= PHONE_MAX_WIDTH && window.innerHeight > window.innerWidth);
+      reset();
       layer.hidden = false;
     },
     hide() {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createClock } from '../sim/clock';
-import { SKY_ENTER_RATE, SKY_MAX_RATE, createSkySwitches, SKY_SWITCHES, createSkyMode, skyKey, skyRate, hasMoreBelow } from './skyPanel';
+import { SKY_ENTER_RATE, SKY_MAX_RATE, createSkySwitches, SKY_SWITCHES, createSkyMode, skyKey, skyRate, hasMoreBelow, backToStart } from './skyPanel';
+import { EXAMPLE_HOMEBASE } from './homebase';
 import { SPEEDS } from './shareState';
 
 const speed = (key: string) => SPEEDS.find((s) => s.key === key)!.daysPerSecond;
@@ -177,5 +178,33 @@ describe('hasMoreBelow', () => {
     [410, 900, 500, false], // iOS-Gummiband
   ])('scrollTop %d, %d/%d → %s', (top, scroll, client, expected) => {
     expect(hasMoreBelow(top, scroll, client)).toBe(expected);
+  });
+});
+
+describe('backToStart', () => {
+  const setup = () => {
+    const calls: string[] = [];
+    const form = { close: () => void calls.push('close') };
+    const view = { setSite: (s: unknown) => void calls.push(s === EXAMPLE_HOMEBASE ? 'site' : '?'), resetLook: () => void calls.push('look') };
+    return { calls, form, view };
+  };
+
+  it('„Süden“ stellt nur den Blick zurück', () => {
+    const { calls, form, view } = setup();
+    backToStart(false, form, view, EXAMPLE_HOMEBASE);
+    expect(calls).toEqual(['look']);
+  });
+
+  it('„Heimatort“: Formular zu, erst der Ort, dann der Blick', () => {
+    const { calls, form, view } = setup();
+    backToStart(true, form, view, EXAMPLE_HOMEBASE);
+    expect(calls).toEqual(['close', 'site', 'look']);
+  });
+
+  it('ohne Ansicht (Weltraum, Laden) kein Fehler', () => {
+    const { calls, form } = setup();
+    backToStart(false, form, null, EXAMPLE_HOMEBASE);
+    backToStart(true, form, null, EXAMPLE_HOMEBASE);
+    expect(calls).toEqual(['close']);
   });
 });

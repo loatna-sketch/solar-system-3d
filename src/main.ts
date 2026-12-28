@@ -1190,6 +1190,8 @@ const skyPanel = exo
       (id) => {
         if (pickInSky(id)) panels.afterSelect(); // Handy: die Liste gibt den Blick frei
       },
+      () => skyMode.view,
+      () => panels.afterSelect(),
     );
 
 /**

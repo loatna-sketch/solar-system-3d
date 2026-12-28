@@ -982,7 +982,8 @@ body.sky #sky-panel {
   #homebase-form input {
     min-height: 32px;
   }
-  #sky-panel #sky-list button {
+  #sky-panel #sky-list button,
+  #sky-panel #sky-return button {
     min-height: 44px;
   }
   /* die aufgeklappte Ereignisliste braucht die ganze Höhe: das Himmels-Panel weicht, statt darunter durchzuscheinen */
