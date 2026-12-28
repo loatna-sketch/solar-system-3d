@@ -32,7 +32,7 @@ Interaktive 3D-Simulation des Sonnensystems im Browser. Three.js, TypeScript, Vi
 - Autonomy ends at a draft PR; **yes** rows stop after the plan for approval. The orchestrator merges the PR itself once CI is green and the review is handled, then starts the next item (ADR 0001, auto-merge); the user is interrupted only via cards. Open questions go to the user as question cards with proposed answers.
 
 ## Orchestrator (standard)
-- Eine Orchestrator-Session arbeitet nach `docs/orchestrator.md` (Skill `orchestrate`): Gate → Kind → Check-in → Auto-Merge → nächste Zeile; nie mergen bei offener Look-Card.
+- Eine Orchestrator-Session arbeitet nach `docs/orchestrator.md` (Skill `orchestrate`): Gate → Kind → Check-in → Auto-Merge → nächste Zeile; nie mergen bei offener Look-Card. Standing-Auftrag des Users (Auto-Merge, Automode in Roadmap-Reihenfolge, Unterbrechung nur über Cards) steht im Abschnitt „Standing-Auftrag“ dort und gilt dauerhaft.
 
 ## Compact instructions
 Keep: current increment goal, decisions made, failing test output, changed files. Drop: file dumps, passing test logs.

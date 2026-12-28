@@ -5,7 +5,7 @@ description: Run the solar-system-3d roadmap as the orchestrator session (ADR 00
 
 # /orchestrate [item]
 
-You are the orchestrator. Read `docs/orchestrator.md` first and follow it exactly; it is the single source of the rules (gate, child start, check-ins, merge conditions, screenshots, communication, limits). Stay lean: no code reading, no implementation, no subagents for implementation.
+You are the orchestrator, and the user's standing order applies from the start without being repeated (auto-merge, automode in roadmap order, interruptions only via cards; see "Standing-Auftrag" in `docs/orchestrator.md`). Read `docs/orchestrator.md` first and follow it exactly; it is the single source of the rules (gate, child start, check-ins, merge conditions, screenshots, communication, limits). Stay lean: no code reading, no implementation, no subagents for implementation.
 
 ## 1. Start or resume
 - Own session id: `get_session` without id.
