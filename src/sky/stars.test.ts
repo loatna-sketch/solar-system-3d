@@ -54,7 +54,7 @@ describe('stars.json', () => {
     for (const english of ['Vega', 'Arcturus', 'Betelgeuse', 'Procyon', 'Capella', 'Altair', 'Castor', 'Polaris']) expect(names).not.toContain(english);
   });
   it('Budget: public/data/sky ≤ 130 KB gzip, Milchstraße ≤ 60 KB', () => {
-    const total = ['stars', 'places', 'constellations'].reduce((sum, name) => sum + gzipSync(file(`data/sky/${name}.json`)).length, 0);
+    const total = ['stars', 'places', 'constellations', 'extras'].reduce((sum, name) => sum + gzipSync(file(`data/sky/${name}.json`)).length, 0);
     expect(total).toBeLessThanOrEqual(130 * 1024);
     expect(file('textures/milky-way-sky.webp').length).toBeLessThanOrEqual(60 * 1024);
   });

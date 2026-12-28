@@ -80,7 +80,7 @@ import { createEventList } from './ui/eventList';
 import { createTimeControls } from './ui/timeControls';
 import { goHome, initialState } from './ui/home';
 import { createHomebaseStore } from './ui/homebase';
-import { createSkyMode, createSkyPanel, SKY_EVENT_RATE } from './ui/skyPanel';
+import { createSkyMode, createSkyPanel, SKY_EVENT_RATE, type SkySwitches } from './ui/skyPanel';
 import type { SkyView } from './sky/skyView';
 import { SPEEDS, nearestSpeed, parseShareState, pendingMarkerFocus, shareSearch, shareTFromJd, slowedSpeed, jdFromShareT, type ShareContext, type ShareState } from './ui/shareState';
 import { formatHide, isShown, type HiddenGroups } from './visibility';
@@ -1151,8 +1151,7 @@ const skyMode = createSkyMode<SkyView>({
       renderer,
       container,
       homebase.current,
-      (): boolean => skyPanel?.constellations ?? true,
-      (): boolean => skyPanel?.atmosphere ?? true,
+      (): SkySwitches => skyPanel!.switches, // ohne Panel (Exosystem) gibt es keinen Himmel
       pickInSky,
     );
   },

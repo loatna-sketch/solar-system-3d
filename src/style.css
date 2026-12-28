@@ -811,7 +811,9 @@ button.galaxy-label-link {
 .sky-body span,
 .sky-compass span,
 .sky-star span,
-.sky-constellation span {
+.sky-constellation span,
+.sky-dso span,
+.sky-ecliptic span {
   position: absolute;
   left: 50%;
   bottom: calc(100% + 3px);
@@ -831,6 +833,24 @@ button.galaxy-label-link {
   font-size: 11px;
 }
 
+/* Deep-Sky: offener, gepunkteter Ring statt Punkt (Größe: `DSO_SYMBOL_PX`) */
+.sky-dso {
+  border: 1px dotted #cbb9e6;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.sky-dso span {
+  color: #cbb9e6;
+  font-size: 11px;
+}
+
+.sky-ecliptic span {
+  color: #8fa6c8;
+  font-size: 11px;
+  font-style: italic;
+}
+
 /* Sternbild-Name mittig auf seinem Ort */
 .sky-constellation span {
   bottom: auto;
@@ -838,6 +858,13 @@ button.galaxy-label-link {
   transform: translate(-50%, -50%);
   color: #8fa6c8;
   font-size: 11px;
+}
+
+#sky-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-width: 260px;
 }
 
 #sky-panel label.sky-switch {

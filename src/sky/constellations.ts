@@ -32,12 +32,28 @@ export function lineSegments({ lines }: ConstellationCatalog): Float32Array {
   return new Float32Array(position);
 }
 
-export type SkyLabelKind = 'body' | 'compass' | 'star' | 'constellation';
+export type SkyLabelKind = 'body' | 'compass' | 'polaris' | 'star' | 'dso' | 'ecliptic' | 'constellation';
 
-/** Rang: Körper > Himmelsrichtungen > Sterne (hellere zuerst) > Sternbilder; kleiner = wichtiger */
+/** Schalter im Himmels-Panel, soweit sie Labels betreffen */
+export interface SkyLabelSwitches {
+  constellations: boolean;
+  ecliptic: boolean;
+  deepSky: boolean;
+  polaris: boolean;
+}
+
+/** welcher Schalter eine Label-Art ausblendet */
+const SWITCH_OF: Partial<Record<SkyLabelKind, keyof SkyLabelSwitches>> = {
+  constellation: 'constellations',
+  ecliptic: 'ecliptic',
+  dso: 'deepSky',
+  polaris: 'polaris',
+};
+
+/** Rang: Körper > Himmelsrichtungen > Sterne (Polarstern, dann hellere zuerst) > Deep-Sky > Ekliptik > Sternbilder; kleiner = wichtiger */
 export function skyLabelPriority(kind: SkyLabelKind, mag = 0): number {
-  const rank = { body: 0, compass: 1, star: 2, constellation: 3 }[kind];
-  return kind === 'star' ? rank + (mag + 2) / 100 : rank; // Sterne ab −1,44 mag, bleiben unter Rang 3
+  const rank = { body: 0, compass: 1, polaris: 2, star: 2, dso: 3, ecliptic: 4, constellation: 5 }[kind];
+  return kind === 'star' ? rank + (mag + 2) / 100 : rank; // Sterne ab −1,44 mag, bleiben zwischen Polarstern und Deep-Sky
 }
 
 /** `direction` äquatorial, `up` = Zenit-Zeile der Drehmatrix aus `equatorialToHorizon` */
@@ -45,9 +61,10 @@ export function aboveHorizon(direction: Vec3, up: Vec3): boolean {
   return up[0] * direction[0] + up[1] * direction[1] + up[2] * direction[2] >= 0;
 }
 
-/** Ob es das Label gerade gibt: nie unter dem Horizont, Sternbild-Namen nur mit dem Schalter „Sternbilder“ */
-export function skyLabelShown(kind: SkyLabelKind, above: boolean, constellations: boolean): boolean {
-  return above && (constellations || kind !== 'constellation');
+/** Ob es das Label gerade gibt: nie unter dem Horizont, sonst nach seinem Schalter */
+export function skyLabelShown(kind: SkyLabelKind, above: boolean, switches: SkyLabelSwitches): boolean {
+  const key = SWITCH_OF[kind];
+  return above && (key === undefined || switches[key]);
 }
 
 /** Welche Labels stehen bleiben; `blocked` sind Flächen der Bedienelemente, unter denen keines stehen soll */
