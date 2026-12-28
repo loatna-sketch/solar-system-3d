@@ -19,6 +19,9 @@ describe('Zeiten in Ortszeit', () => {
     expect(eventTime(jd('2026-12-29T06:10:00Z'), now, 'Europe/Vienna')).toBe('29.12. 07:10');
     expect(eventTime(jd('2026-12-28T23:30:00Z'), now, 'Europe/Vienna')).toBe('29.12. 00:30'); // Tageswechsel der Zone, nicht UTC
   });
+  it('kurz vor Mitternacht gilt noch der alte Tag', () => {
+    expect(eventTime(jd('2026-12-28T23:10:00Z'), jd('2026-12-28T22:59:40Z'), 'Europe/Vienna')).toBe('29.12. 00:10');
+  });
 });
 
 describe('Tabellentexte', () => {

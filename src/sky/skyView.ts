@@ -353,7 +353,7 @@ export function createSkyView(
 
   let look: Look = startLook(site.lat, false);
   /** laufende Drehung zu einem Körper; Ziehen und Zoomen brechen sie ab */
-  let turn: { from: Look; azimuthDeg: number; altitudeDeg: number; startMs: number } | null = null;
+  let turn: { from: Look; target: SkyPosition; startMs: number } | null = null; // `target` führt `update` nach
   let selected: string | null = null;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   attachLook(
@@ -472,12 +472,12 @@ export function createSkyView(
       moonAndSun.set(discs.sun, discs.moon, moonAxes(moonBody, jd, site));
       const target = markers.find((m) => m.id === selected);
       selected = null;
-      if (target?.above) turn = { from: look, azimuthDeg: target.azimuthDeg, altitudeDeg: target.altitudeDeg, startMs: performance.now() };
+      if (target?.above) turn = { from: look, target, startMs: performance.now() };
     },
     render() {
       if (turn) {
         const t = reducedMotion.matches ? 1 : (performance.now() - turn.startMs) / TURN_MS;
-        look = turnLook(turn.from, turn.azimuthDeg, turn.altitudeDeg, t);
+        look = turnLook(turn.from, turn.target.azimuthDeg, turn.target.altitudeDeg, t);
         if (t >= 1) turn = null;
       }
       if (camera.fov !== look.fovDeg) {

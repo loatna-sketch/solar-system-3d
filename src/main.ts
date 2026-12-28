@@ -1164,7 +1164,10 @@ const skyMode = createSkyMode<SkyView>({
     hud.textContent = on ? SKY_HUD : spaceHud;
     if (byUser) panels.reset(); // Handy: die Panels geben den Himmel frei
     skyPanel?.fade();
-    if (!on) onTimeJump(); // Bahnen und Positionen zum inzwischen erreichten Zeitpunkt
+    if (!on) {
+      skyPanel?.mark(null); // der Blick beginnt beim nächsten Mal wieder vorn
+      onTimeJump(); // Bahnen und Positionen zum inzwischen erreichten Zeitpunkt
+    }
   },
   wanted: (on) => {
     skyPanel?.setOn(on);

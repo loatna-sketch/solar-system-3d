@@ -161,8 +161,8 @@ export interface SkyPanel {
   showTime(jd: number): void;
   /** Liste mit Höhe, Richtung, Auf- und Untergang nachführen; je Frame aufrufbar */
   showBodies(jd: number, positions: readonly SkyPosition[]): void;
-  /** Zeile des Körpers markieren */
-  mark(id: string): void;
+  /** Zeile des Körpers markieren; `null` hebt die Markierung auf */
+  mark(id: string | null): void;
 }
 
 export function createSkyPanel(

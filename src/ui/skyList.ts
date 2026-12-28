@@ -19,23 +19,32 @@ export interface SkyPosition {
 export const compassName = (azimuthDeg: number): string => COMPASS[Math.round(azimuthDeg / 45) % 8];
 
 const formats = new Map<string, Intl.DateTimeFormat>();
+const parts = new Map<string, { date: string; time: string }>();
 
-/** Datum („29.12.“) und Uhrzeit („07:10“) in der Zone, auf Minuten gerundet */
-function localParts(jd: number, timeZone: string): { date: string; time: string } {
+/** Datum („29.12.“) und Uhrzeit („07:10“) in der Zone zur Minute seit 1970; gemerkt, weil je Frame dieselben Zeiten gefragt sind */
+function localParts(minute: number, timeZone: string): { date: string; time: string } {
+  const key = `${minute}|${timeZone}`;
+  let result = parts.get(key);
+  if (result) return result;
   let format = formats.get(timeZone);
   if (!format) {
     format = new Intl.DateTimeFormat('de-AT', { timeZone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     formats.set(timeZone, format);
   }
-  const parts = format.formatToParts(new Date(Math.round(jdToDate(jd).getTime() / 60_000) * 60_000));
-  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)!.value;
-  return { date: `${get('day')}.${get('month')}.`, time: `${get('hour')}:${get('minute')}` };
+  const list = format.formatToParts(new Date(minute * 60_000));
+  const get = (type: Intl.DateTimeFormatPartTypes) => list.find((p) => p.type === type)!.value;
+  result = { date: `${get('day')}.${get('month')}.`, time: `${get('hour')}:${get('minute')}` };
+  if (parts.size >= 100) parts.clear();
+  parts.set(key, result);
+  return result;
 }
 
-/** „18:42“, an einem anderen Tag als `now` mit Datum („29.12. 07:10“) */
+/** „18:42“ (auf Minuten gerundet), an einem anderen Tag als `now` mit Datum („29.12. 07:10“) */
 export function eventTime(jd: number, now: number, timeZone: string): string {
-  const { date, time } = localParts(jd, timeZone);
-  return date === localParts(now, timeZone).date ? time : `${date} ${time}`;
+  const { date, time } = localParts(Math.round(jdToDate(jd).getTime() / 60_000), timeZone);
+  // `now` abgerundet: um 23:59:40 ist noch heute (erst auf Sekunden gerundet, wie `formatUtc`)
+  const today = localParts(Math.floor(Math.round(jdToDate(now).getTime() / 1000) / 60), timeZone).date;
+  return date === today ? time : `${date} ${time}`;
 }
 
 /** „Mars · 23° SO · ↑ 18:42 · ↓ 07:10“; `riseSet` fehlt, solange noch gerechnet wird */
