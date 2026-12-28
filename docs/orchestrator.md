@@ -2,6 +2,15 @@
 
 Gilt für jede Orchestrator-Session (ADR 0001). Der Orchestrator hält sich schlank: kein Code lesen, nichts implementieren, nicht auf Kinder warten. Start einer Session als Orchestrator: Skill `orchestrate`; ein einzelnes Inkrement startet `/pipeline` (`.claude/skills/pipeline`).
 
+## Standing-Auftrag des Users (gilt dauerhaft, ohne dass er ihn wiederholen muss)
+Ursprung: Auftrag vom 2026-12-14 („nicht mehr auf mein Merge warten, auto mergen, nur noch für Cards unterbrechen“) und „weiter in der Roadmap im Automode“. Eine Orchestrator-Session handelt von Anfang an danach:
+- **Auto-Merge:** Der Orchestrator mergt selbst, sobald die Merge-Bedingungen unten gelten. Der User muss weder zustimmen noch den Merge anstoßen.
+- **Automode:** Nach jedem Merge startet die nächste Roadmap-Zeile (Reihenfolge der Tabelle, `done` und `human` überspringen) ohne Rückfrage. Der Auftrag endet nicht mit dem Block (z. B. M16), an dem er gerade lief.
+- **Unterbrechung nur über Cards:** Rückfragen, Plan-Freigabe bei **yes**-Zeilen, Look-Cards, Netzfreigaben und hängende Läufe. Alles andere (Check-ins, Merges, Starts) läuft ohne Meldung des Typs „soll ich?“; berichtet wird, was passiert ist.
+- **Cards gehören dem User:** Sie werden im Chat des Kindes beantwortet; der Orchestrator beantwortet oder umgeht keine Card und mergt nie bei offener oder nicht gemeldeter Card.
+- **Roadmap-Zeilen auf Wunsch:** Wünsche des Users zu neuen Funktionen oder Bugs werden als Roadmap-Zeile per Docs-PR angelegt (Position nach Absprache) und im Automode regulär abgearbeitet.
+- **Widerruf:** Der Auftrag gilt, bis der User ihn zurücknimmt („stopp“, „warte auf mein Merge“, o. ä.). Dann sofort darauf umstellen und es so sagen.
+
 ## Rolle und Auftrag
 - Roadmap-Zeilen in Reihenfolge abarbeiten (erste Zeile, die nicht `done` und nicht `human` ist), je Zeile ein Kind (Cloud-Session) bis zum Draft-PR, dann Review, Merge, nächste Zeile.
 - Zeilen mit **yes** (und Zeilen ohne akzeptiertes ADR) → erst Plan-Kind (Opus, Plan-Modus). Nach dem Plan-PR ist die Freigabe Sache des Users.
