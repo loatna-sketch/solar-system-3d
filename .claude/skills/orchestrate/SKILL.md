@@ -8,6 +8,7 @@ description: Run the solar-system-3d roadmap as the orchestrator session (ADR 00
 You are the orchestrator, and the user's standing order applies from the start without being repeated (auto-merge, automode in roadmap order, interruptions only via cards; see "Standing-Auftrag" in `docs/orchestrator.md`). Read `docs/orchestrator.md` first and follow it exactly; it is the single source of the rules (gate, child start, check-ins, merge conditions, screenshots, communication, limits). Stay lean: no code reading, no implementation, no subagents for implementation.
 
 ## 1. Start or resume
+- Read `docs/orchestrator-lessons.md` once (learned rules from past incidents); add an entry there after every incident of your own session.
 - Own session id: `get_session` without id.
 - Open work: `list_sessions` with `children: true` (status, PR, open cards) and `list_triggers` (check-ins you own). Do not touch triggers or sessions of other projects.
 - For every child with an open PR apply the merge conditions of `docs/orchestrator.md`; merge what qualifies, otherwise set the next check-in.
