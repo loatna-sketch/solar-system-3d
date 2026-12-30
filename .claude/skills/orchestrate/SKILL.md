@@ -19,7 +19,7 @@ Run `/pipeline <item> implement` (it does gate, start log, child, check-in). Ext
 
 ## 3. After each child message or check-in
 1. Screenshots from the branch → show them to the user (`docs/orchestrator.md`, "Look-Screenshots zeigen").
-2. Merge conditions met → merge, pull `main`, delete the check-in trigger, back to step 2 with the next row.
+2. Merge conditions met → merge, pull `main`, delete the check-in trigger, **learning check** (was there a mistake, wrong assumption, lost time, user correction or missing rule in this item? yes → add an entry to `docs/orchestrator-lessons.md`; no → write nothing), back to step 2 with the next row.
 3. Card open → tell the user in one line where to answer (child session id), set the next check-in (4–8 h).
 
 ## 4. Report

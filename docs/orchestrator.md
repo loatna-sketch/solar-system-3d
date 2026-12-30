@@ -54,7 +54,10 @@ Kleiner Docs-PR: Branch `docs/roadmap-<x>`, Zeile im Format `| id | Text | Frage
 - Ein Kind darf nie Entscheidungen des Users vorwegnehmen (Grenzwerte lockern, Umfang ändern): es fragt per Card, der Orchestrator gibt vorher kurz per `send_message` Bescheid.
 
 ## Lernen aus Fehlern
-`docs/orchestrator-lessons.md` am Start jeder Orchestrator-Session lesen und nach jedem Vorfall (Fehler, Fehlannahme, Korrektur durch den User) um einen Eintrag mit Regel ergänzen; Regeln, die für jede Session gelten, wandern von dort in dieses Dokument.
+- `docs/orchestrator-lessons.md` am Start jeder Orchestrator-Session lesen.
+- **Nach jedem Roadmap-Punkt** (direkt nach dem Merge, vor dem Start des nächsten) kurz prüfen, ob es ein geeignetes Learning gab: Fehler oder Fehlannahme des Orchestrators oder eines Kindes, Zeitverlust (Karte, Prompt, Merge, Gate, Netz), Korrektur durch den User, eine Regel, die gefehlt hat oder missverständlich war. Ja → Eintrag mit Regel ergänzen (kleiner Docs-PR, mit dem nächsten Docs-PR bündelbar). Nein → nichts schreiben; ein leerer Eintrag ist Lärm.
+- Der Check kostet keinen Bericht an den User; erwähnt wird nur, dass ein Learning eingetragen wurde (eine Zeile mit dem Kerngedanken).
+- Regeln, die für jede Session gelten, wandern von dort in dieses Dokument.
 
 ## Grenzen
 - Kinder mergen nie und setzen den PR nie auf ready.
