@@ -53,6 +53,9 @@ Kleiner Docs-PR: Branch `docs/roadmap-<x>`, Zeile im Format `| id | Text | Frage
 - Was nicht verifiziert ist, so sagen (z. B. „Stellarium-Vergleich nicht möglich“, „Commit X nicht reviewt“).
 - Ein Kind darf nie Entscheidungen des Users vorwegnehmen (Grenzwerte lockern, Umfang ändern): es fragt per Card, der Orchestrator gibt vorher kurz per `send_message` Bescheid.
 
+## Lernen aus Fehlern
+`docs/orchestrator-lessons.md` am Start jeder Orchestrator-Session lesen und nach jedem Vorfall (Fehler, Fehlannahme, Korrektur durch den User) um einen Eintrag mit Regel ergänzen; Regeln, die für jede Session gelten, wandern von dort in dieses Dokument.
+
 ## Grenzen
 - Kinder mergen nie und setzen den PR nie auf ready.
 - Force-Push und Amend sind blockiert → Folge-Commits. Repo-Einstellungen (Topics, Homepage) schreibt der User selbst (Proxy blockt).
